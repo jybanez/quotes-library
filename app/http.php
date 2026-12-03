@@ -260,7 +260,7 @@ function dispatch(string $action, ?array $user): never
             'customer-music-list' => reply(customerMusic($customerId)),
             'customer-music-file' => serveCustomerTrack($customerId, positiveId($_GET['id'] ?? null), $method === 'HEAD'),
             'customer-music-add' => reply(addCustomerTrack($customerId), 201),
-            'customer-music-edit' => reply(editCustomerTrack($customerId, positiveId($_POST['id'] ?? null), input($_POST, 'operation', 10, true))),
+            'customer-music-edit' => reply(editCustomerTrackRequest($customerId, $_POST)),
         };
     }
     if ($action === 'quote-image-editor') {
