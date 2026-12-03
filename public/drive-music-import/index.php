@@ -61,7 +61,7 @@ header('Content-Type: text/html; charset=UTF-8');
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Import from Google Drive | Quotes Library</title>
-    <link rel="stylesheet" href="/assets/drive-music-import.css?v=3">
+    <link rel="stylesheet" href="/assets/drive-music-import.css?v=4">
 </head>
 <body>
     <main id="drive-music-import" data-config="<?= $config ?>">

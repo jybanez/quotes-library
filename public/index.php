@@ -225,8 +225,8 @@ function e(string $value): string
     <?php endif ?>
     <?php if ($customerSection === 'billing'): ?><script type="module" src="/assets/customer-billing.js?v=17"></script><?php endif ?>
     <?php if (isset($collectionPage)): ?>
-        <link rel="stylesheet" href="/assets/quote-player.css?v=7">
-        <script type="module" src="/assets/collection-slideshow.js?v=8"></script>
+        <link rel="stylesheet" href="/assets/quote-player.css?v=12">
+        <script type="module" src="/assets/collection-slideshow.js?v=9"></script>
     <?php endif ?>
     <?php if ($customerSection === 'media-storage'): ?><link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1"><?php endif ?>
     <script type="module" src="/assets/office.js?v=account.136"></script>

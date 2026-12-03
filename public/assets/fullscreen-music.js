@@ -4,7 +4,6 @@ import { bindCollectionOrdering } from './collection-ordering.js?v=4';
 const playlistKey = 'playlist';
 const maxTrackBytes = 32_000_000;
 const importCompleteMessage = 'Playlist imported into your account.';
-const driveImportCompleteMessage = 'MP3 saved from Google Drive.';
 let database;
 
 function accountMusicUrl(action, params) {
@@ -260,7 +259,7 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
             row.querySelector('.feature-music-playing').hidden = !(current && !audio.paused && !audio.ended && !starting);
         }
         view.message.textContent = message;
-        view.message.toggleAttribute('data-info', busy || message === importCompleteMessage || message === driveImportCompleteMessage);
+        view.message.toggleAttribute('data-info', busy || message === importCompleteMessage);
     }
 
     function pause() {
@@ -451,8 +450,17 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
         showPlayback();
     }
 
-    async function updatePlaylist(change, progress = '') {
+    async function showImportError(message, title, control, currentView = view) {
+        if (signal.aborted || !currentView || view !== currentView) return;
+        await currentView.alert(message, {
+            title, variant: 'danger', parent: currentView.parent, workspaceBridge: false,
+        });
+        if (view === currentView && control?.isConnected) control.focus({ preventScroll: true });
+    }
+
+    async function updatePlaylist(change, progress = '', onError) {
         if (busy) return false;
+        let failure;
         busy = true;
         playlistVersion += 1;
         message = progress;
@@ -461,13 +469,15 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
             await change();
             return true;
         } catch (error) {
-            message = error.name === 'QuotaExceededError'
+            failure = error.name === 'QuotaExceededError'
                 ? 'Browser storage is full. Remove a track and try again.'
                 : error.message || 'The playlist could not be saved. Try again.';
+            message = onError ? '' : failure;
             return false;
         } finally {
             busy = false;
             renderPlaylist();
+            if (failure && onError) await onError(failure);
         }
     }
 
@@ -543,7 +553,24 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
         if (!storage?.limitBytes || !hero.hasAttribute('data-drive-music-import') || typeof BroadcastChannel !== 'function') {
             return null;
         }
-        const control = button('Import from Google Drive', 'ui-button ui-button-borderless');
+        const control = button('Drive', 'ui-button feature-music-source');
+        control.setAttribute('aria-label', 'Import from Google Drive');
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('width', '18');
+        svg.setAttribute('height', '18');
+        svg.setAttribute('aria-hidden', 'true');
+        for (const [fill, points] of [
+            ['#0f9d58', '8,2 12,9 4,23 0,16'],
+            ['#f4b400', '8,2 16,2 24,16 16,16'],
+            ['#4285f4', '8,16 24,16 20,23 4,23'],
+        ]) {
+            const polygon = document.createElementNS(svg.namespaceURI, 'polygon');
+            polygon.setAttribute('fill', fill);
+            polygon.setAttribute('points', points);
+            svg.append(polygon);
+        }
+        control.prepend(svg);
         const panel = element('div', null, 'feature-drive-panel');
         panel.hidden = true;
         let attempt;
@@ -600,9 +627,9 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
                 const downloading = current.transfer && current.transfer === driveTransfer;
                 retire(visible);
                 if (!visible && !downloading) return;
-                message = error;
                 renderPlaylist();
                 prepare();
+                void showImportError(error, 'Google Drive import failed', control);
             };
             let timeout = setTimeout(() => fail('Google Drive import could not load. Try again.'), 20_000);
             attempt = current;
@@ -644,14 +671,14 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
                 driveTransfer.name = data.file.name;
                 retire();
                 renderPlaylist();
+                const currentView = view;
                 await updatePlaylist(async () => {
                     try {
                         await uploadTrack(data.file, data.file.name);
-                        message = driveImportCompleteMessage;
                     } finally {
                         driveTransfer = undefined;
                     }
-                });
+                }, '', error => showImportError(error, 'Google Drive import failed', control, currentView));
                 if (control.isConnected && !signal.aborted && view?.driveImport?.control === control) prepare();
             });
             frame.src = '/drive-music-import/#' + id;
@@ -668,6 +695,7 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
 
     function importBrowserPlaylist() {
         if (driveTransfer) return;
+        const currentView = view;
         return updatePlaylist(async () => {
             for (const { id, name } of browserTracks) {
                 const file = await readMusic(id);
@@ -680,16 +708,17 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
             }
             importedBrowserTracks = true;
             message = importCompleteMessage;
-        }, 'Importing tracks…');
+        }, 'Importing tracks…', error => showImportError(error, 'Playlist import failed', currentView?.importTracks, currentView));
     }
 
     async function addFiles(input) {
         const files = Array.from(input.files);
         input.value = '';
         if (!files.length || driveTransfer) return;
+        const currentView = view;
+        const report = error => showImportError(error, 'MP3 upload failed', currentView?.add, currentView);
         if (files.some(file => !/\.mp3$/i.test(file.name) || file.size === 0)) {
-            message = 'Choose non-empty MP3 files.';
-            showPlayback();
+            await report('Choose non-empty MP3 files and try again.');
             return;
         }
         await updatePlaylist(async () => {
@@ -703,7 +732,7 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
                         errors.push(`${file.name} — ${error.message}`);
                     }
                 }
-                message = errors.join(' ');
+                if (errors.length) throw new Error(errors.join(' '));
                 return;
             }
             tracks = await savePlaylist((items, store) => {
@@ -714,7 +743,7 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
                 }
                 return items;
             });
-        }, storage ? 'Uploading tracks…' : '');
+        }, storage ? 'Uploading tracks…' : '', report);
     }
 
     async function openDialog(trigger = hero.querySelector('[data-feature-music]')) {
@@ -727,7 +756,9 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
         opening = true;
         try {
             const loader = await prepareHelpers('ui.action.modal');
-            const [createModal, { createIcon }] = await Promise.all([loader.get('ui.action.modal'), loader.get('ui.icons')]);
+            const [createModal, { createIcon }, alert] = await Promise.all([
+                loader.get('ui.action.modal'), loader.get('ui.icons'), loader.get('ui.dialog.alert'),
+            ]);
             await loadPlaylist();
             if (signal.aborted) return;
             const content = element('div', null, 'feature-music-settings');
@@ -749,7 +780,9 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
                 control.append(createIcon(icon, { size: 20, decorative: true }));
                 return control;
             }
-            const add = iconButton('Add MP3 files', 'actions.add');
+            const add = button('Upload', 'ui-button feature-music-source');
+            add.setAttribute('aria-label', 'Upload MP3 files');
+            add.prepend(createIcon('data.upload', { size: 18, decorative: true }));
             add.addEventListener('click', () => {
                 if (!busy) fileInput.click();
             });
@@ -783,11 +816,11 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
             playlist.append(summary, usage, toolbar, importTracks, empty, list, orderStatus, transferStatus, feedback);
             content.append(playlist);
             if (driveImport) content.append(driveImport.panel);
-            view = { add, previous, play: playback, playIcon, pauseIcon, next, empty, list, orderStatus, message: feedback,
-                createIcon, summary, usage, importTracks, driveImport, transferStatus };
             // Keep the page hero behind the sticky navbar. Fullscreen and collection players keep their own dialog.
             const parent = document.fullscreenElement === hero || hero.closest('.collection-slideshow-overlay')
                 ? hero : document.body;
+            view = { add, previous, play: playback, playIcon, pauseIcon, next, empty, list, orderStatus, message: feedback,
+                createIcon, summary, usage, importTracks, driveImport, transferStatus, alert, parent };
             dialog = createModal({
                 title: 'Background music', content, parent, workspaceBridge: false, className: 'feature-music-dialog',
                 initialFocus: collectionTracks || (storage && !storage.limitBytes) ? playback : add,

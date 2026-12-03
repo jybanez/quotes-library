@@ -1,7 +1,7 @@
 import { prepareHelpers } from './helpers-ui.js?v=535.2';
 import { fetchLibraryFragment } from './library-content.js?v=535.3';
-import { bindQuotePlayer } from './quote-player.js?v=7';
-import { startCollectionMusic } from './fullscreen-music.js?v=18';
+import { bindQuotePlayer } from './quote-player.js?v=16';
+import { startCollectionMusic } from './fullscreen-music.js?v=25';
 
 let opening = false;
 
