@@ -97,14 +97,18 @@ try {
     }
 
     if ($staticPath === null && !defined('QUOTES_TEAM_LIBRARY_PAGE') && preg_match(
-        '#\A/collection/([a-f0-9]{48})/track/([1-9][0-9]{0,18})\z#D', $route, $trackMatch
+        '#\A/collection/([a-f0-9]{48})/(track|cover)/([1-9][0-9]{0,18})\z#D', $route, $collectionMedia
     )) {
         header('X-Robots-Tag: noindex, nofollow');
         header('Cache-Control: private, no-store');
         if (empty(publicWebScope(useResearchSession: false)['website'])) {
-            throw new InputError('Track not found.', 404);
+            throw new InputError('Collection media not found.', 404);
         }
-        serveCustomerTrack(null, positiveId($trackMatch[2]), $method === 'HEAD', $trackMatch[1]);
+        $mediaId = positiveId($collectionMedia[3]);
+        if ($collectionMedia[2] === 'cover') {
+            servePublishedCollectionCover($collectionMedia[1], $mediaId, $method === 'HEAD');
+        }
+        serveCustomerTrack(null, $mediaId, $method === 'HEAD', $collectionMedia[1]);
     }
     if ($staticPath === null && !defined('QUOTES_TEAM_LIBRARY_PAGE') && preg_match(
         '#\A(?:/collection/(?<token>[a-f0-9]{48})(?<play>/play)?|/collection-player/(?<id>[1-9][0-9]{0,18}))\z#D',
@@ -152,6 +156,7 @@ try {
                 $profile = $authorId === null ? [] : webAuthorProfile($scope, (int) $authorId);
                 return [$collection, $position, $rows, $profile, customerCollectionPlayback((int) $collection['id'], $match['token'])];
             });
+            $collection['cover_url'] = customerCollectionCover($collection, $match['token']);
             $number = (int) ($position['slide_number'] ?? 0);
             $count = (int) ($position['slide_count'] ?? 0);
             $next = $count > 1;

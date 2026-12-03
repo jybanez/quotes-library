@@ -1,0 +1,38 @@
+.collection-cover {
+    position: relative;
+    isolation: isolate;
+    background: #f4effa url('/library/scenes/peace.webp') center 52% / cover;
+    color: #262037;
+}
+.collection-cover-heading {
+    border-radius: 14px;
+    padding: clamp(16px, 3vw, 30px);
+}
+.collection-cover::before,
+.collection-cover-art {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+}
+.collection-cover-art {
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+}
+.collection-cover-art[hidden] { display: none; }
+.collection-cover::before {
+    content: "";
+    z-index: -1;
+    background: linear-gradient(105deg, #fcfaff 4%, #fcfafff0 54%, #fcfaffc9);
+}
+.collection-cover h1,
+.collection-cover h2 { overflow-wrap: anywhere; }
+.customer-collection-link h2 {
+    margin: 0;
+    font-size: 1.1rem;
+    line-height: 1.3;
+}
+.collection-cover-heading.collection-playback-heading { margin-block-end: 20px; }

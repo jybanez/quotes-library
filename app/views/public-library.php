@@ -318,6 +318,9 @@ if ($canonical !== null) {
     <link rel="stylesheet" href="/assets/public-library.css?v=835.54">
     <link rel="stylesheet" href="/assets/quote-player.css?v=8">
     <?php require __DIR__ . '/quotation-head.php'; ?>
+    <?php if (in_array($section, ['collection', 'collection-player'], true)): ?>
+        <link rel="stylesheet" href="/assets/collection-cover.css?v=1">
+    <?php endif ?>
     <script type="module" src="/assets/library-navbar-start.js?v=account.72"></script>
     <script type="module" src="/assets/public-library.js?v=548.45"></script>
     <?php if (isset($pricingSandbox)): ?><script defer src="/assets/paddle-sandbox.js?v=12"></script><?php endif ?>

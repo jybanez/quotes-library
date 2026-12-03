@@ -1,6 +1,7 @@
 import { el } from './office-form.js';
 import { bindCollectionOrdering } from './collection-ordering.js?v=3';
 import { uploadAccountTrack } from './fullscreen-music.js?v=18';
+import { imagePickerFields, mountImagePicker, openImageLibrary } from './customer-image-library.js?v=6';
 
 export async function mountCustomerCollections(root, uiLoader, showError) {
     const [createFormModal, createInlineText, createModal, createSearch, createEmpty, { createIcon }, createToast] = await Promise.all([
@@ -20,11 +21,13 @@ export async function mountCustomerCollections(root, uiLoader, showError) {
     const more = root.querySelector('[data-collection-menu]');
     let changing = false;
     let openingPlayback = false;
+    let openingCover = false;
     let collectionMenu;
     let gripMenus = [];
 
     function collectionMenuItems() {
         return [
+            { id: 'cover', label: 'Edit cover' },
             { id: 'playback', label: 'Playback settings' },
             { id: 'share', label: 'Share' },
             { id: 'visibility', label: more.dataset.visibility === 'public' ? 'Unpublish collection' : 'Publish collection' },
@@ -56,6 +59,61 @@ export async function mountCustomerCollections(root, uiLoader, showError) {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || `The collection request returned HTTP ${response.status}.`);
         return data;
+    }
+
+    async function openCover(trigger) {
+        if (openingCover) return;
+        openingCover = true;
+        const lifetime = new AbortController();
+        let modal;
+        try {
+            const [collection, library] = await Promise.all([request({ signal: lifetime.signal }), openImageLibrary(lifetime.signal)]);
+            const content = el('div', null, 'customer-collection-dialog');
+            const fields = el('div');
+            fields.innerHTML = imagePickerFields('Upload backgrounds');
+            const usage = el('p', null, 'customer-byline');
+            library.mountUsage(usage);
+            const error = el('p', null, 'form-error');
+            error.setAttribute('role', 'alert');
+            content.append(el('p', 'The cover appears on collection cards and pages. Anyone with a published link can see it. Slideshow quotes keep their own artwork.'),
+                fields, usage, error);
+            let selectedId = collection.cover_image_id;
+            mountImagePicker(fields, library, 'background', [['', 'Default cover']], null, (_image, id) => {
+                selectedId = id ?? null;
+            }, { selectedId, allowDeletion: false });
+
+            modal = createModal({
+                title: 'Edit collection cover', content, workspaceBridge: false, autoBusy: true,
+                actions: [
+                    { id: 'cancel', label: 'Cancel' },
+                    { id: 'save', label: 'Save cover', variant: 'primary', async onClick() {
+                        try {
+                            const result = await request({ intent: 'cover', values: { image_id: selectedId ?? '' } });
+                            const cover = root.querySelector('[data-collection-cover]');
+                            if (result.cover_url) cover.src = result.cover_url;
+                            else cover.removeAttribute('src');
+                            cover.hidden = !result.cover_url;
+                            status.textContent = result.cover_url ? 'Cover saved.' : 'Default cover restored.';
+                        } catch (failure) {
+                            error.textContent = failure.message;
+                            return false;
+                        }
+                    } },
+                ],
+                onClose() {
+                    lifetime.abort();
+                    modal.destroy();
+                    openingCover = false;
+                    trigger.focus();
+                },
+            });
+            if (modal.open() === false) throw new Error('The collection cover dialog could not open.');
+        } catch (error) {
+            lifetime.abort();
+            modal?.destroy();
+            openingCover = false;
+            throw error;
+        }
     }
 
     async function openPlayback(trigger) {
@@ -582,8 +640,8 @@ export async function mountCustomerCollections(root, uiLoader, showError) {
         const content = el('div', null, 'customer-collection-dialog');
         const description = el('p', isPublic
             ? (visibilityOnly ? 'Unpublishing makes this collection private and disables its current public link.'
-                : 'Anyone with this link can see the collection name and its public quotes.')
-            : 'This collection is private. Publish it to let anyone with the link see its name and public quotes.');
+                : 'Anyone with this link can see the title, cover and public quotes.')
+            : 'This collection is private. Publish it to let anyone with the link see its title, cover and public quotes.');
         const message = el('p');
         message.setAttribute('role', 'status');
         const error = el('p', '', 'form-error');
@@ -746,7 +804,8 @@ export async function mountCustomerCollections(root, uiLoader, showError) {
         collectionMenu = createDropdown(more, collectionMenuItems(), {
             ariaLabel: 'Collection actions', placement: 'bottom-end',
             onSelect({ id }) {
-                if (id === 'playback') void openPlayback(more).catch(showError);
+                if (id === 'cover') void openCover(more).catch(showError);
+                else if (id === 'playback') void openPlayback(more).catch(showError);
                 else if (id === 'delete') openDialog(openDelete, more);
                 else openDialog(trigger => openShare(trigger, id === 'visibility'), more);
             },
