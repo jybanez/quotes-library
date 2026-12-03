@@ -51,6 +51,47 @@ function addCustomerTrack(int $userId): array
     });
 }
 
+function editCustomerTrackRequest(int $userId, array $data): array
+{
+    $id = positiveId($data['id'] ?? null);
+    $operation = input($data, 'operation', 10, true);
+    if ($operation === 'move') {
+        return moveCustomerTrack($userId, $id, positiveId($data['targetId'] ?? null), input($data, 'placement', 6, true));
+    }
+    return editCustomerTrack($userId, $id, $operation);
+}
+
+function moveCustomerTrack(int $userId, int $id, int $targetId, string $placement): array
+{
+    if (!in_array($placement, ['before', 'after'], true)) {
+        throw new InputError('Choose a valid playlist placement.');
+    }
+    return changeCustomerMedia($userId, static function () use ($userId, $id, $targetId, $placement): array {
+        $order = query('SELECT CAST(id AS CHAR) FROM customer_music WHERE user_id = ? ORDER BY position, id',
+            [$userId])->fetchAll(PDO::FETCH_COLUMN);
+        $index = array_search((string) $id, $order, true);
+        $targetIndex = array_search((string) $targetId, $order, true);
+        if ($index === false || $targetIndex === false) {
+            throw new InputError('Track not found in your account.', 404);
+        }
+        if ($index === $targetIndex) {
+            return customerMusic($userId);
+        }
+        $updated = $order;
+        array_splice($updated, $index, 1);
+        $destination = $targetIndex - (int) ($index < $targetIndex) + (int) ($placement === 'after');
+        array_splice($updated, $destination, 0, [(string) $id]);
+        if ($updated !== $order) {
+            query("UPDATE customer_music AS music
+                JOIN JSON_TABLE(?, '$[*]' COLUMNS (position FOR ORDINALITY, track_id BIGINT UNSIGNED PATH '$')) AS reordered
+                  ON reordered.track_id = music.id
+                SET music.position = reordered.position
+                WHERE music.user_id = ? AND music.position <> reordered.position", [jsonValue($updated), $userId]);
+        }
+        return customerMusic($userId);
+    });
+}
+
 function editCustomerTrack(int $userId, int $id, string $operation): array
 {
     if (!in_array($operation, ['up', 'down', 'remove'], true)) {
