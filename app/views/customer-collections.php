@@ -8,7 +8,8 @@ $searchPath = $path;
     <?php if ($collectionPage['errorMessage'] !== ''): ?><p class="form-error" role="alert"><?= e($collectionPage['errorMessage']) ?></p><?php endif ?>
     <?php if ($collection): ?>
         <a class="customer-collections-back" href="<?= e(customerCollectionPath()) ?>">‹ All collections</a>
-        <header class="customer-heading customer-collection-heading customer-collection-detail-heading">
+        <header class="customer-heading customer-collection-heading customer-collection-detail-heading collection-cover collection-cover-heading">
+            <?php $coverUrl = $collection['cover_url'] ?? null; require __DIR__ . '/collection-cover.php'; ?>
             <div>
                 <div class="customer-collection-title">
                     <h1 data-collection-title><?= e($collection['name']) ?></h1>
@@ -54,9 +55,10 @@ $searchPath = $path;
         <?php if ($rows): ?>
             <ul class="customer-list">
                 <?php foreach (array_slice($rows, 0, 20) as $row): ?>
-                    <li class="customer-card customer-collection-list-card">
+                    <li class="customer-card customer-collection-list-card collection-cover">
+                        <?php $coverUrl = customerCollectionCover($row); require __DIR__ . '/collection-cover.php'; ?>
                         <a class="customer-collection-link" href="<?= e(customerCollectionPath((int) $row['id'])) ?>">
-                            <strong><?= e($row['name']) ?></strong>
+                            <h2><?= e($row['name']) ?></h2>
                             <span class="customer-byline"><?= e(collectionQuoteCount((int) $row['quote_count'])) ?></span>
                         </a>
                         <?php

@@ -114,7 +114,8 @@ async function confirmRemoval(title) {
     });
 }
 
-export function mountImagePicker(fieldset, library, kind, options = [], defaultImage = null, onSelect = null) {
+export function mountImagePicker(fieldset, library, kind, options = [], defaultImage = null, onSelect = null,
+    { selectedId = null, allowDeletion = true, loadFullImage = true } = {}) {
     const gallery = fieldset.querySelector('[data-image-options]');
     const picker = fieldset.querySelector('input[type=file]');
     const upload = fieldset.querySelector('[data-add-images]');
@@ -123,17 +124,21 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
     let selected;
     let selection = 0;
 
-    function select(button, image) {
+    function select(button, image, id = null) {
         selected?.setAttribute('aria-pressed', 'false');
         selected = button;
         button.setAttribute('aria-pressed', 'true');
-        onSelect(image);
+        onSelect(image, id);
     }
 
-    async function choose(button, url, version) {
+    async function choose(button, url, version, id) {
+        if (!url || !loadFullImage) {
+            if (!library.signal.aborted) select(button, null, id);
+            return;
+        }
         try {
-            const image = url ? await loadImage(url) : null;
-            if (!library.signal.aborted && version === selection && gallery.contains(button)) select(button, image);
+            const image = await loadImage(url);
+            if (!library.signal.aborted && version === selection && gallery.contains(button)) select(button, image, id);
         } catch {
             if (!library.signal.aborted && version === selection) status.textContent = 'That image could not be opened.';
         }
@@ -161,12 +166,12 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
             thumbnail.setAttribute('aria-pressed', 'false');
             thumbnail.addEventListener('click', () => {
                 status.textContent = '';
-                void choose(thumbnail, full, ++selection);
+                void choose(thumbnail, full, ++selection, id);
             });
         }
         if (placeholder) placeholder.replaceWith(tile);
         else gallery.append(tile);
-        if (id === undefined) return thumbnail;
+        if (id === undefined || !allowDeletion) return thumbnail;
 
         const remove = document.createElement('button');
         remove.type = 'button';
@@ -213,9 +218,9 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
     }
 
     const [defaultButton] = options.map(([url, name]) => addTile(name, url, url));
-    selected = defaultButton;
-    selected?.setAttribute('aria-pressed', 'true');
     library.images.filter(asset => asset.kind === kind).forEach(asset => addAsset(asset));
+    selected = tiles.get(String(selectedId)) ?? defaultButton;
+    selected?.setAttribute('aria-pressed', 'true');
     updateEmpty();
     upload.disabled = library.storage.limitBytes === 0;
     upload.addEventListener('click', () => picker.click());
@@ -255,7 +260,7 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
             }
             if (library.signal.aborted) return;
             if (first && onSelect && version === selection) {
-                await choose(first.thumbnail, imageUrl('file', { id: first.id }), version);
+                await choose(first.thumbnail, imageUrl('file', { id: first.id }), version, first.id);
             }
             if (library.signal.aborted) return;
             if (errors.length) status.textContent = errors.join(' ');

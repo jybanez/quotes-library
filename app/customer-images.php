@@ -111,17 +111,25 @@ function deleteCustomerImage(int $userId, int $id): array
 
 function serveCustomerImage(int $userId, int $id, bool $thumbnail): never
 {
-    $disk = customerMediaDisk();
     $fields = $thumbnail ? 'thumbnail_key AS object_key, thumbnail_size AS object_size'
         : 'storage_key AS object_key, byte_size AS object_size';
     $row = query("SELECT mime_type, $fields FROM customer_images WHERE id = ? AND user_id = ?", [$id, $userId])->fetch();
     if (!$row) {
         throw new InputError('Image not found in your account.', 404);
     }
+    serveCustomerImageObject($row, $thumbnail ? 'image/png' : $row['mime_type']);
+}
+
+function serveCustomerImageObject(array $row, string $mime, bool $head = false): never
+{
     $size = (int) $row['object_size'];
-    $stream = customerMediaOpen($disk, $row['object_key'], $size);
-    header('Content-Type: ' . ($thumbnail ? 'image/png' : $row['mime_type']));
+    $stream = customerMediaOpen(customerMediaDisk(), $row['object_key'], $size);
+    header('Content-Type: ' . $mime);
     header('Content-Length: ' . $size);
-    customerMediaStream($stream, $size);
+    if ($head) {
+        fclose($stream);
+    } else {
+        customerMediaStream($stream, $size);
+    }
     exit;
 }

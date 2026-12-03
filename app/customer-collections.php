@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/customer-images.php';
+
 const COLLECTION_QUOTE_ORDER = 'saved.sort_position, saved.added_at DESC, saved.quote_id DESC';
 const COLLECTION_FIRST_TRACK = '(SELECT music.id FROM customer_collection_tracks saved
     JOIN customer_music music ON music.id = saved.track_id AND music.user_id = c.user_id
@@ -26,12 +28,24 @@ function customerCollectionPlayerPath(int $id): string
     return LIBRARY_PATH . '/collection-player/' . $id;
 }
 
+function customerCollectionCover(array $collection, ?string $publicToken = null): ?string
+{
+    if (!isset($collection['cover_image_id'])) {
+        return null;
+    }
+    $id = (int) $collection['cover_image_id'];
+    return $publicToken === null
+        ? '/?action=customer-image-file&thumbnail=1&id=' . $id
+        : customerCollectionPublicPath($publicToken) . '/cover/' . $id;
+}
+
 function customerCollectionResponse(array $collection): array
 {
     $token = $collection['public_token'];
     unset($collection['public_token']);
     $collection['visibility'] = $token === null ? 'private' : 'public';
     $collection['public_url'] = $token === null ? null : 'https://quotes.wizaya.com' . customerCollectionPublicPath($token);
+    $collection['cover_url'] = customerCollectionCover($collection);
     $collection['count_label'] = collectionQuoteCount((int) $collection['quote_count']);
     $collection['path'] = customerCollectionPath((int) $collection['id']);
     return $collection;
@@ -58,6 +72,8 @@ function prepareCustomerCollections(array $scope, int $userId, int $page, string
                 $movePage = moveCustomerCollectionQuote($userId, $id);
             } elseif ($intent === 'playback' && $id !== null) {
                 saveCustomerCollectionPlayback($userId, $id);
+            } elseif ($intent === 'cover' && $id !== null) {
+                saveCustomerCollectionCover($userId, $id);
             } else {
                 $savedId = changeCustomerCollection($scope, $userId, $id, $intent);
             }
@@ -130,14 +146,14 @@ function prepareCustomerCollections(array $scope, int $userId, int $page, string
 function customerCollections(int $userId, int $page): array
 {
     $offset = ($page - 1) * 20;
-    return query("SELECT c.id, c.name, (SELECT COUNT(*) FROM customer_collection_quotes saved WHERE saved.collection_id = c.id) AS quote_count, "
+    return query("SELECT c.id, c.name, c.cover_image_id, (SELECT COUNT(*) FROM customer_collection_quotes saved WHERE saved.collection_id = c.id) AS quote_count, "
         . COLLECTION_FIRST_TRACK . " AS first_track
         FROM customer_collections c WHERE c.user_id = ? ORDER BY c.name, c.id LIMIT 21 OFFSET $offset", [$userId])->fetchAll();
 }
 
 function customerCollection(int $userId, int $id, bool $lock = false): array
 {
-    $row = query('SELECT c.id, c.name, c.public_token,
+    $row = query('SELECT c.id, c.name, c.public_token, c.cover_image_id,
         (SELECT COUNT(*) FROM customer_collection_quotes saved WHERE saved.collection_id = c.id) AS quote_count
         FROM customer_collections c WHERE c.id = ? AND c.user_id = ?' . ($lock ? ' FOR UPDATE' : ''),
         [$id, $userId])->fetch();
@@ -157,17 +173,47 @@ function publicCustomerCollection(array $scope, string $token, int $page): array
             WHERE saved.collection_id = ? ORDER BY " . COLLECTION_QUOTE_ORDER . " LIMIT 21 OFFSET $offset",
             [...webListingsParams($scope), $collection['id']])->fetchAll();
         return ['name' => $collection['name'], 'rows' => array_slice($rows, 0, 20), 'next' => count($rows) > 20,
+            'cover_url' => customerCollectionCover($collection, $token),
             'start_track' => customerCollectionStartTrack((int) $collection['id'], $token)];
     });
 }
 
 function publishedCustomerCollection(string $token): array
 {
-    $collection = query('SELECT id, name FROM customer_collections WHERE public_token = ?', [$token])->fetch();
+    $collection = query('SELECT id, name, cover_image_id FROM customer_collections WHERE public_token = ?', [$token])->fetch();
     if (!$collection) {
         throw new InputError('Collection not found.', 404);
     }
     return $collection;
+}
+
+function saveCustomerCollectionCover(int $userId, int $collectionId): void
+{
+    if (!array_key_exists('image_id', $_POST)) {
+        throw new InputError('Choose a saved background or the default cover.');
+    }
+    $selection = input($_POST, 'image_id', 20);
+    $imageId = $selection === '' ? null : positiveId($selection);
+    transaction(static function () use ($userId, $collectionId, $imageId): void {
+        if ($imageId !== null && !query("SELECT id FROM customer_images
+            WHERE id = ? AND user_id = ? AND kind = 'background' FOR SHARE", [$imageId, $userId])->fetchColumn()) {
+            throw new InputError('Choose a saved background from your account.');
+        }
+        customerCollection($userId, $collectionId, true);
+        query('UPDATE customer_collections SET cover_image_id = ? WHERE id = ? AND user_id = ?',
+            [$imageId, $collectionId, $userId]);
+    });
+}
+
+function servePublishedCollectionCover(string $token, int $imageId, bool $head): never
+{
+    $cover = query("SELECT i.thumbnail_key AS object_key, i.thumbnail_size AS object_size
+        FROM customer_collections c JOIN customer_images i ON i.id = c.cover_image_id AND i.user_id = c.user_id
+        WHERE c.public_token = ? AND i.id = ? AND i.kind = 'background'", [$token, $imageId])->fetch();
+    if (!$cover) {
+        throw new InputError('Collection cover not found.', 404);
+    }
+    serveCustomerImageObject($cover, 'image/png', $head);
 }
 
 function customerCollectionTrackUrl(int $trackId, ?string $publicToken): string

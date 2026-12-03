@@ -56,7 +56,6 @@ require dirname(__DIR__) . '/app/customer-area.php';
 require dirname(__DIR__) . '/app/customer-billing.php';
 require dirname(__DIR__) . '/app/customer-google.php';
 require dirname(__DIR__) . '/app/customer-collections.php';
-require dirname(__DIR__) . '/app/customer-images.php';
 require dirname(__DIR__) . '/app/customer-media.php';
 require dirname(__DIR__) . '/app/customer-music.php';
 require dirname(__DIR__) . '/app/admin-area.php';
@@ -216,6 +215,9 @@ function e(string $value): string
     <link rel="stylesheet" href="/assets/office.css?v=543">
     <?php require __DIR__ . '/../app/views/quotation-head.php'; ?>
     <link rel="stylesheet" href="/assets/customer-area.css?v=50">
+    <?php if (($customerSection ?? null) === 'collections'): ?>
+        <link rel="stylesheet" href="/assets/collection-cover.css?v=1">
+    <?php endif ?>
     <?php if ($adminSection !== null): ?><link rel="stylesheet" href="/assets/admin-area.css?v=35"><?php endif ?>
     <?php if ($adminSection === 'admin-feature-library'): ?>
         <link rel="stylesheet" href="/assets/admin-feature-library.css?v=7">
@@ -227,7 +229,7 @@ function e(string $value): string
         <script type="module" src="/assets/collection-slideshow.js?v=8"></script>
     <?php endif ?>
     <?php if ($customerSection === 'media-storage'): ?><link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1"><?php endif ?>
-    <script type="module" src="/assets/office.js?v=account.134"></script>
+    <script type="module" src="/assets/office.js?v=account.136"></script>
 </head>
 <body data-access="<?= !$user ? 'guest' : e($user['role']) ?>"
     <?php if ($user): ?>data-account-name="<?= e($user['full_name'] ?? '') ?>" data-account-email="<?= e($user['email']) ?>"

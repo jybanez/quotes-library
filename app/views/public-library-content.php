@@ -1,6 +1,7 @@
 <?php if ($section === 'collection'): ?>
     <div class="wrap page">
-        <header class="collection-playback-heading">
+        <header class="collection-playback-heading collection-cover collection-cover-heading">
+            <?php $coverUrl = $collection['cover_url']; require __DIR__ . '/collection-cover.php'; ?>
             <h1 class="page-title collection-title"><?= webE($title) ?></h1>
             <?php
             $playClass = 'button primary';
@@ -101,7 +102,8 @@
     $compactHome = $collectionPlayback !== null || ($category === null && !empty($scope['website']));
     ?>
     <?php if ($collectionPlayback !== null): ?>
-        <header class="wrap collection-player-heading">
+        <header class="wrap collection-player-heading collection-cover collection-cover-heading">
+            <?php $coverUrl = $collection['cover_url']; require __DIR__ . '/collection-cover.php'; ?>
             <a class="text-link" href="<?= webE($collectionPlayback['back']) ?>">Back to collection</a>
             <h1><?= webE($title) ?></h1>
         </header>
