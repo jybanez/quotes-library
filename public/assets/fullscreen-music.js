@@ -240,6 +240,7 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
         view.previous.disabled = view.next.disabled = busy || starting || tracks.length < 2;
         view.add.disabled = busy || (storage && !storage.limitBytes);
         view.importTracks.disabled = busy;
+        if (view.driveImport) view.driveImport.control.disabled = busy;
         if (busy) view.list.setAttribute('aria-busy', 'true');
         else view.list.removeAttribute('aria-busy');
         for (const row of view.list.children) {
@@ -521,20 +522,14 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
         setAccountPlaylist(await uploadAccountTrack(file, { name, signal }));
     }
 
-    function driveImportLink() {
+    function driveImportControl() {
         if (!storage?.limitBytes || !hero.hasAttribute('data-drive-music-import') || typeof BroadcastChannel !== 'function') {
             return null;
         }
-        const link = element('a', 'Import from Google Drive', 'ui-button ui-button-borderless');
-        link.href = '/drive-music-import/';
-        link.target = '_blank';
-        link.rel = 'noopener';
+        const control = button('Import from Google Drive', 'ui-button ui-button-borderless');
         let stop = () => {};
-        link.addEventListener('click', event => {
-            if (busy) {
-                event.preventDefault();
-                return;
-            }
+        control.addEventListener('click', () => {
+            if (busy) return;
             stop();
             const id = crypto.randomUUID();
             const channel = new BroadcastChannel('quotes-drive-music-' + id);
@@ -545,7 +540,6 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
             };
             const expiration = setTimeout(retire, 10 * 60_000);
             stop = retire;
-            link.href = '/drive-music-import/#' + id;
             channel.addEventListener('message', async function onMessage({ data }) {
                 if (data?.type === 'cancel') {
                     retire();
@@ -569,8 +563,9 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
                     retire();
                 }
             });
+            window.open('/drive-music-import/#' + id, '_blank', 'noopener');
         });
-        return { link, close: () => stop() };
+        return { control, close: () => stop() };
     }
 
     function importBrowserPlaylist() {
@@ -672,9 +667,9 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
             transport.setAttribute('aria-label', 'Music playback');
             transport.append(previous, playback, next);
             const toolbar = element('div', null, 'feature-music-toolbar');
-            const driveImport = collectionTracks ? null : driveImportLink();
+            const driveImport = collectionTracks ? null : driveImportControl();
             if (!collectionTracks) toolbar.append(add, fileInput);
-            if (driveImport) toolbar.append(driveImport.link);
+            if (driveImport) toolbar.append(driveImport.control);
             toolbar.append(transport);
             const summary = element('p');
             const usage = element('p');

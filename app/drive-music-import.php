@@ -13,9 +13,11 @@ function driveMusicImportConfigForUser(?array $user): ?array
     if ($userId <= 0 || !is_array($settings)) {
         return null;
     }
+    $allowedIds = $settings['allowed_user_ids'] ?? null;
     $allowed = match ($settings['mode'] ?? null) {
-        'allowlist' => is_array($settings['allowed_user_ids'] ?? null)
-            && in_array($userId, $settings['allowed_user_ids'], true),
+        'allowlist' => is_array($allowedIds) && array_is_list($allowedIds)
+            && !array_filter($allowedIds, static fn($id): bool => !is_int($id) || $id <= 0)
+            && in_array($userId, $allowedIds, true),
         'all_eligible' => !array_key_exists('allowed_user_ids', $settings),
         default => false,
     };
