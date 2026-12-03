@@ -170,22 +170,15 @@
                                     <?php if ($collectionPlayback === null || $collectionPlayback['tracks']): ?>
                                     <button type="button" class="button" data-feature-music aria-label="Background music" title="Background music" aria-haspopup="dialog"
                                         <?= $collectionPlayback === null ? 'id="background-music"' : '' ?>>
-                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                            <path d="M9 18V5l11-2v13M9 9l11-2"/>
-                                            <ellipse cx="6" cy="18" rx="3" ry="2.5"/>
-                                            <ellipse cx="17" cy="16" rx="3" ry="2.5"/>
-                                        </svg>
+                                        <?php $playbackIcon = 'music'; require __DIR__ . '/quote-playback-icon.php'; ?>
                                     </button>
                                     <?php endif ?>
                                     <button type="button" class="button" data-feature-pip aria-label="Open picture-in-picture" title="Open picture-in-picture" hidden>
-                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                            <rect x="2.5" y="4.5" width="19" height="15" rx="2"/>
-                                            <rect x="12" y="11" width="7" height="5.5" rx="1"/>
-                                        </svg>
+                                        <?php $playbackIcon = 'mini-player'; require __DIR__ . '/quote-playback-icon.php'; ?>
                                     </button>
                                     <button type="button" class="button" data-feature-fullscreen aria-label="Enter fullscreen"
                                         title="Enter fullscreen" hidden>
-                                        <span class="feature-fullscreen-icon" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+                                        <?php $playbackIcon = 'fullscreen'; require __DIR__ . '/quote-playback-icon.php'; ?>
                                     </button>
                                 </div>
                             <?php endif ?>
