@@ -110,16 +110,26 @@
 .feature-music-transport{margin-inline-start:auto}
 .feature-music-toolbar .feature-music-control{width:44px;height:44px;padding:0;border:0}
 .feature-music-settings [hidden]{display:none}
-.feature-drive-panel{display:grid;gap:8px;min-width:0}
-.feature-drive-panel > button{justify-self:start}
-.feature-drive-frame{display:block;width:100%;height:min(65dvh,640px);border:1px solid var(--ui-border);border-radius:var(--ui-radius-md,10px)}
+.feature-drive-panel,.feature-drive-frame{width:100%;height:100%;min-height:0}
+.feature-drive-frame{display:block;border:0}
+.feature-music-dialog:not(:has(.feature-drive-panel:not([hidden]))) .feature-drive-back,
+.feature-music-dialog:has(.feature-drive-panel:not([hidden])) :is(.ui-modal-close,.ui-modal-footer){display:none}
+.feature-music-dialog:has(.feature-drive-panel:not([hidden])) .ui-modal{height:min(94dvh,704px);max-height:94dvh}
+.feature-music-dialog:has(.feature-drive-panel:not([hidden])) .ui-modal-body{display:flex;padding:0;overflow:hidden}
+.feature-music-dialog:has(.feature-drive-panel:not([hidden])) .feature-music-settings{flex:1;min-height:0}
 @media(min-width:640px){
   .feature-music-dialog:has(.feature-drive-panel:not([hidden])) .ui-modal{width:min(94vw,860px)}
+}
+@media(max-width:639px),(max-height:520px){
+  .feature-music-dialog:has(.feature-drive-panel:not([hidden])) .ui-modal{height:100dvh;max-height:100dvh}
 }
 .feature-music-settings .feature-music-feedback:not([data-info]){color:var(--ui-danger)}
 .feature-music-feedback:empty,.feature-music-list:empty{display:none}
 .feature-music-list{margin:0;padding:0;list-style:none}
 .feature-music-list li,.feature-music-orderable-track.customer-collection-drag-preview{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;border-top:1px solid var(--ui-border);padding:4px 0}
+.feature-music-list .feature-music-pending{grid-template-columns:minmax(0,1fr);gap:2px;min-height:52px;padding:8px 4px}
+.feature-music-pending-name{overflow-wrap:anywhere;font-weight:600}
+.feature-music-pending-stage{color:var(--ui-muted);font-size:.875rem}
 .feature-music-list .feature-music-orderable-track,.feature-music-orderable-track.customer-collection-drag-preview{position:relative;grid-template-columns:auto minmax(0,1fr) auto}
 .feature-music-grip.ui-button{display:grid;place-items:center;width:44px;min-height:44px;padding:0;cursor:grab;touch-action:none;user-select:none}
 .feature-music-grip::before{content:"";width:14px;height:21px;background:radial-gradient(circle,currentColor 1.35px,transparent 1.8px) 0 0/7px 7px}

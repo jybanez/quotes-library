@@ -113,7 +113,8 @@ async function bindPicker({ channel, clientId, browserKey, projectNumber, maxByt
             let token = result.access_token;
             try {
                 const view = new api.DocsView(api.ViewId.DOCS).setMimeTypes('audio/mpeg').setMode(api.DocsViewMode.LIST);
-                const picker = new api.PickerBuilder().addView(view).setSelectableMimeTypes('audio/mpeg').setMaxItems(1)
+                const builder = new api.PickerBuilder().addView(view).setSelectableMimeTypes('audio/mpeg').setMaxItems(1)
+                    .hideTitleBar().enableFeature(api.Feature.NAV_HIDDEN)
                     .setAppId(projectNumber).setDeveloperKey(browserKey).setOAuthToken(token).setOrigin(window.top.location.origin)
                     .setCallback(async response => {
                         const action = response[api.Response.ACTION];
@@ -125,9 +126,10 @@ async function bindPicker({ channel, clientId, browserKey, projectNumber, maxByt
                                 finish({ type: 'cancel' });
                                 return;
                             }
-                            const id = response[api.Response.DOCUMENTS]?.[0]?.[api.Document.ID];
+                            const selected = response[api.Response.DOCUMENTS]?.[0];
+                            const id = selected?.[api.Document.ID];
                             if (action !== api.Action.PICKED || !id) throw new Error('Google Picker did not return an MP3.');
-                            status.textContent = 'Downloading the MP3 from Drive…';
+                            channel.postMessage({ type: 'selected', name: selected[api.Document.NAME] });
                             const file = await downloadMp3(id, selectedToken, maxBytes);
                             finish({ type: 'save-mp3', file });
                         } catch (error) {
@@ -135,7 +137,13 @@ async function bindPicker({ channel, clientId, browserKey, projectNumber, maxByt
                         } finally {
                             picker.dispose();
                         }
-                    }).build();
+                    });
+                const { clientWidth, clientHeight } = document.documentElement;
+                if (clientWidth >= 566 && clientHeight >= 350) {
+                    builder.setSize(Math.min(clientWidth, 1051), Math.min(clientHeight, 650));
+                }
+                const picker = builder.build();
+                page.hidden = true;
                 picker.setVisible(true);
             } catch {
                 token = '';
