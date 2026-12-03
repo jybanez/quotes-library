@@ -52,6 +52,30 @@ h3{font-size:1.24rem;letter-spacing:-.035em}
 .button:hover{border-color:var(--accent);background:#f6f2ff}
 .button.primary{color:#fff;background:var(--accent);border-color:var(--accent)}
 .button.primary:hover{background:var(--deep)}
+.home-playback-strip {
+    background: var(--pale);
+    padding-block: 14px;
+}
+.home-playback-strip h2 {
+    font-size: 1.25rem;
+    line-height: 1.2;
+    letter-spacing: -.025em;
+}
+.home-playback-strip p {
+    margin-block: 3px 8px;
+    font-size: .9375rem;
+    line-height: 1.35;
+    color: var(--muted);
+}
+.home-playback-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.home-playback-actions .ui-button {
+    min-height: 44px;
+    color: var(--deep);
+}
 .topic-section{padding:37px 0 46px}
 .section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:17px}
 .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:13px}

@@ -184,7 +184,7 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
     let starting = false;
     let busy = false;
     let opening = false;
-    let reopenAfterClose = false;
+    let reopenAfterClose;
     let dialog;
     let view;
     let message = '';
@@ -529,11 +529,11 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
         }, storage ? 'Uploading tracks…' : '');
     }
 
-    async function openDialog() {
+    async function openDialog(trigger = hero.querySelector('[data-feature-music]')) {
         if (signal.aborted || opening) return;
         if (dialog) {
             // The toolbar can receive a click while Helper finishes closing the dialog.
-            reopenAfterClose = true;
+            reopenAfterClose = trigger;
             return;
         }
         opening = true;
@@ -597,10 +597,12 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
                 actions: [{ id: 'close', label: 'Close', variant: 'ghost' }],
                 onClose() {
                     closeDialog();
-                    hero.querySelector('[data-feature-music]')?.focus({ preventScroll: true });
+                    const returnFocus = trigger?.isConnected ? trigger : hero.querySelector('[data-feature-music]');
+                    returnFocus?.focus({ preventScroll: true });
                     if (reopenAfterClose) {
-                        reopenAfterClose = false;
-                        void openDialog();
+                        const nextTrigger = reopenAfterClose;
+                        reopenAfterClose = undefined;
+                        void openDialog(nextTrigger);
                     }
                 },
             });
@@ -626,11 +628,12 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
     }
 
     hero.addEventListener('click', event => {
-        if (event.target.closest('[data-feature-music]')) void openDialog();
+        const trigger = event.target.closest('[data-feature-music]');
+        if (trigger) void openDialog(trigger);
     }, { signal });
     hero.addEventListener('fullscreenchange', syncGraph, { signal });
     window.addEventListener('pagehide', () => {
-        reopenAfterClose = false;
+        reopenAfterClose = undefined;
         closeDialog();
         clearSource();
     }, { signal });
@@ -654,6 +657,7 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
         clearSource();
     }
     return {
+        openDialog,
         togglePlayback,
         async setPipPlayback(notify) {
             notifyPipPlayback = notify;
