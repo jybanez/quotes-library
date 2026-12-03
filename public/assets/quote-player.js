@@ -264,7 +264,8 @@ export function bindQuotePlayer(host, scope) {
             strip.querySelector('[data-home-playback-music]').disabled = !featuredMusic;
             const miniPlayer = strip.querySelector('[data-feature-pip]');
             miniPlayer.hidden = !pipButton || !supportsPip;
-            miniPlayer.textContent = featuredPip ? 'Close mini player' : 'Open mini player';
+            const miniPlayerLabel = miniPlayer.querySelector('[data-mini-player-label]');
+            miniPlayerLabel.textContent = featuredPip ? 'Close mini player' : 'Open mini player';
         }
         const canGoBack = Boolean(back?.dataset.featureBackUrl) || featureIndex > 0;
         featuredPip?.sync({ playing, canGoBack, hasRotation: Boolean(play) });
