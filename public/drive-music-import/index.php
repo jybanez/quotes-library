@@ -61,13 +61,13 @@ header('Content-Type: text/html; charset=UTF-8');
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Import from Google Drive | Quotes Library</title>
-    <link rel="stylesheet" href="/assets/drive-music-import.css?v=3">
+    <link rel="stylesheet" href="/assets/drive-music-import.css?v=4">
 </head>
 <body>
     <main id="drive-music-import" data-config="<?= $config ?>">
         <button type="button" id="pick" disabled>Choose MP3</button>
         <p id="import-status" role="status">Loading Google Picker…</p>
     </main>
-    <script type="module" src="/assets/drive-music-import.js?v=4"></script>
+    <script type="module" src="/assets/drive-music-import.js?v=5"></script>
 </body>
 </html>
