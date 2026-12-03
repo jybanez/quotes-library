@@ -202,6 +202,9 @@
         <?php endif ?>
     </div>
     <?php if ($collectionPlayback === null): ?>
+    <?php if ($compactHome && !$scope['preview'] && $rows): ?>
+        <?php require __DIR__ . '/home-playback-strip.php'; ?>
+    <?php endif ?>
     <section class="wrap topic-section" id="topics">
         <div class="section-head"><h2>Explore by topic</h2></div>
         <div class="cards">

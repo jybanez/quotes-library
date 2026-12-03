@@ -1,6 +1,6 @@
 import { fetchLibraryFragment } from './library-content.js?v=535.3';
 import { prepareHelpers } from './helpers-ui.js?v=535.2';
-import { mountFullscreenMusic } from './fullscreen-music.js?v=18';
+import { mountFullscreenMusic } from './fullscreen-music.js?v=19';
 import { mountFeaturedPictureInPicture } from './featured-pip.js?v=6';
 
 
@@ -99,6 +99,8 @@ export function bindQuotePlayer(host, scope) {
     let featuredMusic;
     let fitMobileQuote;
     let openingPip = false;
+    let homePlaybackStrip;
+    let fullscreenReturnFocus;
     function stop() {
         setPlayback(false);
         featuredPip?.window.close();
@@ -147,17 +149,23 @@ export function bindQuotePlayer(host, scope) {
         if (!button) return;
         const hero = feature.closest('.discovery-home');
         button.hidden = !document.fullscreenEnabled || typeof hero?.requestFullscreen !== 'function';
+        const stripButton = homePlaybackStrip?.querySelector('[data-feature-fullscreen]');
+        if (stripButton) stripButton.hidden = button.hidden;
         const label = document.fullscreenElement === hero ? 'Exit fullscreen' : 'Enter fullscreen';
         button.setAttribute('aria-label', label);
         button.title = label;
     }
 
-    async function toggleFullscreen(hero) {
+    async function toggleFullscreen(hero, returnFocus) {
         const status = hero.querySelector('#feature-status');
         try {
             if (document.fullscreenElement === hero) await document.exitFullscreen();
-            else await hero.requestFullscreen();
+            else {
+                fullscreenReturnFocus = returnFocus;
+                await hero.requestFullscreen();
+            }
         } catch (error) {
+            fullscreenReturnFocus = undefined;
             status.classList.remove('sr');
             showInteractionError(status, 'Could not change fullscreen mode.', error);
         }
@@ -211,8 +219,11 @@ export function bindQuotePlayer(host, scope) {
             status.classList.add('sr');
             status.textContent = '';
             if (!hero.querySelector('.feature-music-dialog[aria-hidden="false"]')) {
-                feature?.querySelector('[data-feature-fullscreen]')?.focus({ preventScroll: true });
+                const focus = document.fullscreenElement === hero || !fullscreenReturnFocus?.isConnected
+                    ? feature?.querySelector('[data-feature-fullscreen]') : fullscreenReturnFocus;
+                focus?.focus({ preventScroll: true });
             }
+            if (document.fullscreenElement !== hero) fullscreenReturnFocus = undefined;
             showControls();
         }, { signal });
         const sizeObserver = new ResizeObserver(() => {
@@ -235,14 +246,26 @@ export function bindQuotePlayer(host, scope) {
     function syncFeatureControls(feature = host.querySelector('[data-feature-id]')) {
         syncFullscreenButton(feature);
         const pipButton = feature?.querySelector('[data-feature-pip]');
+        const supportsPip = typeof window.documentPictureInPicture?.requestWindow === 'function';
         if (pipButton) {
-            pipButton.hidden = typeof window.documentPictureInPicture?.requestWindow !== 'function';
+            pipButton.hidden = !supportsPip;
             const label = featuredPip ? 'Close picture-in-picture' : 'Open picture-in-picture';
             pipButton.setAttribute('aria-label', label);
             pipButton.title = label;
         }
         const back = feature?.querySelector('[data-feature-back]');
         const play = feature?.querySelector('[data-feature-play]');
+        const strip = homePlaybackStrip;
+        if (strip) {
+            const title = strip.querySelector('h2');
+            const label = play
+                ? (playing ? 'Quotes are playing' : 'Quotes are paused') : 'Quote slideshow';
+            if (title.textContent !== label) title.textContent = label;
+            strip.querySelector('[data-home-playback-music]').disabled = !featuredMusic;
+            const miniPlayer = strip.querySelector('[data-feature-pip]');
+            miniPlayer.hidden = !pipButton || !supportsPip;
+            miniPlayer.textContent = featuredPip ? 'Close mini player' : 'Open mini player';
+        }
         const canGoBack = Boolean(back?.dataset.featureBackUrl) || featureIndex > 0;
         featuredPip?.sync({ playing, canGoBack, hasRotation: Boolean(play) });
         if (!back || !play) return;
@@ -526,7 +549,10 @@ export function bindQuotePlayer(host, scope) {
         } else if (button.hasAttribute('data-feature-back')) {
             await advanceFeature(-1);
         } else if (button.hasAttribute('data-feature-fullscreen')) {
-            await toggleFullscreen(button.closest('.discovery-home'));
+            const hero = button.closest('.discovery-home');
+            await toggleFullscreen(hero ?? host.querySelector('.discovery-home'), hero ? undefined : button);
+        } else if (button.hasAttribute('data-home-playback-music')) {
+            await featuredMusic?.openDialog(button);
         } else if (button.hasAttribute('data-feature-pip')) {
             await toggleFeaturedPip();
         } else if (button.dataset.shareUrl) {
@@ -566,6 +592,7 @@ export function bindQuotePlayer(host, scope) {
 
     return {
         initialize(root = host, startedMusic = null) {
+            homePlaybackStrip = root.querySelector('[data-home-playback]');
             const feature = root.querySelector('[data-feature-id]');
             if (feature) {
                 const hero = feature.closest('.discovery-home');

@@ -315,11 +315,11 @@ if ($canonical !== null) {
     <?php endif ?>
     <link rel="modulepreload" href="/assets/helpers/helpers.ui.bundle.min.js?v=0.21.339">
     <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.339" data-ui-bundle="ui">
-    <link rel="stylesheet" href="/assets/public-library.css?v=835.54">
+    <link rel="stylesheet" href="/assets/public-library.css?v=835.55">
     <link rel="stylesheet" href="/assets/quote-player.css?v=8">
     <?php require __DIR__ . '/quotation-head.php'; ?>
     <script type="module" src="/assets/library-navbar-start.js?v=account.72"></script>
-    <script type="module" src="/assets/public-library.js?v=548.45"></script>
+    <script type="module" src="/assets/public-library.js?v=548.46"></script>
     <?php if (isset($pricingSandbox)): ?><script defer src="/assets/paddle-sandbox.js?v=12"></script><?php endif ?>
     <?php if ($section === 'collection'): ?><script type="module" src="/assets/collection-slideshow.js?v=8"></script><?php endif ?>
 </head>
