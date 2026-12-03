@@ -108,7 +108,12 @@
             <h1><?= webE($title) ?></h1>
         </header>
     <?php endif ?>
-    <div class="discovery-scene<?= $compactHome ? ' discovery-home' : '' ?>"<?= ($visitor['role'] ?? null) === 'customer' ? ' data-customer-music' : '' ?>
+    <?php
+    $customerMusic = ($visitor['role'] ?? null) === 'customer';
+    require_once dirname(__DIR__) . '/drive-music-import.php';
+    $driveMusic = $customerMusic && driveMusicImportIsHttps() && driveMusicImportConfig() !== null;
+    ?>
+    <div class="discovery-scene<?= $compactHome ? ' discovery-home' : '' ?>"<?= $customerMusic ? ' data-customer-music' : '' ?><?= $driveMusic ? ' data-drive-music-import' : '' ?>
         <?php if ($compactHome && $collectionPlayback === null && !$scope['preview']): ?>data-adaptive-mobile<?php endif ?>
         <?php if ($collectionPlayback !== null): ?>data-collection-settings="<?= webE(jsonValue($collectionPlayback)) ?>"<?php endif ?>>
         <?php webScene($scene); ?>

@@ -2,7 +2,7 @@ import { mountLibraryBody } from './library-content.js?v=535.3';
 import { mountCategoryNavigation } from './category-navigation.js?v=2';
 import { mountQuoteEngagement } from './quote-engagement.js?v=13';
 
-import { bindQuotePlayer } from './quote-player.js?v=11';
+import { bindQuotePlayer } from './quote-player.js?v=12';
 
 const main = document.querySelector('#main');
 const player = bindQuotePlayer(main, main.dataset.libraryScope);

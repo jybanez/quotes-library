@@ -1,6 +1,6 @@
 import { fetchLibraryFragment } from './library-content.js?v=535.3';
 import { prepareHelpers } from './helpers-ui.js?v=535.2';
-import { mountFullscreenMusic } from './fullscreen-music.js?v=20';
+import { mountFullscreenMusic } from './fullscreen-music.js?v=21';
 import { mountFeaturedPictureInPicture } from './featured-pip.js?v=6';
 
 
