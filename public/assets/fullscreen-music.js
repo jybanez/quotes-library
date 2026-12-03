@@ -547,6 +547,7 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
             const channel = new BroadcastChannel('quotes-drive-music-' + id);
             const frame = element('iframe', null, 'feature-drive-frame');
             frame.title = 'Google Drive file picker';
+            frame.tabIndex = 0;
             const retire = (restoreFocus = false) => {
                 clearTimeout(timeout);
                 channel.close();
