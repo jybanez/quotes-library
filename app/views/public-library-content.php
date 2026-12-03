@@ -211,6 +211,9 @@
             <?php endforeach ?>
         </div>
     </section>
+    <?php if ($compactHome && !$scope['preview']): ?>
+        <?php require __DIR__ . '/home-make-it-yours.php'; ?>
+    <?php endif ?>
     <?php endif ?>
 <?php elseif ($section === 'quote' && $rows): $quote = $rows[0]; ?>
     <?php
