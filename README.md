@@ -10,6 +10,14 @@ The library is the planned upstream content source for Diary’s Daily Quotes fe
 
 A public website release and readiness for a full Diary calendar are distinct milestones. The Diary target is at least 366 distinct eligible quotations per category so a reader can use a single category for an entire leap year.
 
+## Ways to use Quotes Library
+
+- **Free · Keep a little inspiration playing.** Put on a random quote slideshow with background music while you study, do chores, or work. Use picture-in-picture where supported, or share a quote with someone who could use a little encouragement.
+- **Plus · Make a collection worth coming back to.** Gather quotes around hope, gratitude, or a theme of your own. Play your collection as a slideshow with music or publish it to share with friends.
+- **Pro · Make something with a quote.** Design and download a branded quote card for a newsletter, a community, or a personal printed gift. Posters, calendars, and commercial print projects are possibilities to explore. Commercial reuse depends on the rights to the quote and artwork.
+
+[Compare plans](https://quotes.wizaya.com/pricing/)
+
 ## Editorial and publication workflow
 
 - Record the exact wording, attribution, work, edition, source locator, and translator where applicable.
