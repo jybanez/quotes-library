@@ -315,7 +315,7 @@ if ($canonical !== null) {
     <?php endif ?>
     <link rel="modulepreload" href="/assets/helpers/helpers.ui.bundle.min.js?v=0.21.339">
     <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.339" data-ui-bundle="ui">
-    <link rel="stylesheet" href="/assets/public-library.css?v=835.55">
+    <link rel="stylesheet" href="/assets/public-library.css?v=835.56">
     <link rel="stylesheet" href="/assets/quote-player.css?v=8">
     <?php require __DIR__ . '/quotation-head.php'; ?>
     <?php if (in_array($section, ['collection', 'collection-player'], true)): ?>
