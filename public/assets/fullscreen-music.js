@@ -563,7 +563,20 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
                     retire();
                 }
             });
-            window.open('/drive-music-import/#' + id, '_blank', 'noopener');
+            let chooser;
+            try {
+                chooser = window.open('about:blank', '_blank');
+                if (chooser) {
+                    chooser.opener = null;
+                    chooser.location.replace(new URL('/drive-music-import/#' + id, location.origin));
+                    return;
+                }
+            } catch {
+                chooser?.close();
+            }
+            retire();
+            message = 'Google Drive import could not open. Allow pop-ups for this site and try again.';
+            showPlayback();
         });
         return { control, close: () => stop() };
     }
