@@ -1,4 +1,5 @@
 import { prepareHelpers } from './helpers-ui.js?v=535.2';
+import { bindCollectionOrdering } from './collection-ordering.js?v=4';
 
 const playlistKey = 'playlist';
 const maxTrackBytes = 32_000_000;
@@ -238,10 +239,12 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
         view.previous.disabled = view.next.disabled = busy || starting || tracks.length < 2;
         view.add.disabled = busy || (storage && !storage.limitBytes);
         view.importTracks.disabled = busy;
+        if (busy) view.list.setAttribute('aria-busy', 'true');
+        else view.list.removeAttribute('aria-busy');
         for (const row of view.list.children) {
             const current = row.dataset.id === currentId;
             row.toggleAttribute('data-current', current);
-            const trackButton = row.querySelector('button');
+            const trackButton = row.querySelector('.feature-music-track');
             trackButton.setAttribute('aria-current', String(current));
             trackButton.disabled = busy;
             row.querySelector('.feature-music-playing').hidden = !(current && !audio.paused && !audio.ended && !starting);
@@ -372,6 +375,7 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
         const focused = document.activeElement;
         const focusId = focused?.closest('[data-id]')?.dataset.id;
         const focusAction = focused?.dataset.action;
+        view.stopOrdering?.();
         view.list.replaceChildren();
         view.empty.hidden = Boolean(tracks.length);
         view.importTracks.hidden = !storage?.limitBytes || !browserTracks.length || importedBrowserTracks;
@@ -397,21 +401,26 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
                 view.list.append(row);
                 continue;
             }
+            const grip = button('', 'ui-button ui-button-borderless feature-music-grip');
+            grip.dataset.collectionGrip = '';
+            grip.dataset.action = 'move';
+            grip.setAttribute('aria-label', 'Reorder ' + track.name);
+            grip.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown');
+            grip.title = 'Drag or use the up and down arrow keys to reorder';
+            grip.disabled = busy || tracks.length < 2;
+            grip.toggleAttribute('data-can-move-up', index > 0);
+            grip.toggleAttribute('data-can-move-down', index < tracks.length - 1);
+            row.classList.add('feature-music-orderable-track');
+            row.prepend(grip);
             const controls = element('div', null, 'feature-music-track-actions');
-            for (const [action, label, icon, disabled] of [
-                ['up', 'Move up', 'navigation.chevron-up', index === 0],
-                ['down', 'Move down', 'navigation.chevron-down', index === tracks.length - 1],
-                ['remove', 'Remove', 'actions.delete', false],
-            ]) {
-                const control = button('', 'ui-button ui-button-borderless');
-                control.dataset.action = action;
-                control.title = label;
-                control.setAttribute('aria-label', label + ' ' + track.name);
-                control.append(view.createIcon(icon, { size: 17, decorative: true }));
-                control.disabled = busy || disabled;
-                control.addEventListener('click', () => { void editTrack(track.id, action); });
-                controls.append(control);
-            }
+            const remove = button('', 'ui-button ui-button-borderless');
+            remove.dataset.action = 'remove';
+            remove.title = 'Remove';
+            remove.setAttribute('aria-label', 'Remove ' + track.name);
+            remove.append(view.createIcon('actions.delete', { size: 17, decorative: true }));
+            remove.disabled = busy;
+            remove.addEventListener('click', () => { void removeTrack(track.id); });
+            controls.append(remove);
             row.append(controls);
             view.list.append(row);
         }
@@ -444,27 +453,18 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
         }
     }
 
-    async function editTrack(id, action) {
+    async function removeTrack(id) {
         const oldIndex = tracks.findIndex(track => track.id === id);
         const saved = await updatePlaylist(async () => {
             if (storage) {
                 setAccountPlaylist(await accountMusic('edit', {
-                    method: 'POST', body: new URLSearchParams({ id, operation: action }), signal,
+                    method: 'POST', body: new URLSearchParams({ id, operation: 'remove' }), signal,
                 }));
                 return;
             }
             tracks = await savePlaylist((items, store) => {
-                const index = items.findIndex(track => track.id === id);
-                if (index === -1) return items;
-                if (action === 'remove') {
-                    store.delete(id);
-                    return items.filter(track => track.id !== id);
-                }
-                const target = index + (action === 'up' ? -1 : 1);
-                if (target >= 0 && target < items.length) {
-                    [items[index], items[target]] = [items[target], items[index]];
-                }
-                return items;
+                store.delete(id);
+                return items.filter(track => track.id !== id);
             });
         });
         if (saved && currentId && !tracks.some(track => track.id === currentId)) {
@@ -472,6 +472,47 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
             clearSource();
             showPlayback();
             if (wasPlaying) void play((tracks[oldIndex] ?? tracks[0])?.id);
+        }
+    }
+
+    async function moveTrack(grip, placement, target) {
+        const id = grip.closest('[data-id]').dataset.id;
+        const index = tracks.findIndex(track => track.id === id);
+        if (busy || collectionTracks || index < 0) return;
+        const adjacent = placement === 'up' || placement === 'down';
+        const targetId = adjacent
+            ? tracks[index + (placement === 'up' ? -1 : 1)]?.id : target.dataset.id;
+        if (!targetId || targetId === id) return;
+        const insertAfter = placement === 'after' || placement === 'down';
+        const activeView = view;
+        const saved = await updatePlaylist(async () => {
+            if (storage) {
+                setAccountPlaylist(await accountMusic('edit', {
+                    method: 'POST',
+                    body: new URLSearchParams({
+                        id, operation: 'move', targetId, placement: insertAfter ? 'after' : 'before',
+                    }),
+                    signal,
+                }));
+                return;
+            }
+            tracks = await savePlaylist(items => {
+                const from = items.findIndex(track => track.id === id);
+                const to = items.findIndex(track => track.id === targetId);
+                if (from < 0 || to < 0) return items;
+                const destination = to + Number(insertAfter) - Number(from < to);
+                if (destination === from) return items;
+                const [track] = items.splice(from, 1);
+                items.splice(destination, 0, track);
+                return items;
+            });
+        });
+        const newPosition = tracks.findIndex(track => track.id === id) + 1;
+        if (saved && newPosition && newPosition !== index + 1 && view && view === activeView) {
+            const row = Array.from(view.list.children).find(item => item.dataset.id === id);
+            row?.querySelector('[data-collection-grip]')?.focus({ preventScroll: true });
+            view.orderStatus.textContent = tracks[newPosition - 1].name
+                + ` moved to position ${newPosition} of ${tracks.length}.`;
         }
     }
 
@@ -585,8 +626,10 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
             usage.setAttribute('role', 'status');
             const importTracks = button('Import tracks from this browser');
             importTracks.addEventListener('click', () => { void importBrowserPlaylist(); });
-            content.append(summary, usage, toolbar, importTracks, empty, list, feedback);
-            view = { add, previous, play: playback, playIcon, pauseIcon, next, empty, list, message: feedback,
+            const orderStatus = element('p', null, 'sr');
+            orderStatus.setAttribute('role', 'status');
+            content.append(summary, usage, toolbar, importTracks, empty, list, orderStatus, feedback);
+            view = { add, previous, play: playback, playIcon, pauseIcon, next, empty, list, orderStatus, message: feedback,
                 createIcon, summary, usage, importTracks };
             // Keep the page hero behind the sticky navbar. Fullscreen and collection players keep their own dialog.
             const parent = document.fullscreenElement === hero || hero.closest('.collection-slideshow-overlay')
@@ -606,6 +649,11 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
                     }
                 },
             });
+            if (!collectionTracks) {
+                view.stopOrdering = bindCollectionOrdering(list, moveTrack, {
+                    scroller: dialog.refs.body, rowAttribute: 'data-id', previewRoot: parent,
+                });
+            }
             renderPlaylist();
             if (dialog.open() === false) throw new Error('The music dialog did not open.');
         } catch (error) {
@@ -623,6 +671,7 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
     function closeDialog() {
         const closing = dialog;
         dialog = undefined;
+        view?.stopOrdering?.();
         view = undefined;
         closing?.destroy();
     }

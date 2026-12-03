@@ -1,6 +1,7 @@
 export function bindCollectionOrdering(saved, moveRow, {
     scroller = saved.closest('.customer-content'),
     rowAttribute = 'data-saved-quote',
+    previewRoot = saved.ownerDocument.body,
 } = {}) {
     let drag;
     let suppressClick;
@@ -25,7 +26,7 @@ export function bindCollectionOrdering(saved, moveRow, {
         drag.grabX = drag.startX - bounds.left;
         drag.grabY = drag.startY - bounds.top;
         drag.row.setAttribute('data-order-dragging', '');
-        document.body.append(preview);
+        previewRoot.append(preview);
     }
 
     function findTarget() {
