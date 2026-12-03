@@ -111,7 +111,7 @@
     <?php
     $customerMusic = ($visitor['role'] ?? null) === 'customer';
     require_once dirname(__DIR__) . '/drive-music-import.php';
-    $driveMusic = $customerMusic && driveMusicImportIsHttps() && driveMusicImportConfig() !== null;
+    $driveMusic = $collectionPlayback === null && driveMusicImportConfigForUser($visitor ?? null) !== null;
     ?>
     <div class="discovery-scene<?= $compactHome ? ' discovery-home' : '' ?>"<?= $customerMusic ? ' data-customer-music' : '' ?><?= $driveMusic ? ' data-drive-music-import' : '' ?>
         <?php if ($compactHome && $collectionPlayback === null && !$scope['preview']): ?>data-adaptive-mobile<?php endif ?>

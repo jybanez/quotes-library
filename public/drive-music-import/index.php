@@ -15,8 +15,7 @@ require $root . '/app/drive-music-import.php';
 require_once $root . '/app/system-settings.php';
 
 try {
-    if (!driveMusicImportIsHttps() || is_file($root . '/config/maintenance.flag') || !($settings = driveMusicImportConfig())
-        || managedServerConfiguration()['maintenance_enabled']) {
+    if (is_file($root . '/config/maintenance.flag')) {
         http_response_code(404);
         exit('Page not found.');
     }
@@ -24,7 +23,8 @@ try {
     startQuotesSession();
     $user = currentUser();
     session_write_close();
-    if (($user['role'] ?? null) !== 'customer' || customerMediaQuotaBytes((int) $user['id']) <= 0) {
+    $settings = driveMusicImportConfigForUser($user);
+    if ($settings === null) {
         http_response_code(404);
         exit('Page not found.');
     }

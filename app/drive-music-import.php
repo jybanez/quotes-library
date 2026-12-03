@@ -3,10 +3,24 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/customer-google.php';
 
-function driveMusicImportConfig(): ?array
+function driveMusicImportConfigForUser(?array $user): ?array
 {
+    if (strtolower($_SERVER['HTTPS'] ?? '') !== 'on' || ($user['role'] ?? null) !== 'customer') {
+        return null;
+    }
+    $userId = (int) ($user['id'] ?? 0);
     $settings = databaseConfig()['drive_music_import'] ?? null;
-    if (!is_array($settings) || ($settings['enabled'] ?? false) !== true) {
+    if ($userId <= 0 || !is_array($settings)) {
+        return null;
+    }
+    $allowed = match ($settings['mode'] ?? null) {
+        'allowlist' => is_array($settings['allowed_user_ids'] ?? null)
+            && in_array($userId, $settings['allowed_user_ids'], true),
+        'all_eligible' => !array_key_exists('allowed_user_ids', $settings),
+        default => false,
+    };
+    if (!$allowed || is_file(dirname(__DIR__) . '/config/maintenance.flag')
+        || managedServerConfiguration()['maintenance_enabled'] || customerMediaQuotaBytes($userId) <= 0) {
         return null;
     }
     $clientId = quotesGoogleCredentials()['client_id'] ?? '';
@@ -17,9 +31,4 @@ function driveMusicImportConfig(): ?array
         return null;
     }
     return ['clientId' => $clientId, 'browserKey' => $browserKey, 'projectNumber' => $projectNumber];
-}
-
-function driveMusicImportIsHttps(): bool
-{
-    return strtolower($_SERVER['HTTPS'] ?? '') === 'on';
 }
