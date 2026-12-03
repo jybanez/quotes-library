@@ -110,6 +110,12 @@
 .feature-music-transport{margin-inline-start:auto}
 .feature-music-toolbar .feature-music-control{width:44px;height:44px;padding:0;border:0}
 .feature-music-settings [hidden]{display:none}
+.feature-drive-panel{display:grid;gap:8px;min-width:0}
+.feature-drive-panel > button{justify-self:start}
+.feature-drive-frame{display:block;width:100%;height:min(65dvh,640px);border:1px solid var(--ui-border);border-radius:var(--ui-radius-md,10px)}
+@media(min-width:640px){
+  .feature-music-dialog:has(.feature-drive-panel:not([hidden])) .ui-modal{width:min(94vw,860px)}
+}
 .feature-music-settings .feature-music-feedback:not([data-info]){color:var(--ui-danger)}
 .feature-music-feedback:empty,.feature-music-list:empty{display:none}
 .feature-music-list{margin:0;padding:0;list-style:none}

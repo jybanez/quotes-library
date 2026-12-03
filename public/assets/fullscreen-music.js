@@ -240,7 +240,7 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
         view.previous.disabled = view.next.disabled = busy || starting || tracks.length < 2;
         view.add.disabled = busy || (storage && !storage.limitBytes);
         view.importTracks.disabled = busy;
-        if (view.driveImport) view.driveImport.control.disabled = busy;
+        view.driveImport?.control.setAttribute('aria-disabled', String(busy));
         if (busy) view.list.setAttribute('aria-busy', 'true');
         else view.list.removeAttribute('aria-busy');
         for (const row of view.list.children) {
@@ -522,63 +522,83 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
         setAccountPlaylist(await uploadAccountTrack(file, { name, signal }));
     }
 
-    function driveImportControl() {
+    function driveImportControl(playlist) {
         if (!storage?.limitBytes || !hero.hasAttribute('data-drive-music-import') || typeof BroadcastChannel !== 'function') {
             return null;
         }
         const control = button('Import from Google Drive', 'ui-button ui-button-borderless');
+        const panel = element('div', null, 'feature-drive-panel');
+        const back = button('Back to playlist', 'ui-button ui-button-borderless');
+        panel.hidden = true;
+        panel.append(back);
         let stop = () => {};
+        back.addEventListener('click', () => stop(true));
+        panel.addEventListener('keydown', event => {
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            stop(true);
+        });
         control.addEventListener('click', () => {
             if (busy) return;
             stop();
+            message = '';
+            showPlayback();
             const id = crypto.randomUUID();
             const channel = new BroadcastChannel('quotes-drive-music-' + id);
-            const retire = () => {
-                clearTimeout(expiration);
+            const frame = element('iframe', null, 'feature-drive-frame');
+            frame.title = 'Google Drive file picker';
+            const retire = (restoreFocus = false) => {
+                clearTimeout(timeout);
                 channel.close();
-                if (stop === retire) stop = () => {};
+                frame.remove();
+                panel.hidden = true;
+                playlist.hidden = false;
+                stop = () => {};
+                if (restoreFocus) control.focus();
             };
-            const expiration = setTimeout(retire, 10 * 60_000);
+            const fail = error => {
+                retire(true);
+                message = error;
+                showPlayback();
+            };
+            let timeout = setTimeout(() => fail('Google Drive import could not load. Try again.'), 20_000);
             stop = retire;
-            channel.addEventListener('message', async function onMessage({ data }) {
-                if (data?.type === 'cancel') {
-                    retire();
-                    return;
-                }
-                if (data?.type !== 'save-mp3' || typeof data.request !== 'string' || !(data.file instanceof File)) return;
+            channel.addEventListener('message', async ({ data }) => {
                 if (stop !== retire) return;
-                channel.removeEventListener('message', onMessage);
-                clearTimeout(expiration);
-                if (busy) {
-                    channel.postMessage({ type: 'result', request: data.request, error: 'The playlist is busy. Open Drive import again.' });
-                    retire();
+                if (data?.type === 'ready') {
+                    clearTimeout(timeout);
+                    timeout = setTimeout(() => fail('Google Drive import timed out. Try again.'), 10 * 60_000);
+                    if (document.activeElement === back) frame.contentDocument?.getElementById('pick')?.focus();
                     return;
                 }
-                const saved = await updatePlaylist(async () => {
+                if (data?.type === 'cancel') {
+                    if (typeof data.error === 'string' && data.error) fail(data.error);
+                    else retire(true);
+                    return;
+                }
+                if (data?.type !== 'save-mp3' || !(data.file instanceof File)) return;
+                if (busy) {
+                    fail('The playlist is busy. Try importing again shortly.');
+                    return;
+                }
+                retire(true);
+                await updatePlaylist(async () => {
                     await uploadTrack(data.file, data.file.name);
                     message = driveImportCompleteMessage;
                 }, 'Saving MP3 from Google Drive…');
-                if (stop === retire) {
-                    channel.postMessage({ type: 'result', request: data.request, saved, error: saved ? undefined : message });
-                    retire();
+            });
+            frame.src = '/drive-music-import/#' + id;
+            frame.addEventListener('load', () => {
+                if (stop === retire && !frame.contentDocument?.getElementById('drive-music-import')) {
+                    fail('Google Drive import is unavailable. Try again.');
                 }
             });
-            let chooser;
-            try {
-                chooser = window.open('about:blank', '_blank');
-                if (chooser) {
-                    chooser.opener = null;
-                    chooser.location.replace(new URL('/drive-music-import/#' + id, location.origin));
-                    return;
-                }
-            } catch {
-                chooser?.close();
-            }
-            retire();
-            message = 'Google Drive import could not open. Allow pop-ups for this site and try again.';
-            showPlayback();
+            playlist.hidden = true;
+            panel.hidden = false;
+            panel.append(frame);
+            back.focus();
         });
-        return { control, close: () => stop() };
+        return { control, panel, close: () => stop() };
     }
 
     function importBrowserPlaylist() {
@@ -645,6 +665,7 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
             await loadPlaylist();
             if (signal.aborted) return;
             const content = element('div', null, 'feature-music-settings');
+            const playlist = element('div', null, 'feature-music-settings');
             const list = element('ol', null, 'feature-music-list');
             const empty = element('p', 'No tracks added yet.');
             const feedback = element('p', null, 'feature-music-feedback');
@@ -680,7 +701,7 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
             transport.setAttribute('aria-label', 'Music playback');
             transport.append(previous, playback, next);
             const toolbar = element('div', null, 'feature-music-toolbar');
-            const driveImport = collectionTracks ? null : driveImportControl();
+            const driveImport = collectionTracks ? null : driveImportControl(playlist);
             if (!collectionTracks) toolbar.append(add, fileInput);
             if (driveImport) toolbar.append(driveImport.control);
             toolbar.append(transport);
@@ -691,7 +712,9 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
             importTracks.addEventListener('click', () => { void importBrowserPlaylist(); });
             const orderStatus = element('p', null, 'sr');
             orderStatus.setAttribute('role', 'status');
-            content.append(summary, usage, toolbar, importTracks, empty, list, orderStatus, feedback);
+            playlist.append(summary, usage, toolbar, importTracks, empty, list, orderStatus, feedback);
+            content.append(playlist);
+            if (driveImport) content.append(driveImport.panel);
             view = { add, previous, play: playback, playIcon, pauseIcon, next, empty, list, orderStatus, message: feedback,
                 createIcon, summary, usage, importTracks, driveImport };
             // Keep the page hero behind the sticky navbar. Fullscreen and collection players keep their own dialog.
