@@ -19,7 +19,7 @@ async function downloadMp3(id, token, maxBytes) {
     const options = { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' };
     endpoint.searchParams.set('fields', 'name,size,mimeType,capabilities(canDownload)');
     const details = await fetch(endpoint, options);
-    if (!details.ok) throw new Error('Drive did not provide details for this file.');
+    if (!details.ok) throw new Error('Drive did not provide details for this file. Try again or choose another MP3.');
     const metadata = await details.json();
     const size = Number(metadata.size);
     if (!metadata.capabilities?.canDownload || metadata.mimeType !== 'audio/mpeg'
@@ -31,7 +31,7 @@ async function downloadMp3(id, token, maxBytes) {
     }
     endpoint.search = '?alt=media';
     const media = await fetch(endpoint, options);
-    if (!media.ok || !media.body) throw new Error('The selected file could not be downloaded from Drive.');
+    if (!media.ok || !media.body) throw new Error('The selected file could not be downloaded from Drive. Try again or choose another MP3.');
 
     const reader = media.body.getReader();
     const parts = [];
@@ -41,14 +41,14 @@ async function downloadMp3(id, token, maxBytes) {
             const { done, value } = await reader.read();
             if (done) break;
             length += value.byteLength;
-            if (length > size) throw new Error('The download did not match the file size reported by Drive.');
+            if (length > size) throw new Error('The download did not match the file size reported by Drive. Try again or choose another MP3.');
             parts.push(value);
         }
     } finally {
         await reader.cancel().catch(() => {});
         reader.releaseLock();
     }
-    if (length !== size) throw new Error('The download did not match the file size reported by Drive.');
+    if (length !== size) throw new Error('The download did not match the file size reported by Drive. Try again or choose another MP3.');
     return new File(parts, metadata.name, { type: 'audio/mpeg' });
 }
 
@@ -133,7 +133,9 @@ async function bindPicker({ channel, clientId, browserKey, projectNumber, maxByt
                             const file = await downloadMp3(id, selectedToken, maxBytes);
                             finish({ type: 'save-mp3', file });
                         } catch (error) {
-                            fail(error.message || 'The MP3 could not be imported.');
+                            fail(error instanceof TypeError
+                                ? 'Could not connect to Google Drive. Check your connection and try again.'
+                                : error.message || 'The MP3 could not be imported. Try again.');
                         } finally {
                             picker.dispose();
                         }
