@@ -531,42 +531,64 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
         const back = button('Back to playlist', 'ui-button ui-button-borderless');
         panel.hidden = true;
         panel.append(back);
-        let stop = () => {};
-        back.addEventListener('click', () => stop(true));
+        let attempt;
+        function backToPlaylist() {
+            attempt?.retire(true);
+            prepare();
+        }
+        back.addEventListener('click', backToPlaylist);
         panel.addEventListener('keydown', event => {
             if (event.key !== 'Escape') return;
             event.preventDefault();
-            stop(true);
+            backToPlaylist();
         });
         control.addEventListener('click', () => {
             if (busy) return;
-            stop();
             message = '';
             showPlayback();
+            const current = prepare();
+            playlist.hidden = true;
+            panel.hidden = false;
+            back.focus();
+            const pick = current.frame.contentDocument?.getElementById('pick');
+            // A ready same-origin frame shares this activation. Never launch consent later from an async event.
+            if (current.ready && pick && !pick.disabled) {
+                pick.focus();
+                if (current.frame.contentWindow?.navigator.userActivation?.isActive) pick.click();
+            }
+        });
+        function prepare() {
+            if (attempt) return attempt;
             const id = crypto.randomUUID();
             const channel = new BroadcastChannel('quotes-drive-music-' + id);
             const frame = element('iframe', null, 'feature-drive-frame');
             frame.title = 'Google Drive file picker';
             frame.tabIndex = 0;
-            const retire = (restoreFocus = false) => {
+            const current = { frame, ready: false, retire };
+            function retire(restoreFocus = false) {
+                if (attempt !== current) return;
+                attempt = undefined;
                 clearTimeout(timeout);
                 channel.close();
                 frame.remove();
                 panel.hidden = true;
                 playlist.hidden = false;
-                stop = () => {};
                 if (restoreFocus) control.focus();
-            };
+            }
             const fail = error => {
-                retire(true);
+                const visible = !panel.hidden;
+                retire(visible);
+                if (!visible) return;
                 message = error;
                 showPlayback();
+                prepare();
             };
             let timeout = setTimeout(() => fail('Google Drive import could not load. Try again.'), 20_000);
-            stop = retire;
+            attempt = current;
             channel.addEventListener('message', async ({ data }) => {
-                if (stop !== retire) return;
+                if (attempt !== current) return;
                 if (data?.type === 'ready') {
+                    current.ready = true;
                     clearTimeout(timeout);
                     timeout = setTimeout(() => fail('Google Drive import timed out. Try again.'), 10 * 60_000);
                     if (document.activeElement === back) frame.contentDocument?.getElementById('pick')?.focus();
@@ -574,10 +596,11 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
                 }
                 if (data?.type === 'cancel') {
                     if (typeof data.error === 'string' && data.error) fail(data.error);
-                    else retire(true);
+                    else if (!panel.hidden) backToPlaylist();
+                    else retire();
                     return;
                 }
-                if (data?.type !== 'save-mp3' || !(data.file instanceof File)) return;
+                if (panel.hidden || data?.type !== 'save-mp3' || !(data.file instanceof File)) return;
                 if (busy) {
                     fail('The playlist is busy. Try importing again shortly.');
                     return;
@@ -587,19 +610,18 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
                     await uploadTrack(data.file, data.file.name);
                     message = driveImportCompleteMessage;
                 }, 'Saving MP3 from Google Drive…');
+                if (control.isConnected && !signal.aborted && view?.driveImport?.control === control) prepare();
             });
             frame.src = '/drive-music-import/#' + id;
             frame.addEventListener('load', () => {
-                if (stop === retire && !frame.contentDocument?.getElementById('drive-music-import')) {
+                if (attempt === current && !frame.contentDocument?.getElementById('drive-music-import')) {
                     fail('Google Drive import is unavailable. Try again.');
                 }
             });
-            playlist.hidden = true;
-            panel.hidden = false;
             panel.append(frame);
-            back.focus();
-        });
-        return { control, panel, close: () => stop() };
+            return current;
+        }
+        return { control, panel, prepare, close: () => attempt?.retire() };
     }
 
     function importBrowserPlaylist() {
@@ -743,6 +765,7 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
             }
             renderPlaylist();
             if (dialog.open() === false) throw new Error('The music dialog did not open.');
+            driveImport?.prepare();
         } catch (error) {
             if (signal.aborted) return;
             closeDialog();

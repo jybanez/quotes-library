@@ -57,7 +57,7 @@ async function setup() {
         throw new Error('Open Drive import from your Background music playlist.');
     }
     const channel = new BroadcastChannel('quotes-drive-music-' + channelId);
-    const { clientId, browserKey, projectNumber, maxBytes } = JSON.parse(page.dataset.config);
+    const { clientId, browserKey, projectNumber, maxBytes, loginHint } = JSON.parse(page.dataset.config);
     let finished = false;
     function finish(result) {
         if (finished) return;
@@ -74,13 +74,13 @@ async function setup() {
     });
     window.addEventListener('pagehide', () => finish({ type: 'cancel' }), { once: true });
     try {
-        await bindPicker({ channel, clientId, browserKey, projectNumber, maxBytes, finish });
+        await bindPicker({ channel, clientId, browserKey, projectNumber, maxBytes, loginHint, finish });
     } catch (error) {
         finish({ type: 'cancel', error: error.message || 'Drive import is temporarily unavailable.' });
     }
 }
 
-async function bindPicker({ channel, clientId, browserKey, projectNumber, maxBytes, finish }) {
+async function bindPicker({ channel, clientId, browserKey, projectNumber, maxBytes, loginHint, finish }) {
     await Promise.all([
         loadScript('https://apis.google.com/js/api.js'),
         loadScript('https://accounts.google.com/gsi/client'),
@@ -95,8 +95,16 @@ async function bindPicker({ channel, clientId, browserKey, projectNumber, maxByt
     const client = oauth.initTokenClient({
         client_id: clientId,
         scope: driveScope,
+        prompt: '',
+        ...(loginHint ? { login_hint: loginHint } : {}),
         include_granted_scopes: false,
-        error_callback: () => fail('Google authorization was closed or could not open. Try importing again.'),
+        error_callback: ({ type } = {}) => {
+            const messages = {
+                popup_closed: 'The Google authorization window closed before returning a response. Try importing again. (popup_closed)',
+                popup_failed_to_open: 'The Google authorization window could not open. Allow pop-ups for this site and try again. (popup_failed_to_open)',
+            };
+            fail(messages[type] ?? 'Google authorization did not complete. Try importing again.');
+        },
         callback: result => {
             if (result.error || !result.access_token || !oauth.hasGrantedAllScopes(result, driveScope)) {
                 fail('Drive access was not granted. No track was added.');

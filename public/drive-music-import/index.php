@@ -34,6 +34,10 @@ try {
         exit('Method not allowed.');
     }
     $settings['maxBytes'] = min(SYSTEM_MP3_LIMIT_MB, (int) systemSettings()['mp3_limit_mb']) * 1_000_000;
+    $loginHint = quotesGoogleLinkedSubject((int) $user['id']);
+    if ($loginHint !== null) {
+        $settings['loginHint'] = $loginHint;
+    }
     $config = htmlspecialchars(jsonValue($settings), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 } catch (Throwable $error) {
     error_log('Quotes Drive music import: ' . get_class($error));
@@ -66,6 +70,6 @@ header('Content-Type: text/html; charset=UTF-8');
         <button type="button" id="pick" disabled>Choose MP3</button>
         <p id="import-status" role="status">Loading Google Picker…</p>
     </main>
-    <script type="module" src="/assets/drive-music-import.js?v=2"></script>
+    <script type="module" src="/assets/drive-music-import.js?v=3"></script>
 </body>
 </html>
