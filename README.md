@@ -17,13 +17,3 @@ A public website release and readiness for a full Diary calendar are distinct mi
 - Preserve review history and quote IDs so corrections and withdrawals can be tracked. Public pages publish approved attribution and source details. Internal research and reviewer records stay in the editorial workflow.
 
 Read the [website publication workflow](docs/WEBSITE_PUBLICATION.md), [catalog release documentation](docs/CATALOG_RELEASES.md), and [public API manual](https://quotes.wizaya.com/api-manual/). Send source corrections and content concerns to [info@wizaya.com](mailto:info@wizaya.com). Include the quote’s link so the team can find it.
-
-## Development
-
-The app uses PHP with PDO, MySQL, and Apache. The existing deployment uses WampServer with PHP 8.3 and MySQL 8.4.
-
-1. Clone this repository and configure Apache to serve `public/` as the document root.
-2. Set up a local MySQL instance and run `php bin/migrate.php` from the project root against that instance. See [local setup and account provisioning](docs/INTAKE.md) for configuration and reviewer access.
-3. Keep installation-specific credentials in the ignored `config/local.php` or in the private locations required by the relevant integration. Use local fixtures for development.
-
-Application code lives in `app/`, HTTP routes and browser assets in `public/`, database migrations in `database/migrations/`, operator commands in `bin/`, and project documentation in `docs/`.
