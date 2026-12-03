@@ -1,0 +1,89 @@
+import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=registration.15';
+import { mountQuoteEngagement } from './quote-engagement.js?v=13';
+import { updateQuotationLockup } from './quotation-brand.js?v=835.3';
+import { openQuoteCollectionPicker } from './quote-collections.js?v=5';
+import { mountQuoteImageIcon, openQuoteImageEditor } from './quote-image-editor.js?v=24';
+
+const navbar = document.querySelector('[data-library-navbar]');
+const feedback = document.querySelector('#auth-feedback');
+const main = document.querySelector('#main');
+mountQuoteImageIcon(main);
+main.addEventListener('click', event => {
+    const bookmark = event.target.closest('[data-quote-save]:not([data-auth])');
+    if (bookmark) void openQuoteCollectionPicker(bookmark);
+    const download = event.target.closest('[data-quote-image]:not([data-auth])');
+    if (download) void openQuoteImageEditor(download);
+});
+
+const reportError = (message, retry) => showAuthFeedback(feedback, message, retry);
+
+try {
+    const config = JSON.parse(navbar.dataset.libraryNavbar);
+    const { mountLibraryNavbar } = await import('./library-navbar.js?v=835.34');
+    let openAuth;
+    let navbarInstance = await mountLibraryNavbar(navbar, config, (...args) => openAuth?.(...args), reportError);
+    new ResizeObserver(() => {
+        document.documentElement.style.setProperty('--nav-height', navbar.offsetHeight + 'px');
+    }).observe(navbar);
+    new MutationObserver(() => {
+        const lockup = navbar.querySelector('.quotation-lockup');
+        if (lockup) updateQuotationLockup(lockup, document.body.classList.contains('has-scene'));
+    }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    openAuth = bindAuthModals({
+        async onSignedIn(page, csrf, trigger) {
+            const config = JSON.parse(page.querySelector('[data-library-navbar]')?.dataset.libraryNavbar ?? 'null');
+            const footer = page.querySelector('.site-footer .footer-links');
+            const currentQuote = main.querySelector('[data-quote-engagement]');
+            const currentControls = main.querySelector('.quote-controls');
+            const currentPricing = main.querySelector('[data-pricing-page]');
+            const quote = page.querySelector('[data-quote-engagement]');
+            const controls = page.querySelector('.quote-controls');
+            const pricing = page.querySelector('[data-pricing-page]');
+            if (config?.account !== 'signed-in' || !footer || (currentQuote && !quote)
+                || (currentControls && !controls) || (currentPricing && !pricing)) {
+                throw new Error('The signed-in library view is incomplete.');
+            }
+            if (trigger?.matches('[data-api-key-link]')) {
+                location.assign(trigger.href);
+                return;
+            }
+            const nextNavbar = await mountLibraryNavbar(navbar, config, openAuth, reportError);
+            navbarInstance.destroy();
+            navbarInstance = nextNavbar;
+            document.querySelector('meta[name="csrf-token"]').content = csrf;
+            document.querySelector('.site-footer .footer-links').replaceWith(footer);
+            main.querySelector('[data-api-key-link]')?.removeAttribute('data-auth');
+            if (currentControls) {
+                currentControls.replaceWith(controls);
+                mountQuoteImageIcon(main);
+            }
+            if (currentQuote) {
+                currentQuote.replaceWith(quote);
+                mountQuoteEngagement(main);
+            }
+            if (currentPricing) {
+                pricing.querySelector('.pricing-comparison').open = currentPricing.querySelector('.pricing-comparison').open;
+                currentPricing.replaceWith(pricing);
+                if (trigger?.dataset.pricingBilling) {
+                    return () => { location.assign(trigger.dataset.pricingBilling); };
+                }
+            }
+            if (trigger?.matches('[data-quote-save]')) {
+                return () => { void openQuoteCollectionPicker(main.querySelector('[data-quote-save]')); };
+            }
+            if (trigger?.matches('[data-quote-image]')) {
+                return () => { void openQuoteImageEditor(main.querySelector('[data-quote-image]')); };
+            }
+        },
+        focusTarget(control) {
+            return control?.getClientRects().length ? control
+                : Array.from(navbar.querySelectorAll('.quotes-account-avatar, .utility a, .ui-navbar-mobile-toggle'))
+                    .find(element => element.getClientRects().length);
+        },
+        reportError,
+    });
+} catch (error) {
+    navbar?.replaceChildren();
+    reportError('Navigation could not load. ' + error.message);
+    console.error('Quotes navigation:', error);
+}

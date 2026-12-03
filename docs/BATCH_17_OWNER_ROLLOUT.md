@@ -1,0 +1,8 @@
+# Batch 17 signed-out website rollout
+
+Task #573 applied the accepted #572 handoff in Syndicatum #15246 after Planner/Reviewer accepted the 131-quote Batch 16 baseline in #15271. The release added eight pinned approvals. Approval records retain the candidate evidence, register revisions and hashes, and owner publication direction.
+
+- **GRATITUDE-003** uses the exact byline “Pseudo-Paracelsus (traditionally attributed to Paracelsus)” and links to a distinct Pseudo-Paracelsus profile. The original Paracelsus intake association AUTH-0114 remains recorded. The quote cites John French’s 1650 translation. [Quote](https://quotes.wizaya.com/library/quote/373) · [Pseudo-Paracelsus profile](https://quotes.wizaya.com/library/author/220)
+- **CREATIVITY-365 and -366** remain distinct quotes with the same canonical Rabindranath Tagore profile. **GRATITUDE-004** preserves the manuscript spelling “analyse.” Both new Seneca quotes link to AUTH-0003, and the William James quote uses the existing profile. [Tagore manuscript quote](https://quotes.wizaya.com/library/quote/374) · [Seneca profile](https://quotes.wizaya.com/library/author/221)
+
+Signed-out verification found 139 quotes and 59 author profiles across eight categories. The release added two Creativity and six Gratitude quotes. All eight pinned sources returned HTTP 200 during external checks. CREATIVITY-362, the eight Class D holds and the 22 rotation exclusions returned 404. Repeat apply wrote zero records. All 131 previous publication events, all 22 exclusion records and the intake and registry associations for 2,928 candidates matched before and after. The release created zero API or signed-pack release records.

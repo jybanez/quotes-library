@@ -1,0 +1,138 @@
+<?php
+$selectedPlan = $_GET['plan'] ?? null;
+$pricingCountry = commercePricingCountry($_GET['country'] ?? null);
+$billingPlan = customerPlan($customerId);
+$purchasePaths = customerSandboxPurchasePaths($billingPlan, $customerId);
+$purchaseLabels = sandboxPlanLabels();
+$billingActions = $sandboxBilling['actions'] ?? [];
+$sandboxPayments = $purchasePaths !== [] || $billingActions !== [];
+$cancelLabel = $billingActions['cancel'] ?? null;
+$keepLabel = $billingActions['keep'] ?? null;
+$cancellationScheduled = !empty($sandboxBilling['cancellation_scheduled']);
+unset($billingActions['cancel'], $billingActions['keep']);
+unset($purchasePaths['@storage']);
+$hasBillingHistory = $showBillingHistory ?? true;
+?>
+<div class="customer-billing" data-customer-billing
+    <?php if (isset($billingPaddleToken)): ?>data-billing-paddle-token="<?= e($billingPaddleToken) ?>"<?php endif ?>>
+    <div class="customer-billing-columns<?= $hasBillingHistory ? ' customer-billing-columns--history' : '' ?>">
+    <section class="customer-card customer-billing-panel customer-billing-plan" aria-labelledby="billing-plan-label" tabindex="0">
+        <h2 id="billing-plan-label">Current plan</h2>
+        <p><strong><?= e(customerPlanLabel($billingPlan, $customerId)) ?></strong></p>
+        <?php if (!empty($sandboxBilling['catalog_reconciliation'])): ?>
+            <p role="status">A subscription item needs catalog review. Storage includes verified items.</p>
+        <?php endif ?>
+        <?php if (commerceUsesDefaultPlan($billingPlan) && is_string($selectedPlan) && customerSignupPlan($selectedPlan)): ?>
+            <p>Selected plan <strong><?= e($purchaseLabels[$selectedPlan] ?? currentProducts()[$selectedPlan]['label']) ?></strong></p>
+        <?php endif ?>
+        <?php if (!empty($sandboxBilling['period']) || !empty($sandboxBilling['date'])): ?>
+            <dl class="customer-billing-dates">
+                <?php if ($sandboxBilling['period'] !== null): ?>
+                    <dt>Current billing period</dt><dd><?= e($sandboxBilling['period']) ?></dd>
+                <?php endif ?>
+                <?php if ($sandboxBilling['date'] !== null): ?>
+                    <dt data-billing-request-label<?= !$cancellationScheduled ? ' hidden' : '' ?>>Cancellation requested</dt>
+                    <dd data-billing-requested<?= !$cancellationScheduled ? ' hidden' : '' ?>><?= e($sandboxBilling['cancellation_requested'] ?? 'Unavailable') ?></dd>
+                    <dt data-billing-end-label><?= e($sandboxBilling['date_label']) ?></dt>
+                    <dd data-billing-end-date><?= e($sandboxBilling['date']) ?> UTC</dd>
+                <?php endif ?>
+            </dl>
+        <?php endif ?>
+        <p data-billing-scheduled<?= !$cancellationScheduled ? ' hidden' : '' ?>>
+            Cancellation scheduled. Access continues until the date shown above.
+        </p>
+        <?php if ($sandboxPayments): ?>
+            <p><strong>Test mode.</strong> Payments use Paddle Sandbox.</p>
+        <?php else: ?>
+            <p>Online checkout is pending.</p>
+        <?php endif ?>
+        <?php if ($purchasePaths): ?>
+            <?php if (!commerceUsesDefaultPlan($billingPlan)): ?>
+                <link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1">
+                <script type="module" src="/assets/sandbox-upgrade.js?v=4"></script>
+            <?php endif ?>
+            <div class="customer-billing-actions">
+                <?php foreach ($purchasePaths as $choice => $path): ?>
+                    <?php if (!commerceUsesDefaultPlan($billingPlan)): ?>
+                        <div>
+                            <button class="ui-button" type="button" data-sandbox-upgrade="<?= e((string) $choice) ?>">Upgrade to <?= e($purchaseLabels[$choice]) ?></button>
+                            <p role="status" data-sandbox-upgrade-status></p>
+                            <button class="ui-button" type="button" data-sandbox-upgrade-refresh hidden>Refresh Billing</button>
+                        </div>
+                    <?php else: ?>
+                    <a class="ui-button" href="<?= e($path . ($pricingCountry === '' ? '' : '&country=' . $pricingCountry)) ?>"><?= e('Subscribe to ' . $purchaseLabels[$choice]) ?></a>
+                    <?php endif ?>
+                <?php endforeach ?>
+            </div>
+        <?php endif ?>
+        <?php if ($billingActions): ?>
+            <div class="customer-billing-actions">
+                <?php foreach ($billingActions as $intent => $label): ?>
+                    <button type="button" class="ui-button<?= $intent === 'manage' ? ' ui-button-borderless' : '' ?>"
+                        data-billing-intent="<?= e($intent) ?>"><?= e($label) ?></button>
+                <?php endforeach ?>
+            </div>
+        <?php endif ?>
+        <?php if ($cancelLabel !== null || $keepLabel !== null): ?>
+            <div class="customer-billing-plan-footer">
+                <button type="button" class="ui-button ui-button-danger" data-billing-intent="cancel"<?= $cancelLabel === null ? ' hidden' : '' ?>>Cancel subscription</button>
+                <button type="button" class="ui-button ui-button-primary" data-billing-intent="keep"<?= $keepLabel === null ? ' hidden' : '' ?>>Keep subscription</button>
+            </div>
+        <?php endif ?>
+    </section>
+    <?php if ($hasBillingHistory): ?>
+    <section class="customer-card customer-billing-panel" aria-labelledby="billing-history-label" tabindex="0">
+        <h2 id="billing-history-label">Billing History</h2>
+        <?php if (isset($billingNotice)): ?>
+            <p role="alert"><?= e($billingNotice) ?></p>
+        <?php elseif (!$sandboxBilling['payments']): ?>
+            <p><?= $sandboxBilling['next'] || !empty($_GET['billing_after']) ? 'No payments on this page.' : 'No payments yet.' ?></p>
+        <?php else: ?>
+            <div class="customer-billing-table-scroll" role="region" aria-label="Subscription payments" tabindex="0">
+                <table class="customer-billing-table">
+                    <thead>
+                        <tr><th scope="col">Plan</th><th scope="col">Billing period</th><th scope="col">Amount Due</th><th scope="col">Billing</th><th scope="col">Payment status</th><th scope="col">Actions</th></tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($sandboxBilling['payments'] as $payment): ?>
+                            <tr>
+                                <th scope="row"><?= e($payment['plan']) ?></th>
+                                <td><?= e($payment['period'] ?? '—') ?>
+                                    <?php if ($payment['date'] !== null): ?><small>Charge date <?= e($payment['date']) ?> UTC</small><?php endif ?>
+                                </td>
+                                <td><?= e($payment['amount_due']) ?></td>
+                                <td>
+                                    <button type="button" class="ui-button ui-button-borderless ui-button-icon"
+                                        aria-label="View billing statement" title="View billing statement"
+                                        data-billing-intent="statement" data-transaction="<?= e($payment['id']) ?>" disabled></button>
+                                </td>
+                                <td><?= e($payment['status']) ?></td>
+                                <td>
+                                    <?php if ($payment['recoverable']): ?>
+                                        <a class="ui-button ui-button-primary" href="/sandbox-billing/?recover=<?= e($payment['id']) ?>">Pay Now</a>
+                                    <?php endif ?>
+                                    <?php if ($payment['invoice']): ?>
+                                        <button type="button" class="ui-button ui-button-borderless"
+                                            data-billing-intent="invoice"
+                                            data-transaction="<?= e($payment['id']) ?>">Show invoice</button>
+                                    <?php elseif (!$payment['recoverable']): ?>—<?php endif ?>
+                                </td>
+                            </tr>
+                        <?php endforeach ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif ?>
+        <?php if (!empty($_GET['billing_after']) || !empty($sandboxBilling['next'])): ?>
+            <nav class="customer-billing-actions" aria-label="Billing history pages">
+                <?php if (!empty($_GET['billing_after'])): ?><a href="/dashboard/?section=billing">Latest payments</a><?php endif ?>
+                <?php if (!empty($sandboxBilling['next'])): ?>
+                    <a href="/dashboard/?section=billing&amp;billing_after=<?= e($sandboxBilling['next']) ?>">Older payments</a>
+                <?php endif ?>
+            </nav>
+        <?php endif ?>
+    </section>
+    <?php endif ?>
+    </div>
+    <p class="customer-billing-feedback" role="status" data-billing-feedback></p>
+</div>

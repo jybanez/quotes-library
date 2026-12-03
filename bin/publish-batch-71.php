@@ -1,0 +1,134 @@
+<?php
+declare(strict_types=1);
+
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
+$root = dirname(__DIR__);
+require $root . '/app/common.php';
+require $root . '/app/review.php';
+require $root . '/app/public-library.php';
+require $root . '/app/website-publication.php';
+require __DIR__ . '/owner-publication-catalog.php';
+require __DIR__ . '/owner-publication-checkpoint.php';
+
+const BATCH_40_HANDOFF_SHA256 = 'a003bd9406d2ddf95d7c5c74183f0ae32acf2b89118504f111763ca3a9b4c73b';
+
+$mode = $argv[1] ?? '';
+if (!in_array($mode, ['--dry-run', '--apply'], true) || count($argv) !== 62) {
+    fwrite(STDERR, "Usage: php bin/publish-batch-71.php --dry-run|--apply <pinned Batch 71 through Batch 12 JSON files, newest first>\n");
+    exit(2);
+}
+
+const BATCH_41_HANDOFF_SHA256 = '7ddee74437c64b3648f97953ced3969bc6fd0995d2f3a6459ec1cf89862d31b5';
+const BATCH_42_HANDOFF_SHA256 = '252c1b7c8780d6b1c5e71a37b493cf05c6be08e5f6ad4d066e93eed559622ffa';
+const BATCH_43_HANDOFF_SHA256 = '8bfd0e959e6ae59f969adf32142339c66197f4e0fc79c5a907363ffb5e8f927a';
+const BATCH_44_HANDOFF_SHA256 = '42edb75847bfaa660f19960828e51262d6b321e5283a9c97bf83918f56fe928a';
+const BATCH_45_HANDOFF_SHA256 = 'd501bf3f917f97ee4ce4379e1bda56cd752f4507b1d47c0e5f6e61b24c1b1f05';
+const BATCH_46_HANDOFF_SHA256 = '11278bf48f15275d5dfb8da2612fa271446c6db608cbd2083391a561d291a48f';
+const BATCH_47_HANDOFF_SHA256 = 'c524d3898547c846d51ff03f506dee68e4fea255cd7997069a7fc7b691dca2ff';
+const BATCH_48_HANDOFF_SHA256 = '978baec14f9d8b1f54fb9ed312d4198c5439d59d8674ffe0c670923dd5fd9200';
+const BATCH_49_HANDOFF_SHA256 = '690b8e7ba370f01fe4bc601fde3c2e1d20b63dc198946ea5ecccabcdf3813b23';
+const BATCH_50_HANDOFF_SHA256 = '33697553d66663ff2176b5917e79acc6a7bdbd74696f1eed3932ba6c935b19df';
+const BATCH_51_HANDOFF_SHA256 = 'e3af794df994ba267b68e461b4c3b835fb4813c574fce06fde3773cc8d129dd7';
+const BATCH_52_HANDOFF_SHA256 = '7a32e27bddf02f1cf7a2e9c00c4a9438d6bec2f673289490f5ffa282ec37e0ef';
+const BATCH_53_HANDOFF_SHA256 = 'a4ff08644deaee8fb04e9aece50e4ff028570b743e83446bd596eb4eadda95db';
+const BATCH_54_HANDOFF_SHA256 = '61b04c98716c47f135afa23bb5b1040f1808978807b847faf654ecfa7147941f';
+const BATCH_55_HANDOFF_SHA256 = '317b9768521b45bd912489df51722ac94dd20d85c29cd9351bf96a22f81b8449';
+const BATCH_56_HANDOFF_SHA256 = 'df22e70f9476ef6cfa5684057c7f345bf09e5a5d347f80b573271729849dabd1';
+const BATCH_57_HANDOFF_SHA256 = '40664ba88f57b57b79671069f30692f8aa4388d98fbe6dc7859804694b73ea33';
+const BATCH_58_HANDOFF_SHA256 = '5efef20e7fc19dcea7a41e87b96e0961040c152f76716d129530ea0347ae0bd2';
+const BATCH_59_HANDOFF_SHA256 = '3b8ce5773dfcd0e2793136e51e4c55b15b8ed4d3996b984f64fec098f102e203';
+const BATCH_60_HANDOFF_SHA256 = 'd965c78207d7f0c387841326f8555530f17b5eaac12098ee0a0cc1fafe2f9847';
+const BATCH_61_HANDOFF_SHA256 = '2a0df89daaf707b7a0256cb74ecca72bd0ba90893fb63b4223b3df8597c87006';
+const BATCH_62_HANDOFF_SHA256 = 'c556a513fe9d4ae2ae378afe52ce00ffe3e38abdbc9494c292a537e805253025';
+const BATCH_63_HANDOFF_SHA256 = 'eadeb87c1cf088bdd2e79ab379406d2f6846890291888489ca5ccc8ddfded12a';
+const BATCH_64_HANDOFF_SHA256 = 'f16b14cd9f612d26981a9c21340ab5240329e33c774fd71045e0f9a210909b15';
+const BATCH_65_HANDOFF_SHA256 = 'b5f9834dfb50b64f0fcc0c1c2d9d85e8955a9d26b9f6a253349825ae799c8649';
+const BATCH_66_HANDOFF_SHA256 = '146aa849d3300d0f45913f4461c31e71761b158b0f1f84de5279ff74fb9f19bd';
+const BATCH_67_HANDOFF_SHA256 = 'e7e4e6963c2c93f541c7cd8fa63faf2d0cf402804cb2c85904004e7214c582cd';
+const BATCH_68_HANDOFF_SHA256 = 'fb70f00e54e506bdd904c325bfdbbc832b79079d8824b51e6ac138c8aaf3038f';
+const BATCH_69_HANDOFF_SHA256 = '9b4c1300ec4b4757fa97f52bfde97eef8d33808b2f1906e2c8cb615d8cef412b';
+const BATCH_70_HANDOFF_SHA256 = 'f68baac19b1fcfee8f75a159cc75b81ca65c79319683d39f18e1c7c602ca0879';
+const BATCH_71_HANDOFF_SHA256 = '3c9e2c80b5d2f5778ab3cf95d7794cc6964b39360f1d55616064bbf624afba11';
+$batch71 = readPinnedOwnerCheckpoint($argv[2], BATCH_71_HANDOFF_SHA256);
+$batch70 = readPinnedOwnerCheckpoint($argv[3], BATCH_70_HANDOFF_SHA256);
+$batch69 = readPinnedOwnerCheckpoint($argv[4], BATCH_69_HANDOFF_SHA256);
+$batch68 = readPinnedOwnerCheckpoint($argv[5], BATCH_68_HANDOFF_SHA256);
+$batch67 = readPinnedOwnerCheckpoint($argv[6], BATCH_67_HANDOFF_SHA256);
+$batch66 = readPinnedOwnerCheckpoint($argv[7], BATCH_66_HANDOFF_SHA256);
+$batch65 = readPinnedOwnerCheckpoint($argv[8], BATCH_65_HANDOFF_SHA256);
+$batch64 = readPinnedOwnerCheckpoint($argv[9], BATCH_64_HANDOFF_SHA256);
+$batch63 = readPinnedOwnerCheckpoint($argv[10], BATCH_63_HANDOFF_SHA256);
+$batch62 = readPinnedOwnerCheckpoint($argv[11], BATCH_62_HANDOFF_SHA256);
+$batch61 = readPinnedOwnerCheckpoint($argv[12], BATCH_61_HANDOFF_SHA256);
+$batch60 = readPinnedOwnerCheckpoint($argv[13], BATCH_60_HANDOFF_SHA256);
+$batch59 = readPinnedOwnerCheckpoint($argv[14], BATCH_59_HANDOFF_SHA256);
+$batch58 = readPinnedOwnerCheckpoint($argv[15], BATCH_58_HANDOFF_SHA256);
+$batch57 = readPinnedOwnerCheckpoint($argv[16], BATCH_57_HANDOFF_SHA256);
+$batch56 = readPinnedOwnerCheckpoint($argv[17], BATCH_56_HANDOFF_SHA256);
+$batch55 = readPinnedOwnerCheckpoint($argv[18], BATCH_55_HANDOFF_SHA256);
+$batch54 = readPinnedOwnerCheckpoint($argv[19], BATCH_54_HANDOFF_SHA256);
+$batch53 = readPinnedOwnerCheckpoint($argv[20], BATCH_53_HANDOFF_SHA256);
+$batch52 = readPinnedOwnerCheckpoint($argv[21], BATCH_52_HANDOFF_SHA256);
+$batch51 = readPinnedOwnerCheckpoint($argv[22], BATCH_51_HANDOFF_SHA256);
+$batch50 = readPinnedOwnerCheckpoint($argv[23], BATCH_50_HANDOFF_SHA256);
+$batch49 = readPinnedOwnerCheckpoint($argv[24], BATCH_49_HANDOFF_SHA256);
+$batch48 = readPinnedOwnerCheckpoint($argv[25], BATCH_48_HANDOFF_SHA256);
+$batch47 = readPinnedOwnerCheckpoint($argv[26], BATCH_47_HANDOFF_SHA256);
+$batch46 = readPinnedOwnerCheckpoint($argv[27], BATCH_46_HANDOFF_SHA256);
+$batch45 = readPinnedOwnerCheckpoint($argv[28], BATCH_45_HANDOFF_SHA256);
+$batch44 = readPinnedOwnerCheckpoint($argv[29], BATCH_44_HANDOFF_SHA256);
+$batch43 = readPinnedOwnerCheckpoint($argv[30], BATCH_43_HANDOFF_SHA256);
+$batch42 = readPinnedOwnerCheckpoint($argv[31], BATCH_42_HANDOFF_SHA256);
+$batch41 = readPinnedOwnerCheckpoint($argv[32], BATCH_41_HANDOFF_SHA256);
+$batch40 = readPinnedOwnerCheckpoint($argv[33], BATCH_40_HANDOFF_SHA256);
+$batch39 = readPinnedOwnerCheckpoint($argv[34], '6ea3af47628609e67d41bee8fdc74a31e1831e8bd86c86f9cf74fd6092cd86f7');
+$batch38 = readPinnedOwnerCheckpoint($argv[35], '1388f9aee755a42918384843572cd0dcaaa22498ff69a1fd65f6203834fe612a');
+$batch37 = readPinnedOwnerCheckpoint($argv[36], 'cd4ba477fb746b3fac8b6409ff7436b47af3bb9885934cfd1b8fe7593c230555');
+$batch36 = readPinnedOwnerCheckpoint($argv[37], '9fb3ebc6840ce0a3cd1bbcdeb92d40f702ceddb980ff4a0009e413c33cb43165');
+$batch35 = readPinnedOwnerCheckpoint($argv[38], 'dfa896c9e4bb53896d4b452302f5d80a51ef3d5359e934312a4fe18b03ef4447');
+$batch34 = readPinnedOwnerCheckpoint($argv[39], 'c38b7d1e95b149757954428d03e80ac138e7ec818a2a388a55d4f3883940f889');
+$batch33 = readPinnedOwnerCheckpoint($argv[40], 'f5dbfdb6a7592ec4dab453ee387c93338746a66b1a2d4d6b203dffb5f7f252e5');
+$batch32 = readPinnedOwnerCheckpoint($argv[41], '337f3a02c437a4509b2a854f18b92b1246db516f955100b1bb593fba245a29b6');
+$batch31 = readPinnedOwnerCheckpoint($argv[42], '317dbed8d07ecefbbfc2829b64de1793447ab07cadb84b5605e960f7ac6e5cf1');
+$batch30 = readPinnedOwnerCheckpoint($argv[43], '3e4eadb5d520ba898cd2fd61db6a07359022ab230f0e058a7fc7d45bfb9da1cc');
+$batch29 = readPinnedOwnerCheckpoint($argv[44], 'f43ddc6cc75fdb481d324ca1773e2a238c8596af58577f93ffcf867a207869c1');
+$batch28 = readPinnedOwnerCheckpoint($argv[45], '71646c7c0ab3a866721e30930026d51b394d99ea8626d284287c9c3c2b7dc8c0');
+$batch27 = readPinnedOwnerCheckpoint($argv[46], 'e990fe01ce1f2a589c398a6c5a985071eb1c9b76b192f2beb4f5c2042ae8ff79');
+$batch26 = readPinnedOwnerCheckpoint($argv[47], '5134270351bbc0f2dac892f6e0edca6e7cb7b34f744aee11aa66e794bfa74358');
+$batch25 = readPinnedOwnerCheckpoint($argv[48], '81c39d67e8fd834132df328ab13f4337b0a904ac0310c4bd17b21a98cc8a164d');
+$batch24 = readPinnedOwnerCheckpoint($argv[49], '1f23f18f0d3275bf0bd4c1956b44e7fb06d2214514c296223768c88f0c7946a5');
+$batch23 = readPinnedOwnerCheckpoint($argv[50], 'ef0424cc35aff87866759c7b374d206b25be5619e3466ce3dd50276a5eec3a0a');
+$batch22 = readPinnedOwnerCheckpoint($argv[51], '542ba3d546e2834bcace829ae8600f4eb7c68485bab447a9c9beb1c6d992a4d5');
+$batch21 = readPinnedOwnerCheckpoint($argv[52], '05fe7f93597ec9920ae65c61f2d62d7769a05fc6567b779266b60333fa895fcb');
+$batch20 = readPinnedOwnerCheckpoint($argv[53], '5cc11a42917bf531de3eeffb13c1f20255e2b0d6b6ae9fb916c164bb4b564e30');
+$batch19 = readPinnedOwnerCheckpoint($argv[54], '98c7e7e338c9af2fcc16d909d0bc49ae38162dceeb0579a41c4cd1e509dc7885');
+$batch18 = readPinnedOwnerCheckpoint($argv[55], '42ae05431706f39160ede98fb87d66db990f8c906430f283c98a04609e541e78');
+$batch17 = readPinnedOwnerCheckpoint($argv[56], 'e9d37b8ac9e16b8f360494dc85b974794cb23ec76581650212581c44da59d0cf');
+$batch16 = readPinnedOwnerCheckpoint($argv[57], '5cedda583d0b1c7c702dff01d99d2ac36c78a427ae4ca4ba38e78c6d52317c84');
+$batch15 = readPinnedOwnerCheckpoint($argv[58], '3194e0f0a3e182a75af573a5d41c61f2a5390cbf967a4292a7af573136d36060');
+$batch14 = readPinnedOwnerCheckpoint($argv[59], 'dec0f4fe3359bd3331a0b544dff29ef47439d7d811b2cd85217cc60795ea656c');
+$batch13 = readPinnedOwnerCheckpoint($argv[60], '462890703d7cff1981a44865f9f35ceae77c80f5930ab3b3b51433a3c99b7751');
+$batch12 = readPinnedOwnerCheckpoint($argv[61], 'b955a1ae666a7d9d102af77a24303b2b7c53dae8b5ec5fa5a902f53d0717ad7c');
+
+$baseline = ['approved' => [
+    ...$batch12['approved'], ...$batch13['new_approvals'], ...$batch14['approved'], ...$batch15['approved'],
+    ...$batch16['approved'], ...$batch17['approved'], ...$batch18['approved'], ...$batch19['approved'],
+    ...$batch20['approved'], ...$batch21['approved'], ...$batch22['approved'], ...$batch23['approved'], ...$batch24['approved'], ...$batch25['approved'], ...$batch26['approved'], ...$batch27['approved'], ...$batch28['approved'], ...$batch29['approved'], ...$batch30['approved'], ...$batch31['approved'], ...$batch32['approved'], ...$batch33['approved'], ...$batch34['approved'], ...$batch35['approved'], ...$batch36['approved'], ...$batch37['approved'], ...$batch38['approved'], ...$batch39['approved'], ...$batch40['approved'], ...$batch41['approved'], ...$batch42['approved'], ...$batch43['approved'], ...$batch44['approved'], ...$batch45['approved'], ...$batch46['approved'], ...$batch47['approved'], ...$batch48['approved'], ...$batch49['approved'], ...$batch50['approved'], ...$batch51['approved'], ...$batch52['approved'], ...$batch53['approved'], ...$batch54['approved'], ...$batch55['approved'], ...$batch56['approved'], ...$batch57['approved'], ...$batch58['approved'], ...$batch59['approved'], ...$batch60['approved'], ...$batch61['approved'], ...$batch62['approved'], ...$batch63['approved'], ...$batch64['approved'], ...$batch65['approved'], ...$batch66['approved'], ...$batch67['approved'], ...$batch68['approved'], ...$batch69['approved'], ...$batch70['approved'],
+]];
+$handoff = prepareOwnerCheckpoint($batch71);
+foreach ($handoff['new_approvals'] as &$approval) {
+    $source = $approval['source'];
+    $approval['audit_record']['public_citation'] = $approval['public_citation'] ?? [
+        'credit' => $source['credit'],
+        'locator' => $source['locator'],
+    ];
+}
+unset($approval);
+$report = runOwnerCheckpoint($mode, $handoff, $baseline, [
+    'handoff_messages' => [16203],
+    'sha256' => BATCH_71_HANDOFF_SHA256,
+    'publication_message' => 16604,
+]);
+fwrite(STDOUT, json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . PHP_EOL);

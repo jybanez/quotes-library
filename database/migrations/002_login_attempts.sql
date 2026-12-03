@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS login_attempts (
+    client_hash CHAR(64) CHARACTER SET ascii PRIMARY KEY,
+    attempts INT UNSIGNED NOT NULL DEFAULT 0,
+    expires_at DATETIME NOT NULL
+) ENGINE=InnoDB;

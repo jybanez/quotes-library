@@ -1,0 +1,680 @@
+import { prepareHelpers } from './helpers-ui.js?v=535.2';
+
+const playlistKey = 'playlist';
+const maxTrackBytes = 32_000_000;
+const importCompleteMessage = 'Playlist imported into your account.';
+let database;
+
+function accountMusicUrl(action, params) {
+    return '/?' + new URLSearchParams({ action: 'customer-music-' + action, ...params });
+}
+
+async function accountMusic(action, options = {}) {
+    const headers = { Accept: 'application/json', ...options.headers };
+    if (options.method) headers['X-CSRF-Token'] = document.querySelector('meta[name="csrf-token"]').content;
+    const response = await fetch(accountMusicUrl(action), { ...options, headers, cache: 'no-store' });
+    if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.error || 'The saved playlist request failed.');
+    }
+    const result = await response.json();
+    return { ...result, tracks: result.tracks.map(track => ({ ...track, id: String(track.id) })) };
+}
+
+export function uploadAccountTrack(file, { name = file.name, signal } = {}) {
+    if (!/\.mp3$/i.test(name) || file.size === 0 || file.size > maxTrackBytes) {
+        throw new Error('Choose a non-empty MP3 file up to 32 MB.');
+    }
+    return accountMusic('add', {
+        method: 'PUT', body: file, signal,
+        headers: { 'Content-Type': 'application/octet-stream', 'X-Track-Name': encodeURIComponent(name) },
+    });
+}
+
+function musicStorageLabel(storage) {
+    const units = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+    const bytes = storage.usedBytes;
+    if (bytes < 1000) return `${units.format(bytes)} B used of ${storage.limitBytes / 1e9} GB`;
+    if (bytes < 1e6) return `${units.format(bytes / 1e3)} KB used of ${storage.limitBytes / 1e9} GB`;
+    if (bytes < 1e9) return `${units.format(bytes / 1e6)} MB used of ${storage.limitBytes / 1e9} GB`;
+    return `${units.format(bytes / 1e9)} GB used of ${storage.limitBytes / 1e9} GB`;
+}
+
+function openMusicDatabase() {
+    if (!database) {
+        database = new Promise((resolve, reject) => {
+            const request = indexedDB.open('quotes-fullscreen-music', 1);
+            request.onupgradeneeded = () => request.result.createObjectStore('music');
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        }).catch(error => {
+            database = undefined;
+            throw error;
+        });
+    }
+    return database;
+}
+
+async function readMusic(key) {
+    const db = await openMusicDatabase();
+    const request = db.transaction('music').objectStore('music').get(key);
+    return new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+}
+
+async function savePlaylist(change) {
+    const db = await openMusicDatabase();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction('music', 'readwrite');
+        const store = tx.objectStore('music');
+        const request = store.get(playlistKey);
+        let tracks;
+        request.onsuccess = () => {
+            tracks = change(request.result ?? [], store);
+            store.put(tracks, playlistKey);
+        };
+        tx.oncomplete = () => resolve(tracks);
+        tx.onabort = () => reject(tx.error ?? new Error('The playlist update was canceled.'));
+    });
+}
+
+function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+}
+
+function button(label, className = 'ui-button') {
+    const node = element('button', label, className);
+    node.type = 'button';
+    return node;
+}
+
+function musicGraphView(host) {
+    const owner = host.ownerDocument.defaultView;
+    let graph;
+    let frame;
+
+    function hide() {
+        if (!owner.closed) owner.cancelAnimationFrame(frame);
+        graph?.destroy();
+        graph = undefined;
+        host.hidden = true;
+    }
+
+    function sync(active, createGraph, source) {
+        if (!active) {
+            hide();
+            return;
+        }
+        if (graph || !createGraph || !source) return;
+        host.hidden = false;
+        const mounted = createGraph(host, { isPlaying: true, isActive: true }, {
+            style: 'tsunami', showMute: false, overlayHeader: false, transparentBackground: true,
+            attackMs: 85, releaseMs: 350,
+        });
+        graph = mounted;
+        mounted.attachAudioNode(source);
+        void mounted.resume().then(ready => {
+            if (graph !== mounted) return;
+            if (!ready) {
+                hide();
+                return;
+            }
+            const started = owner.performance.now();
+            function advancePhase(now) {
+                mounted.setPlayback({ isPlaying: true, currentMs: now - started });
+                frame = owner.requestAnimationFrame(advancePhase);
+            }
+            frame = owner.requestAnimationFrame(advancePhase);
+        });
+    }
+
+    return { sync, hide };
+}
+
+export function startCollectionMusic(url) {
+    const audio = new Audio(url);
+    const playback = audio.play();
+    void playback.catch(() => {});
+    let context;
+    const AudioContext = window.AudioContext ?? window.webkitAudioContext;
+    if (AudioContext && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        try {
+            context = new AudioContext();
+            void context.resume().catch(() => {});
+        } catch {
+            // The media element can play independently of the graph.
+        }
+    }
+    return {
+        audio, playback, context, url,
+        destroy() {
+            audio.pause();
+            audio.removeAttribute('src');
+            audio.load();
+            if (context) void context.close().catch(() => {});
+        },
+    };
+}
+
+export function mountFullscreenMusic(hero, signal, collectionTracks = null, startedMusic = null) {
+    const audio = startedMusic?.audio ?? new Audio();
+    const fullscreenGraph = musicGraphView(hero.querySelector('[data-feature-music-graph]'));
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    let audioContext = startedMusic?.context;
+    let audioSource;
+    let graphLoader;
+    let createFullscreenGraph;
+    let pipGraph;
+    let createPipGraph;
+    let notifyPipPlayback;
+    let tracks = collectionTracks ?? [];
+    let storage;
+    let browserTracks = [];
+    let importedBrowserTracks = false;
+    let playlistVersion = 0;
+    let playlistLoading;
+    let currentId;
+    let sourceUrl;
+    let attempt = 0;
+    let starting = false;
+    let busy = false;
+    let opening = false;
+    let reopenAfterClose = false;
+    let dialog;
+    let view;
+    let message = '';
+    function syncGraph() {
+        if (signal.aborted) return;
+        const active = !audio.paused && !audio.ended && !reducedMotion.matches;
+        fullscreenGraph.sync(active && document.fullscreenElement === hero, createFullscreenGraph, audioSource);
+        pipGraph?.sync(active, createPipGraph, audioSource);
+    }
+
+    function prepareGraph() {
+        const AudioContext = window.AudioContext ?? window.webkitAudioContext;
+        if (reducedMotion.matches || !AudioContext) return;
+        graphLoader ??= prepareHelpers('ui.audio.audiograph').then(loader => loader.get('ui.audio.audiograph')).then(factory => {
+            createFullscreenGraph = factory;
+            syncGraph();
+        }).catch(error => console.warn('The fullscreen audio graph could not load.', error));
+        if (audioSource && audioContext.state === 'running') return;
+        try {
+            audioContext ??= new AudioContext();
+            // Connect the player's output independently so hiding the graph leaves playback intact.
+            void audioContext.resume().then(() => {
+                if (signal.aborted) return;
+                if (!audioSource) {
+                    audioSource = audioContext.createMediaElementSource(audio);
+                    audioSource.connect(audioContext.destination);
+                }
+                syncGraph();
+            }).catch(error => console.warn('The fullscreen audio graph could not connect.', error));
+        } catch (error) {
+            console.warn('The fullscreen audio graph could not start.', error);
+        }
+    }
+
+    function showPlayback() {
+        if (signal.aborted) return;
+        hero.toggleAttribute('data-music-playing', !audio.paused);
+        const playing = !audio.paused && !audio.ended;
+        notifyPipPlayback?.({
+            playing,
+            disabled: busy || starting || (!tracks.length && !playing),
+            message,
+        });
+        if (!view) return;
+        const label = starting ? 'Starting music' : audio.paused ? 'Play music' : 'Pause music';
+        view.play.setAttribute('aria-label', label);
+        view.play.title = label;
+        view.playIcon.toggleAttribute('hidden', !audio.paused);
+        view.pauseIcon.toggleAttribute('hidden', audio.paused);
+        view.play.disabled = busy || starting || !tracks.length;
+        view.previous.disabled = view.next.disabled = busy || starting || tracks.length < 2;
+        view.add.disabled = busy || (storage && !storage.limitBytes);
+        view.importTracks.disabled = busy;
+        for (const row of view.list.children) {
+            const current = row.dataset.id === currentId;
+            row.toggleAttribute('data-current', current);
+            const trackButton = row.querySelector('button');
+            trackButton.setAttribute('aria-current', String(current));
+            trackButton.disabled = busy;
+            row.querySelector('.feature-music-playing').hidden = !(current && !audio.paused && !audio.ended && !starting);
+        }
+        view.message.textContent = message;
+        view.message.toggleAttribute('data-info', busy || message === importCompleteMessage);
+    }
+
+    function pause() {
+        attempt += 1;
+        starting = false;
+        audio.pause();
+        syncGraph();
+        showPlayback();
+    }
+
+    function clearSource() {
+        pause();
+        audio.removeAttribute('src');
+        audio.load();
+        if (sourceUrl?.startsWith('blob:')) URL.revokeObjectURL(sourceUrl);
+        sourceUrl = undefined;
+        currentId = undefined;
+    }
+
+    async function play(id, initialPlayback) {
+        if (!id || signal.aborted) return;
+        prepareGraph();
+        if (currentId !== id) clearSource();
+        currentId = id;
+        const ticket = ++attempt;
+        starting = true;
+        message = '';
+        showPlayback();
+        try {
+            if (!sourceUrl) {
+                if (collectionTracks) {
+                    sourceUrl = tracks.find(track => track.id === id).url;
+                } else if (storage) {
+                    sourceUrl = accountMusicUrl('file', { id });
+                } else {
+                    const file = await readMusic(id);
+                    if (ticket !== attempt) return;
+                    if (!file) throw new Error('MP3 is unavailable.');
+                    sourceUrl = URL.createObjectURL(file);
+                }
+                audio.src = sourceUrl;
+            }
+            if (audio.ended) audio.currentTime = 0;
+            await (initialPlayback ?? audio.play());
+        } catch (error) {
+            if (ticket !== attempt) return;
+            message = error.name === 'NotAllowedError'
+                ? 'Playback was blocked. Select Play music to try again.'
+                : 'This track could not play. Try another MP3.';
+        } finally {
+            if (ticket === attempt) {
+                starting = false;
+                showPlayback();
+            }
+        }
+    }
+
+    audio.addEventListener('play', showPlayback);
+    audio.addEventListener('pause', showPlayback);
+    for (const event of ['playing', 'pause', 'ended']) audio.addEventListener(event, syncGraph);
+    reducedMotion.addEventListener('change', () => {
+        if (!reducedMotion.matches && !audio.paused) prepareGraph();
+        syncGraph();
+    }, { signal });
+    function advanceTrack(direction) {
+        if (!tracks.length) return;
+        const index = tracks.findIndex(track => track.id === currentId);
+        const start = index === -1 && direction < 0 ? 0 : index;
+        const next = (start + direction + tracks.length) % tracks.length;
+        void play(tracks[next].id);
+    }
+
+    function togglePlayback() {
+        if (busy || starting) return;
+        if (!audio.paused && !audio.ended) {
+            pause();
+            return;
+        }
+        const current = tracks.find(track => track.id === currentId) ?? tracks[0];
+        if (current) void play(current.id);
+    }
+
+    audio.addEventListener('ended', () => advanceTrack(1));
+    audio.addEventListener('error', () => {
+        if (!sourceUrl || !audio.error) return;
+        message = 'This track could not play. Try another MP3.';
+        showPlayback();
+    });
+
+    function setAccountPlaylist(result) {
+        storage = result.storage;
+        tracks = result.tracks;
+    }
+
+    async function refreshPlaylist() {
+        const version = ++playlistVersion;
+        const result = hero.hasAttribute('data-customer-music') ? await accountMusic('list', { signal }) : null;
+        const local = await readMusic(playlistKey).catch(error => {
+            if (!result?.storage.limitBytes && !result?.tracks.length) throw error;
+            return [];
+        });
+        if (signal.aborted || version !== playlistVersion) return;
+        browserTracks = local ?? [];
+        if (result && (result.storage.limitBytes || result.tracks.length)) {
+            setAccountPlaylist(result);
+        } else {
+            storage = undefined;
+            tracks = browserTracks;
+        }
+        if (currentId && !tracks.some(track => track.id === currentId)) clearSource();
+        renderPlaylist();
+    }
+
+    async function loadPlaylist() {
+        if (busy || collectionTracks) return;
+        playlistLoading ??= refreshPlaylist().finally(() => { playlistLoading = undefined; });
+        await playlistLoading;
+    }
+
+    function renderPlaylist() {
+        if (!view) return;
+        const focused = document.activeElement;
+        const focusId = focused?.closest('[data-id]')?.dataset.id;
+        const focusAction = focused?.dataset.action;
+        view.list.replaceChildren();
+        view.empty.hidden = Boolean(tracks.length);
+        view.importTracks.hidden = !storage?.limitBytes || !browserTracks.length || importedBrowserTracks;
+        view.summary.textContent = collectionTracks ? 'Tracks loop in the collection’s saved order.' : storage
+            ? 'Tracks are saved to your account and loop in playlist order.'
+            : 'Tracks stay in this browser and loop in playlist order.';
+        view.usage.textContent = storage ? musicStorageLabel(storage) + ' across music and images' : '';
+        view.usage.hidden = !storage;
+        if (storage && !storage.limitBytes) view.summary.textContent = 'Upgrade to Plus or Pro to upload more tracks.';
+        for (const [index, track] of tracks.entries()) {
+            const row = element('li');
+            row.dataset.id = track.id;
+            const name = button(track.name, 'ui-button ui-button-borderless feature-music-track');
+            name.title = 'Play ' + track.name;
+            name.disabled = busy;
+            name.addEventListener('click', () => { void play(track.id); });
+            const label = element('div', null, 'feature-music-track-label');
+            const playing = element('span', 'Playing', 'feature-music-playing');
+            playing.hidden = true;
+            label.append(name, playing);
+            row.append(label);
+            if (collectionTracks) {
+                view.list.append(row);
+                continue;
+            }
+            const controls = element('div', null, 'feature-music-track-actions');
+            for (const [action, label, icon, disabled] of [
+                ['up', 'Move up', 'navigation.chevron-up', index === 0],
+                ['down', 'Move down', 'navigation.chevron-down', index === tracks.length - 1],
+                ['remove', 'Remove', 'actions.delete', false],
+            ]) {
+                const control = button('', 'ui-button ui-button-borderless');
+                control.dataset.action = action;
+                control.title = label;
+                control.setAttribute('aria-label', label + ' ' + track.name);
+                control.append(view.createIcon(icon, { size: 17, decorative: true }));
+                control.disabled = busy || disabled;
+                control.addEventListener('click', () => { void editTrack(track.id, action); });
+                controls.append(control);
+            }
+            row.append(controls);
+            view.list.append(row);
+        }
+        if (focusId && !busy) {
+            const row = Array.from(view.list.children).find(item => item.dataset.id === focusId);
+            const target = Array.from(row?.querySelectorAll('button') ?? [])
+                .find(control => control.dataset.action === focusAction && !control.disabled);
+            (target ?? row?.querySelector('button') ?? view.add).focus({ preventScroll: true });
+        }
+        showPlayback();
+    }
+
+    async function updatePlaylist(change, progress = '') {
+        if (busy) return false;
+        busy = true;
+        playlistVersion += 1;
+        message = progress;
+        showPlayback();
+        try {
+            await change();
+            return true;
+        } catch (error) {
+            message = error.name === 'QuotaExceededError'
+                ? 'Browser storage is full. Remove a track and try again.'
+                : error.message || 'The playlist could not be saved. Try again.';
+            return false;
+        } finally {
+            busy = false;
+            renderPlaylist();
+        }
+    }
+
+    async function editTrack(id, action) {
+        const oldIndex = tracks.findIndex(track => track.id === id);
+        const saved = await updatePlaylist(async () => {
+            if (storage) {
+                setAccountPlaylist(await accountMusic('edit', {
+                    method: 'POST', body: new URLSearchParams({ id, operation: action }), signal,
+                }));
+                return;
+            }
+            tracks = await savePlaylist((items, store) => {
+                const index = items.findIndex(track => track.id === id);
+                if (index === -1) return items;
+                if (action === 'remove') {
+                    store.delete(id);
+                    return items.filter(track => track.id !== id);
+                }
+                const target = index + (action === 'up' ? -1 : 1);
+                if (target >= 0 && target < items.length) {
+                    [items[index], items[target]] = [items[target], items[index]];
+                }
+                return items;
+            });
+        });
+        if (saved && currentId && !tracks.some(track => track.id === currentId)) {
+            const wasPlaying = !audio.paused || starting;
+            clearSource();
+            showPlayback();
+            if (wasPlaying) void play((tracks[oldIndex] ?? tracks[0])?.id);
+        }
+    }
+
+    async function uploadTrack(file, name) {
+        setAccountPlaylist(await uploadAccountTrack(file, { name, signal }));
+    }
+
+    function importBrowserPlaylist() {
+        return updatePlaylist(async () => {
+            for (const { id, name } of browserTracks) {
+                const file = await readMusic(id);
+                if (!file) throw new Error(`“${name}” is missing from this browser.`);
+                try {
+                    await uploadTrack(file, file.name ?? name + '.mp3');
+                } catch (error) {
+                    throw new Error(`Could not import “${name}”. ${error.message}`);
+                }
+            }
+            importedBrowserTracks = true;
+            message = importCompleteMessage;
+        }, 'Importing tracks…');
+    }
+
+    async function addFiles(input) {
+        const files = Array.from(input.files);
+        input.value = '';
+        if (!files.length) return;
+        if (files.some(file => !/\.mp3$/i.test(file.name) || file.size === 0)) {
+            message = 'Choose non-empty MP3 files.';
+            showPlayback();
+            return;
+        }
+        await updatePlaylist(async () => {
+            if (storage) {
+                const errors = [];
+                for (const file of files) {
+                    if (signal.aborted) return;
+                    try {
+                        await uploadTrack(file, file.name);
+                    } catch (error) {
+                        errors.push(`${file.name} — ${error.message}`);
+                    }
+                }
+                message = errors.join(' ');
+                return;
+            }
+            tracks = await savePlaylist((items, store) => {
+                for (const file of files) {
+                    const id = crypto.randomUUID();
+                    store.put(file, id);
+                    items.push({ id, name: file.name.replace(/\.mp3$/i, '') || file.name });
+                }
+                return items;
+            });
+        }, storage ? 'Uploading tracks…' : '');
+    }
+
+    async function openDialog() {
+        if (signal.aborted || opening) return;
+        if (dialog) {
+            // The toolbar can receive a click while Helper finishes closing the dialog.
+            reopenAfterClose = true;
+            return;
+        }
+        opening = true;
+        try {
+            const loader = await prepareHelpers('ui.action.modal');
+            const [createModal, { createIcon }] = await Promise.all([loader.get('ui.action.modal'), loader.get('ui.icons')]);
+            await loadPlaylist();
+            if (signal.aborted) return;
+            const content = element('div', null, 'feature-music-settings');
+            const list = element('ol', null, 'feature-music-list');
+            const empty = element('p', 'No tracks added yet.');
+            const feedback = element('p', null, 'feature-music-feedback');
+            feedback.setAttribute('role', 'status');
+            const fileInput = element('input');
+            fileInput.type = 'file';
+            fileInput.accept = '.mp3,audio/mpeg';
+            fileInput.multiple = true;
+            fileInput.hidden = true;
+            fileInput.addEventListener('change', () => { void addFiles(fileInput); });
+            function iconButton(label, icon) {
+                const control = button('', 'ui-button ui-button-borderless feature-music-control');
+                control.setAttribute('aria-label', label);
+                control.title = label;
+                control.append(createIcon(icon, { size: 20, decorative: true }));
+                return control;
+            }
+            const add = iconButton('Add MP3 files', 'actions.add');
+            add.addEventListener('click', () => {
+                if (!busy) fileInput.click();
+            });
+            const previous = iconButton('Previous track', 'media.previous-track');
+            previous.addEventListener('click', () => advanceTrack(-1));
+            const playback = iconButton('Play music', 'media.play');
+            const playIcon = playback.firstElementChild;
+            const pauseIcon = createIcon('media.pause', { size: 20, decorative: true });
+            playback.append(pauseIcon);
+            playback.addEventListener('click', togglePlayback);
+            const next = iconButton('Next track', 'media.next-track');
+            next.addEventListener('click', () => advanceTrack(1));
+            const transport = element('div', null, 'feature-music-transport');
+            transport.setAttribute('role', 'group');
+            transport.setAttribute('aria-label', 'Music playback');
+            transport.append(previous, playback, next);
+            const toolbar = element('div', null, 'feature-music-toolbar');
+            if (!collectionTracks) toolbar.append(add, fileInput);
+            toolbar.append(transport);
+            const summary = element('p');
+            const usage = element('p');
+            usage.setAttribute('role', 'status');
+            const importTracks = button('Import tracks from this browser');
+            importTracks.addEventListener('click', () => { void importBrowserPlaylist(); });
+            content.append(summary, usage, toolbar, importTracks, empty, list, feedback);
+            view = { add, previous, play: playback, playIcon, pauseIcon, next, empty, list, message: feedback,
+                createIcon, summary, usage, importTracks };
+            // Keep the page hero behind the sticky navbar. Fullscreen and collection players keep their own dialog.
+            const parent = document.fullscreenElement === hero || hero.closest('.collection-slideshow-overlay')
+                ? hero : document.body;
+            dialog = createModal({
+                title: 'Background music', content, parent, workspaceBridge: false, className: 'feature-music-dialog',
+                initialFocus: collectionTracks || (storage && !storage.limitBytes) ? playback : add,
+                actions: [{ id: 'close', label: 'Close', variant: 'ghost' }],
+                onClose() {
+                    closeDialog();
+                    hero.querySelector('[data-feature-music]')?.focus({ preventScroll: true });
+                    if (reopenAfterClose) {
+                        reopenAfterClose = false;
+                        void openDialog();
+                    }
+                },
+            });
+            renderPlaylist();
+            if (dialog.open() === false) throw new Error('The music dialog did not open.');
+        } catch (error) {
+            if (signal.aborted) return;
+            closeDialog();
+            const status = hero.querySelector('#feature-status');
+            status.classList.remove('sr');
+            status.textContent = error.message || 'The music playlist could not open.';
+            console.error('Background music:', error);
+        } finally {
+            opening = false;
+        }
+    }
+
+    function closeDialog() {
+        const closing = dialog;
+        dialog = undefined;
+        view = undefined;
+        closing?.destroy();
+    }
+
+    hero.addEventListener('click', event => {
+        if (event.target.closest('[data-feature-music]')) void openDialog();
+    }, { signal });
+    hero.addEventListener('fullscreenchange', syncGraph, { signal });
+    window.addEventListener('pagehide', () => {
+        reopenAfterClose = false;
+        closeDialog();
+        clearSource();
+    }, { signal });
+    signal.addEventListener('abort', () => {
+        closeDialog();
+        clearSource();
+        fullscreenGraph.hide();
+        pipGraph?.hide();
+        if (audioContext) void audioContext.close().catch(error => console.warn('Background audio could not close.', error));
+    }, { once: true });
+    if (location.hash === '#background-music' && hero.querySelector('#background-music')) void openDialog();
+    const firstTrack = collectionTracks?.[0];
+    if (firstTrack && startedMusic?.url === firstTrack.url) {
+        currentId = firstTrack.id;
+        sourceUrl = firstTrack.url;
+        if (audio.ended) advanceTrack(1);
+        else void play(currentId, startedMusic.playback);
+    } else if (firstTrack) {
+        void play(firstTrack.id);
+    } else if (startedMusic) {
+        clearSource();
+    }
+    return {
+        togglePlayback,
+        async setPipPlayback(notify) {
+            notifyPipPlayback = notify;
+            if (!notify) return;
+            showPlayback();
+            try {
+                await loadPlaylist();
+                if (notifyPipPlayback !== notify || busy) return;
+                showPlayback();
+            } catch {
+                if (notifyPipPlayback === notify) {
+                    const playing = !audio.paused && !audio.ended;
+                    notify({ playing, disabled: !tracks.length && !playing, message: 'The saved music playlist could not be loaded.' });
+                }
+            }
+        },
+        setPipGraph(host, factory) {
+            pipGraph?.hide();
+            pipGraph = host ? musicGraphView(host) : undefined;
+            createPipGraph = factory;
+            syncGraph();
+        },
+    };
+}

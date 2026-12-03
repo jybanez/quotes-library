@@ -1,0 +1,6 @@
+/config/local.php
+/config/*.tmp
+/config/maintenance.flag
+/config/library-reflections.php
+/output/
+/tmp/

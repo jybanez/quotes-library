@@ -1,0 +1,560 @@
+<?php
+declare(strict_types=1);
+
+header(defined('QUOTES_TEAM_LIBRARY_PAGE') ? 'Cache-Control: private, no-store' : 'Cache-Control: no-store');
+if (defined('QUOTES_TEAM_LIBRARY_PAGE')) {
+    header('X-Robots-Tag: noindex, nofollow');
+}
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: no-referrer');
+$libraryPolicy = "default-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'";
+header('Content-Security-Policy: ' . $libraryPolicy . "; script-src 'self'");
+ini_set('display_errors', '0');
+$root = dirname(__DIR__, 2);
+require $root . '/app/common.php';
+require $root . '/app/review.php';
+require $root . '/app/publisher.php';
+require $root . '/app/public-library.php';
+require $root . '/app/http.php';
+require $root . '/app/team-library.php';
+require $root . '/app/research-library.php';
+require $root . '/app/research-portraits.php';
+require $root . '/app/public-portraits.php';
+require $root . '/app/website-publication.php';
+require $root . '/app/quote-source-clicks.php';
+require $root . '/app/quote-engagement.php';
+require $root . '/app/reflection-interactions.php';
+require $root . '/app/customer-notifications.php';
+require $root . '/app/customer-area.php';
+require $root . '/app/customer-billing.php';
+require $root . '/app/customer-google.php';
+require $root . '/app/reflection-reports.php';
+require $root . '/app/quote-share-card.php';
+require $root . '/app/customer-collections.php';
+require $root . '/app/customer-music.php';
+require $root . '/app/admin-area.php';
+
+try {
+    [$path, $queryString] = array_pad(explode('?', $_SERVER['REQUEST_URI'] ?? '', 2), 2, '');
+    $sitemapRequest = in_array($path, ['/sitemap.xml', '/sitemap.php'], true);
+    $manualPage = defined('QUOTES_API_MANUAL_PAGE');
+    $pricingPage = defined('QUOTES_PRICING_PAGE');
+    $aboutPage = defined('QUOTES_ABOUT_PAGE');
+    $legalPage = defined('QUOTES_LEGAL_PAGE') ? QUOTES_LEGAL_PAGE : null;
+    $staticPath = match (true) {
+        $pricingPage => '/pricing/',
+        $manualPage => '/api-manual/',
+        $aboutPage => '/about/',
+        $legalPage === 'privacy' => '/privacy/',
+        $legalPage === 'terms' => '/terms/',
+        $legalPage === 'refund' => '/refund-policy/',
+        default => null,
+    };
+    $libraryPath = webLibraryPath();
+    $legacyPath = $libraryPath . '/index.php';
+    $sourceClick = preg_match('#\A' . $libraryPath . '/quote/([1-9][0-9]{0,18})/source-click\z#D', $path, $sourceMatch) === 1;
+    $engagementRequest = preg_match('#\A' . $libraryPath . '/quote/([1-9][0-9]{0,18})/engagement\z#D', $path, $engagementMatch) === 1;
+    $write = $sourceClick || $engagementRequest;
+    $method = $_SERVER['REQUEST_METHOD'] ?? '';
+    $allowedMethods = $engagementRequest ? ['GET', 'HEAD', 'POST'] : ($write ? ['POST'] : ['GET', 'HEAD']);
+    if (!in_array($method, $allowedMethods, true)) {
+        header('Allow: ' . implode(', ', $allowedMethods));
+        throw new InputError('Method not allowed.', 405);
+    }
+    if ($sitemapRequest) {
+        $scope = publicWebScope(useResearchSession: false);
+        if (empty($scope['website'])) {
+            throw new InputError('Sitemap not found.', 404);
+        }
+        $paths = webSitemapPaths($scope);
+        header('Content-Type: application/xml; charset=UTF-8');
+        echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+        echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
+        foreach ($paths as $urlPath) {
+            echo '  <url><loc>' . htmlspecialchars($scope['origin'] . $urlPath, ENT_XML1 | ENT_QUOTES, 'UTF-8') . "</loc></url>\n";
+        }
+        echo "</urlset>\n";
+        exit;
+    }
+    if ($path === $legacyPath || str_starts_with($path, $legacyPath . '/')) {
+        $suffix = substr($path, strlen($legacyPath));
+        header('Location: ' . $libraryPath . ($suffix !== '' ? $suffix : '/')
+            . ($queryString !== '' ? '?' . $queryString : ''), true, 308);
+        exit;
+    }
+    if ($staticPath !== null && $path === $staticPath . 'index.php') {
+        header('Location: ' . $staticPath . ($queryString !== '' ? '?' . $queryString : ''), true, 308);
+        exit;
+    }
+    if ($staticPath !== null && $path === $staticPath) {
+        $route = rtrim($staticPath, '/');
+    } elseif (in_array($path, [webHomePath(), $libraryPath, $libraryPath . '/'], true)) {
+        $route = '';
+    } elseif (str_starts_with($path, $libraryPath . '/')) {
+        $route = substr($path, strlen($libraryPath));
+    } else {
+        throw new InputError('Page not found.', 404);
+    }
+
+    if ($staticPath === null && !defined('QUOTES_TEAM_LIBRARY_PAGE') && preg_match(
+        '#\A/collection/([a-f0-9]{48})/track/([1-9][0-9]{0,18})\z#D', $route, $trackMatch
+    )) {
+        header('X-Robots-Tag: noindex, nofollow');
+        header('Cache-Control: private, no-store');
+        if (empty(publicWebScope(useResearchSession: false)['website'])) {
+            throw new InputError('Track not found.', 404);
+        }
+        serveCustomerTrack(null, positiveId($trackMatch[2]), $method === 'HEAD', $trackMatch[1]);
+    }
+    if ($staticPath === null && !defined('QUOTES_TEAM_LIBRARY_PAGE') && preg_match(
+        '#\A(?:/collection/(?<token>[a-f0-9]{48})(?<play>/play)?|/collection-player/(?<id>[1-9][0-9]{0,18}))\z#D',
+        $route, $match, PREG_UNMATCHED_AS_NULL
+    )) {
+        header('X-Robots-Tag: noindex, nofollow');
+        $scope = publicWebScope(useResearchSession: false);
+        if (empty($scope['website'])) {
+            throw new InputError('Collection not found.', 404);
+        }
+        startQuotesSession();
+        $visitor = currentUser();
+        $authToken = csrf();
+        session_write_close();
+        $collectionPlayback = null;
+        if ($match['id'] !== null || $match['play'] !== null) {
+            header('Vary: X-Quotes-Library-Fragment');
+            $requestScope = $_SERVER['HTTP_X_QUOTES_LIBRARY_FRAGMENT'] ?? null;
+            if ($requestScope !== null && $requestScope !== 'public') {
+                throw new InputError('Library access changed. Reload the page to continue.', 409);
+            }
+            $collectionId = $match['id'] === null ? null : positiveId($match['id']);
+            $customerId = null;
+            if ($collectionId !== null) {
+                header('Cache-Control: private, no-store');
+                if (($visitor['role'] ?? null) !== 'customer') {
+                    throw new InputError('Sign in to your customer account to play this collection.', 401);
+                }
+                $customerId = (int) $visitor['id'];
+                requireCustomerFeature($customerId, 'collections');
+                $collectionPath = customerCollectionPath($collectionId);
+                $playerPath = customerCollectionPlayerPath($collectionId);
+            } else {
+                $collectionPath = customerCollectionPublicPath($match['token']);
+                $playerPath = $collectionPath . '/play';
+            }
+            $page = 1;
+            $slide = positiveId($_GET['slide'] ?? 1);
+            db()->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+            [$collection, $position, $rows, $profile, $playback] = transaction(function () use ($scope, $match, $slide, $customerId, $collectionId): array {
+                $collection = $collectionId === null ? publishedCustomerCollection($match['token']) : customerCollection($customerId, $collectionId);
+                $position = customerCollectionSlide($scope, (int) $collection['id'], $slide);
+                $rows = $position === null ? [] : webPublicQuotes($scope, 'quote', (int) $position['id']);
+                $authorId = $rows[0]['author_id'] ?? null;
+                $profile = $authorId === null ? [] : webAuthorProfile($scope, (int) $authorId);
+                return [$collection, $position, $rows, $profile, customerCollectionPlayback((int) $collection['id'], $match['token'])];
+            });
+            $number = (int) ($position['slide_number'] ?? 0);
+            $count = (int) ($position['slide_count'] ?? 0);
+            $next = $count > 1;
+            $collectionPlayback = [
+                'back' => $collectionPath,
+                'previous' => $playerPath . '?slide=' . ($number > 1 ? $number - 1 : $count),
+                'next' => $playerPath . '?slide=' . ($number < $count ? $number + 1 : 1),
+                'seconds' => $playback['seconds'],
+                'autoplay' => $playback['autoplay'],
+                'tracks' => $playback['musicEnabled'] ? $playback['tracks'] : [],
+            ];
+            $scene = $rows ? webTopicFor($rows[0], null) : 'peace';
+            $quoteSource = $rows ? webQuoteSourceDetails($scope, $rows[0]) : null;
+            $categories = array_column(categoryList(), 'label', 'id');
+            if ($requestScope !== null) {
+                header('X-Quotes-Library-Body: public');
+            }
+        } else {
+            $page = min(1000, positiveId($_GET['page'] ?? 1));
+            $collection = publicCustomerCollection($scope, $match['token'], $page);
+            $collectionPath = customerCollectionPublicPath($match['token']);
+        }
+        header('Content-Type: text/html; charset=UTF-8');
+        if ($method === 'GET') {
+            require $root . '/app/views/public-collection.php';
+        }
+        exit;
+    }
+
+    if ($staticPath !== null) {
+        startQuotesSession();
+        $scope = ['origin' => 'https://quotes.wizaya.com', 'preview' => false, 'visitor' => currentUser(), 'auth_token' => csrf()];
+        session_write_close();
+    } else {
+        $scope = publicWebScope();
+    }
+    if (!empty($scope['research'])) {
+        header('Cache-Control: private, no-store');
+    }
+    if ($scope['preview']) {
+        header('X-Robots-Tag: noindex, nofollow');
+    }
+    if (preg_match('#\A/scenes/([a-z]+)\.webp\z#D', $route, $match) && in_array($match[1], LIBRARY_TOPICS, true)) {
+        $asset = $root . '/assets/library-scenes/' . $match[1] . '.webp';
+        if (!is_file($asset)) {
+            throw new InputError('Scene not found.', 404);
+        }
+        header('Content-Type: image/webp');
+        readfile($asset);
+        exit;
+    }
+    $fragmentScope = match (true) {
+        !empty($scope['research']) => 'research',
+        !empty($scope['team']) => 'team',
+        $scope['preview'] => 'fixture',
+        default => 'public',
+    };
+    $canReadCatalog = $scope['preview'] || !empty($scope['website']);
+    if ($engagementRequest) {
+        $quoteId = positiveId($engagementMatch[1]);
+        reply($method === 'POST' ? changeQuoteEngagement($scope, $quoteId) : readReflectionReplies($scope, $quoteId));
+    }
+    if ($sourceClick) {
+        $libraryDb = $scope['connection'] ?? db();
+        $libraryDb->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ WRITE');
+        $libraryDb->beginTransaction();
+        recordQuoteSourceClick($scope, $fragmentScope, $canReadCatalog, positiveId($sourceMatch[1]));
+        $libraryDb->commit();
+        http_response_code(204);
+        exit;
+    }
+
+    $shareCardRequest = preg_match('#\A/quote/[0-9]+/share-card/([a-f0-9]{64})\.jpg\z#D', $route, $shareCardMatch) === 1;
+    $reflectionAvatarRequest = preg_match('#\A/quote/([1-9][0-9]{0,18})/(?:reflection-avatar/([a-f0-9]{32})|reply-avatar/([1-9][0-9]{0,18}))/([a-f0-9]{64})\z#D',
+        $route, $avatarMatch, PREG_UNMATCHED_AS_NULL) === 1;
+    $assetRequest = $shareCardRequest || $reflectionAvatarRequest
+        || preg_match('#\A/(?:quote/[0-9]+/copy|author/[0-9]+/portrait)\z#D', $route) === 1;
+    $fragment = !$assetRequest && isset($_SERVER['HTTP_X_QUOTES_LIBRARY_FRAGMENT']);
+    if (!$assetRequest) {
+        header('Vary: X-Quotes-Library-Fragment');
+    }
+    if ($fragment && $_SERVER['HTTP_X_QUOTES_LIBRARY_FRAGMENT'] !== $fragmentScope) {
+        throw new InputError('Library access changed. Reload the page to continue.', 409);
+    }
+    $shell = $scope['preview'] && !$fragment && !$assetRequest;
+
+    $section = 'home';
+    $title = 'Quotes Library';
+    $rows = [];
+    $profile = [];
+    $quoteSource = null;
+    $shareCard = null;
+    $authorPortraits = [];
+    $notice = null;
+    $canonicalPath = webHomePath();
+    $next = false;
+    $page = 1;
+    $shuffle = null;
+    $category = null;
+    $authorId = null;
+    $scene = null;
+    $counts = [];
+    $reflections = [];
+    $engagement = null;
+    $categories = [];
+    if ($staticPath === null && (!$shell || preg_match('#\A/(?:category|quote|author)/#D', $route))) {
+        $libraryDb = $scope['connection'] ?? db();
+        $libraryDb->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+        $libraryDb->beginTransaction();
+    }
+
+    if ($pricingPage) {
+        $section = 'pricing';
+        $pricingSandbox = null;
+        if (!$fragment && ($scope['visitor']['role'] ?? null) === 'customer'
+            && customerPlan((int) $scope['visitor']['id']) === 'free') {
+            $settings = paddleSandboxSettings();
+            if ($settings !== null && paddleSandboxRequestOriginMatches($settings)) {
+                $pricingSandbox = $settings['client_token'];
+                header('Cache-Control: private, no-store');
+                header('Content-Security-Policy: ' . $libraryPolicy . paddleSandboxOverlayPolicy());
+            }
+        }
+        $title = 'Pricing';
+        $canonicalPath = $staticPath;
+        $monthlyPrices = customerApprovedMonthlyPrices();
+    } elseif ($manualPage) {
+        require $root . '/app/customer-manual.php';
+        $manualHtml = customerManual();
+        $section = 'api-manual';
+        $title = 'API User Manual';
+        $canonicalPath = '/api-manual/';
+    } elseif ($aboutPage) {
+        $section = 'about';
+        $title = 'About Us';
+        $canonicalPath = $staticPath;
+    } elseif ($legalPage !== null) {
+        $section = $legalPage;
+        $title = match ($legalPage) {
+            'privacy' => 'Privacy Policy',
+            'terms' => 'Terms of Service',
+            'refund' => 'Refund Policy',
+        };
+        $canonicalPath = $staticPath;
+    } elseif ($route === '' || $route === '/' || preg_match('#\A/discover/([a-z]+)\z#D', $route, $discovery)) {
+        $category = $discovery[1] ?? null;
+        if ($category !== null && !in_array($category, LIBRARY_TOPICS, true)) {
+            throw new InputError('Category not found.', 404);
+        }
+        if ($category !== null) {
+            $canonicalPath = $libraryPath . '/discover/' . $category;
+        }
+        $previous = $_GET['another'] ?? null;
+        $previous = $previous === null ? 0 : positiveId($previous);
+        $requested = $category === null && !empty($scope['website']) && isset($_GET['featured'])
+            ? positiveId($_GET['featured']) : null;
+        $featured = $canReadCatalog && !$shell
+            ? webPublicQuotes($scope, $requested === null ? 'random' : 'featured', $requested ?? $previous, topic: $category) : [];
+        if ($requested !== null && (int) ($featured[0]['id'] ?? 0) !== $requested) {
+            throw new InputError('Featured quote not found.', 404);
+        }
+        $rows = array_slice($featured, 0, 1);
+        $next = count($featured) > 1;
+        if ($category === null && $rows) {
+            $quoteSource = webQuoteSourceDetails($scope, $rows[0]);
+            if ($rows[0]['author_id'] !== null) {
+                $profile = webAuthorProfile($scope, (int) $rows[0]['author_id']);
+            }
+        }
+        $scene = $rows ? webTopicFor($rows[0], $category) : ($category ?? ($scope['preview'] && !$shell ? null : 'peace'));
+        $counts = $canReadCatalog && !$shell ? webCategoryCounts($scope) : [];
+    } elseif (preg_match('#\A/category/([a-z]{2,24})\z#D', $route, $match)) {
+        $section = 'category';
+        $category = $match[1];
+        $canonicalPath = $libraryPath . '/category/' . $category;
+        $scene = $category;
+        $title = webQuery($scope, 'SELECT label FROM categories WHERE id = ?', [$category])->fetchColumn();
+        if ($title === false) {
+            throw new InputError('Category not found.', 404);
+        }
+        $page = min(10000, positiveId($_GET['page'] ?? 1));
+        $shuffle = $_GET['shuffle'] ?? null;
+        if ($shuffle !== null && (!is_string($shuffle) || !preg_match('/\A[a-f0-9]{16}\z/D', $shuffle))) {
+            throw new InputError('Choose a valid shuffle link.');
+        }
+        $rows = $canReadCatalog && !$shell ? webPublicQuotes($scope, 'category', $category, ($page - 1) * 12, shuffle: $shuffle) : [];
+    } elseif ($reflectionAvatarRequest) {
+        $id = positiveId($avatarMatch[1]);
+        if (empty($scope['website']) || $scope['preview'] || !webPublicQuotes($scope, 'quote', $id)) {
+            throw new InputError('Reflection photo not found.', 404);
+        }
+        $photo = $avatarMatch[2] !== null
+            ? webQuoteReflectionAvatar($id, $avatarMatch[2], $avatarMatch[4])
+            : webQuoteReplyAvatar($id, positiveId($avatarMatch[3]), $avatarMatch[4]);
+        if ($photo === null) {
+            throw new InputError('Reflection photo not found.', 404);
+        }
+        $libraryDb->commit();
+        header('Cache-Control: private, no-store');
+        header('Content-Type: image/webp');
+        header('Content-Length: ' . strlen($photo));
+        if ($method === 'GET') {
+            echo $photo;
+        }
+        exit;
+    } elseif ($canReadCatalog && preg_match('#\A/quote/([1-9][0-9]{0,18})(/copy|/share-card/[a-f0-9]{64}\.jpg)?\z#D', $route, $match)) {
+        $id = positiveId($match[1]);
+        $section = 'quote';
+        $canonicalPath = webQuotePath($id);
+        $rows = $shell ? [] : webPublicQuotes($scope, 'quote', $id);
+        $credit = $shell ? webLibraryCredit($scope, $id, 'quote') : ($rows[0]['author'] ?? null);
+        if ($shareCardRequest) {
+            if (empty($scope['website']) || !$rows) {
+                throw new InputError('Share card not found.', 404);
+            }
+            $card = webQuoteShareCard($rows[0]);
+            if (!hash_equals($card['version'], $shareCardMatch[1])) {
+                throw new InputError('Share card not found.', 404);
+            }
+            $libraryDb->commit();
+            $image = cachedShareCard($card);
+            $file = fopen($image, 'rb');
+            if ($file === false) {
+                throw new RuntimeException('Could not open the cached share card.');
+            }
+            $size = fstat($file)['size'] ?? 0;
+            if (!$size) {
+                fclose($file);
+                throw new RuntimeException('Could not read the cached share card size.');
+            }
+            header('Content-Type: image/jpeg');
+            header('Content-Length: ' . $size);
+            fpassthru($file);
+            fclose($file);
+            exit;
+        }
+        if (isset($match[2])) {
+            if (!$rows || !$rows[0]['can_copy']) {
+                throw new InputError('Attributed copying is unavailable.', 404);
+            }
+            $libraryDb->commit();
+            header('Content-Type: text/plain; charset=UTF-8');
+            echo webAttributedText($rows[0]);
+            exit;
+        }
+        if ($credit === null) {
+            $notice = webWithdrawal($scope, $id);
+            if ($notice === null) {
+                throw new InputError('Quote not found.', 404);
+            }
+            http_response_code(410);
+            $title = 'Quote withdrawn';
+        } else {
+            $title = 'Quote by ' . $credit;
+        }
+        if ($shell && $credit !== null) {
+            $scene = 'peace';
+        } elseif ($rows) {
+            $topic = $_GET['topic'] ?? null;
+            $scene = webTopicFor($rows[0], is_string($topic) ? $topic : null);
+            $quoteSource = webQuoteSourceDetails($scope, $rows[0]);
+            if ($rows[0]['author_id'] !== null) {
+                $profile = webAuthorProfile($scope, (int) $rows[0]['author_id']);
+            }
+            if (!empty($scope['website'])) {
+                $engagement = webQuoteEngagement($id, $scope['visitor']);
+                if (!$fragment) {
+                    $shareCard = webQuoteShareCard($rows[0]);
+                }
+            }
+            $fixturePath = $scope['reflections_path'] ?? ($root . '/config/library-reflections.php');
+            if ($scope['preview'] && empty($scope['research']) && is_file($fixturePath)) {
+                $reflections = (require $fixturePath)[$id] ?? [];
+            }
+        }
+    } elseif ($canReadCatalog && preg_match('#\A/author/([1-9][0-9]{0,18})(?:(/portrait)|_[A-Za-z0-9_%\-]+)?\z#D', $route, $match)) {
+        $authorId = positiveId($match[1]);
+        $section = 'author';
+        $page = isset($match[2]) ? 1 : min(10000, positiveId($_GET['page'] ?? 1));
+        $researchPortraitRequest = isset($match[2]) && !empty($scope['research']);
+        $rows = $shell || $researchPortraitRequest ? [] : webPublicQuotes($scope, 'author', $authorId, ($page - 1) * 12);
+        $credit = $rows[0]['author'] ?? null;
+        if ($shell || $researchPortraitRequest || !empty($scope['website']) || ($credit === null && $page > 1)) {
+            $credit = webLibraryCredit($scope, $authorId, 'author');
+        }
+        if ($credit === null) {
+            throw new InputError('Author not found.', 404);
+        }
+        $title = $credit;
+        $publicAuthorPage = !empty($scope['website']) && !isset($match[2]);
+        $canonicalPath = webAuthorPath($authorId, $publicAuthorPage ? $credit : null);
+        if ($publicAuthorPage && $path !== $canonicalPath) {
+            $libraryDb->commit();
+            header('Location: ' . $canonicalPath . ($queryString !== '' ? '?' . $queryString : ''), true, 308);
+            exit;
+        }
+        $profile = $shell ? [] : webAuthorProfile($scope, $authorId);
+        if (isset($match[2])) {
+            if (empty($profile['has_portrait'])) {
+                throw new InputError('Portrait not available.', 404);
+            }
+            if (!empty($scope['research'])) {
+                $size = $_GET['size'] ?? null;
+                if ($size !== null && $size !== 'thumb') {
+                    throw new InputError('Portrait not available.', 404);
+                }
+                $path = researchPortraitFile($authorId, $size === 'thumb');
+                $file = @fopen($path, 'rb');
+                if ($file === false) {
+                    throw new InputError('Portrait not available.', 404);
+                }
+                $libraryDb->commit();
+                header('Content-Type: image/webp');
+                header('Content-Length: ' . fstat($file)['size']);
+                fpassthru($file);
+                fclose($file);
+                exit;
+            }
+            $thumbnail = ($_GET['size'] ?? null) === 'thumb';
+            $version = ($_GET['format'] ?? null) === 'original' ? null : ($profile['portrait_version'] ?? null);
+            $variantPath = $version === null ? null : publicPortraitVariantPath($version, $thumbnail);
+            $variant = $variantPath !== null && is_file($variantPath) ? @file_get_contents($variantPath) : false;
+            if (!$variant) {
+                $image = webQuery($scope, 'SELECT portrait, portrait_type FROM public_author_profiles WHERE author_id = ? AND country_code = ?',
+                    [$authorId, $scope['country']])->fetch();
+            }
+            $libraryDb->commit();
+            if (!$variant && $variantPath !== null) {
+                $variant = generatePublicPortraitVariant($variantPath, $image['portrait'], $thumbnail);
+            }
+            $bytes = $variant ?: $image['portrait'];
+            header('Content-Type: ' . ($variant ? 'image/webp' : $image['portrait_type']));
+            header('Content-Length: ' . strlen($bytes));
+            if ($method === 'GET') {
+                echo $bytes;
+            }
+            exit;
+        }
+    } elseif ($route === '/authors') {
+        $section = 'authors';
+        $canonicalPath = $libraryPath . '/authors';
+        $title = 'Authors';
+        $page = min(10000, positiveId($_GET['page'] ?? 1));
+        $rows = $canReadCatalog && !$shell ? webAuthors($scope, ($page - 1) * 12) : [];
+        $visibleAuthors = array_slice($rows, 0, 12);
+        if (!empty($scope['research'])) {
+            foreach ($visibleAuthors as $author) {
+                $authorPortraits[$author['author_id']] = researchPortrait((int) $author['author_id']);
+            }
+        } elseif (!empty($scope['website'])) {
+            $authorPortraits = webPublicAuthorProfiles($scope, array_column($visibleAuthors, 'author_id'));
+        }
+    } else {
+        throw new InputError('Page not found.', 404);
+    }
+    if ($staticPath === null && !$shell) {
+        $categories = array_column(categoryList($libraryDb), 'label', 'id');
+    }
+    if (isset($libraryDb)) {
+        $libraryDb->commit();
+    }
+    if ($fragment) {
+        header('Content-Type: text/html; charset=UTF-8');
+        header('X-Quotes-Library-Body: ' . $fragmentScope);
+    }
+    $visitor = $scope['visitor'] ?? null;
+    $authToken = $scope['auth_token'] ?? null;
+} catch (InputError $error) {
+    if (isset($libraryDb) && $libraryDb->inTransaction()) {
+        $libraryDb->rollBack();
+    }
+    if ($engagementRequest ?? false) {
+        reply(['error' => $error->getMessage()], $error->status);
+    }
+    http_response_code($error->status);
+    if (defined('QUOTES_TEAM_LIBRARY_PAGE') && !isset($_SERVER['HTTP_X_QUOTES_LIBRARY_FRAGMENT'])
+        && in_array($error->status, [401, 403], true)) {
+        require $root . '/app/views/team-library-denied.php';
+        exit;
+    }
+    header('Content-Type: text/plain; charset=UTF-8');
+    exit($error->getMessage());
+} catch (Throwable $error) {
+    if (isset($libraryDb) && $libraryDb->inTransaction()) {
+        $libraryDb->rollBack();
+    }
+    $operation = match (true) {
+        $sourceClick ?? false => 'Quotes source click',
+        $engagementRequest ?? false => 'Quote engagement',
+        $shareCardRequest ?? false => 'Quote share card',
+        $sitemapRequest ?? false => 'Quotes sitemap',
+        default => 'Quotes Library',
+    };
+    error_log($operation . ': ' . get_class($error) . ' [' . $error->getCode() . ']');
+    if ($shareCardRequest ?? false) {
+        error_log('Quote share card detail: ' . $error->getMessage());
+        http_response_code(503);
+        exit('The quote share card is temporarily unavailable.');
+    }
+    if ($engagementRequest ?? false) {
+        reply(['error' => 'Quote engagement is temporarily unavailable.'], 503);
+    }
+    http_response_code(503);
+    exit(($sourceClick ?? false) ? 'Source click unavailable.' : 'The library is temporarily unavailable.');
+}
+require $root . '/app/views/public-library.php';

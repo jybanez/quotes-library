@@ -1,0 +1,111 @@
+.verification-page {
+    display: grid;
+    place-items: center;
+    min-height: 100svh;
+    padding: clamp(1rem, 5vw, 3rem);
+    background: radial-gradient(ellipse at 50% 5%, var(--pale), transparent 67%), var(--warm);
+}
+
+.verification-card {
+    width: min(100%, 31rem);
+    padding: clamp(1.25rem, 5vw, 2.5rem);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+}
+
+.verification-brand {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    margin-bottom: 1.5rem;
+    color: var(--deep);
+    font-weight: 700;
+}
+
+.verification-brand img {
+    width: 36px;
+    height: 36px;
+    border-radius: .55rem;
+}
+
+.verification-card h1 {
+    margin: 0 0 .65rem;
+    font-size: clamp(1.8rem, 5vw, 2.5rem);
+    letter-spacing: -.035em;
+    line-height: 1.12;
+}
+
+.verification-description,
+.verification-hint {
+    margin: 0;
+    color: var(--muted);
+}
+
+.verification-hint,
+.verification-field p {
+    margin: .75rem 0 0;
+    font-size: .875rem;
+    color: var(--muted);
+}
+
+.verification-form {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1.25rem;
+}
+
+.verification-field label {
+    display: block;
+    margin-bottom: .4rem;
+    font-weight: 650;
+}
+
+.verification-field input {
+    width: 100%;
+    min-height: 44px;
+}
+
+.verification-field p {
+    margin-top: .4rem;
+}
+
+.verification-form button {
+    min-height: 44px;
+    justify-self: start;
+}
+
+.verification-form .verification-submit {
+    width: 100%;
+}
+
+.verification-notice {
+    margin: .95rem 0;
+    padding: .7rem .85rem;
+    border-radius: .65rem;
+    color: var(--deep);
+    background: var(--pale);
+}
+
+.verification-notice-error {
+    color: #8b2438;
+    background: #fff1f3;
+}
+
+.verification-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem 1.25rem;
+    margin-top: 1.5rem;
+    padding-top: .9rem;
+    border-top: 1px solid var(--line);
+    font-size: .9rem;
+}
+
+.verification-links a {
+    padding-block: .25rem;
+    color: var(--deep);
+    text-decoration: underline;
+    text-underline-offset: .2em;
+}

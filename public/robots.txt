@@ -1,0 +1,2 @@
+User-agent: *
+Sitemap: https://quotes.wizaya.com/sitemap.xml

@@ -1,0 +1,479 @@
+<?php
+declare(strict_types=1);
+
+const LIBRARY_PATH = '/library';
+const LIBRARY_TOPICS = ['hope', 'kindness', 'growth', 'gratitude', 'creativity', 'peace', 'resilience', 'wisdom'];
+const LIBRARY_TOPIC_DESCRIPTIONS = [
+    'hope' => 'Quotes on finding reasons to look forward when the future feels uncertain.',
+    'kindness' => 'Quotes on listening with care, treating others with generosity, and helping when we can.',
+    'growth' => 'Quotes on staying curious, learning from mistakes, and changing with experience.',
+    'gratitude' => 'Quotes on appreciating what we have, recognizing what others give, and noticing what’s easy to overlook.',
+    'creativity' => 'Quotes on following ideas, making room for play, and seeing familiar things in new ways.',
+    'peace' => 'Quotes on finding stillness, easing conflict, and making peace with what we can’t change.',
+    'resilience' => 'Quotes on getting through setbacks, adapting to change, and finding the courage to begin again.',
+    'wisdom' => 'Quotes on making thoughtful choices and understanding what matters through experience.',
+];
+
+function webInitials(string $name): string
+{
+    $initials = array_map(static fn(string $part): string => mb_substr($part, 0, 1),
+        array_slice(preg_split('/\s+/u', trim($name)), 0, 2));
+    return mb_strtoupper(implode('', $initials));
+}
+
+function publicWebScope(bool $useResearchSession = true): array
+{
+    if (defined('QUOTES_TEAM_LIBRARY_PAGE')) {
+        return teamLibraryScope();
+    }
+    $config = databaseConfig()['public_library_prototype'] ?? null;
+    if ($config === null && researchLibraryHttps()) {
+        $scope = $useResearchSession ? researchLibraryLiveScope() : ['origin' => 'https://quotes.wizaya.com', 'preview' => false];
+        return !empty($scope['research']) ? $scope : $scope + ['website' => true, 'country' => websiteVisitorCountry(),
+            'language' => WEBSITE_LANGUAGE, 'now' => (string) query('SELECT UTC_TIMESTAMP(6)')->fetchColumn()];
+    }
+    if (($_SERVER['REMOTE_ADDR'] ?? '') !== '127.0.0.1' || !is_array($config)
+        || !str_starts_with((string) query('SELECT DATABASE()')->fetchColumn(), 'wizaya_quotes_sandbox_')) {
+        throw new InputError('Library not available.', 404);
+    }
+    $origin = (string) ($config['origin'] ?? '');
+    if (!preg_match('#\Ahttp://127\.0\.0\.1:[0-9]{1,5}\z#D', $origin)) {
+        throw new RuntimeException('Invalid loopback review origin.');
+    }
+    [$country] = rightsScope(['country' => $config['country'] ?? '', 'use' => 'public_web_display'], PUBLIC_WEB_USES);
+    $language = input($config, 'language', 12, true);
+    if (!validQuoteLanguage($language)) {
+        throw new RuntimeException('Invalid prototype language.');
+    }
+    return ['origin' => $origin, 'preview' => true, 'country' => $country, 'language' => strtolower($language),
+        'now' => (string) query('SELECT UTC_TIMESTAMP(6)')->fetchColumn()];
+}
+
+function webLibraryPath(): string
+{
+    return defined('QUOTES_TEAM_LIBRARY_PAGE') ? '/team-preview' : LIBRARY_PATH;
+}
+
+function webHomePath(): string
+{
+    if (defined('QUOTES_TEAM_LIBRARY_PAGE')) {
+        return '/team-preview/';
+    }
+    return PHP_SAPI === 'cli-server' ? LIBRARY_PATH : '/';
+}
+
+function webE(string|int|null $value): string
+{
+    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function webQuotePath(int|string $id): string
+{
+    return webLibraryPath() . '/quote/' . $id;
+}
+
+function webAuthorPath(int|string $id, ?string $name = null): string
+{
+    $path = webLibraryPath() . '/author/' . $id;
+    $slug = trim(preg_replace('/[^\p{L}\p{M}\p{N}]+/u', '_', mb_strtolower($name ?? '', 'UTF-8')) ?? '', '_');
+    return $slug === '' ? $path : $path . '_' . rawurlencode($slug);
+}
+
+function webSourceLink(?string $url): ?string
+{
+    if ($url === null || !filter_var($url, FILTER_VALIDATE_URL)) {
+        return null;
+    }
+    $parts = parse_url($url);
+    return ($parts['scheme'] ?? '') === 'https' && !isset($parts['user']) && !isset($parts['pass'])
+        ? $url : null;
+}
+
+function webQuoteSourceDetails(array $scope, array $quote): ?array
+{
+    if (!empty($scope['research'])) {
+        return researchQuoteSource($quote);
+    }
+    $citation = json_decode($quote['public_citation'] ?? 'null', true);
+    $citation = is_array($citation) ? $citation : [];
+    return ['title' => $quote['source_title'] ?? $quote['work'], 'date' => $quote['source_date'], 'url' => $quote['source_url'],
+        'date_label' => $quote['date_label'] ?? null,
+        'citation' => $citation,
+        'credit' => !empty($quote['owner_policy'])
+            ? ($citation['credit'] ?? $quote['source_credit'] ?? ($quote['translator'] ? 'Translated by ' . $quote['translator'] : null))
+            : null];
+}
+
+function webQuoteSourceUrl(?array $source): ?string
+{
+    return trim($source['title'] ?? '') === '' ? null : webSourceLink($source['url'] ?? null);
+}
+
+function webListingsSql(array $scope): string
+{
+    $publication = '';
+    $author = 'assessed.author';
+    if (!empty($scope['website'])) {
+        $latest = websiteLatestEventSql('listed.quote_id', 'listed.country_code');
+        $publication = "JOIN website_publication_events published ON published.id = ($latest)
+            AND published.operation = 'publish' AND published.source_review_version = listed.source_review_version
+            AND published.actor_id = listed.approved_by AND published.occurred_at = listed.listed_at
+            LEFT JOIN LATERAL (" . websiteRolloutCitationSql() . ") rollout ON BINARY rollout.canonical_url = BINARY listed.source_url";
+        $author = 'COALESCE(rollout.display_attribution, assessed.author)';
+    }
+    $owner = '';
+    $legacyExclusion = '';
+    $authorListings = '';
+    if (!empty($scope['website'])) {
+        $at = '(SELECT evaluated_at FROM release_scope)';
+        $owner = ', owner_listed AS (' . websiteOwnerListingsSql($at, '(SELECT language FROM release_scope)', true) . ')';
+        $legacyExclusion = " AND NOT EXISTS (SELECT 1 FROM website_owner_publication_events e
+            WHERE e.quote_id = q.id AND e.occurred_at <= $at) UNION ALL SELECT * FROM owner_listed";
+        $authorListings = ', web_author_listed AS (
+            SELECT credits.quote_id, credits.author_id
+            FROM (
+                SELECT id AS quote_id, author_id FROM web_listed
+                UNION DISTINCT
+                SELECT listed.id, coauthor.author_id FROM web_listed listed
+                JOIN website_owner_approval_coauthor coauthor ON coauthor.approval_id = listed.owner_approval_id
+            ) credits
+            JOIN authors profile ON profile.id = credits.author_id
+            WHERE profile.name <> \'Anonymous\'
+        )';
+    }
+
+    return assessedCatalogSql(!empty($scope['website'])) . $owner . "
+        , web_listed AS (
+            SELECT assessed.id, $author AS author, listed.source_url, listed.primary_category_id,
+                q.exact_text, q.author_id, q.work_id, NULL AS source_title, q.source_date, NULL AS date_label,
+                q.translator, 0 AS owner_policy, NULL AS owner_approval_id
+            FROM assessed JOIN quotes q ON q.id = assessed.id
+            JOIN public_web_quotes listed ON listed.quote_id = q.id AND listed.country_code = ?
+                AND listed.source_review_version = q.review_version AND listed.listed_at <= ? AND listed.withdrawn_at IS NULL
+            $publication
+            WHERE assessed.exclusion IS NULL $legacyExclusion
+        )" . $authorListings;
+}
+
+function webListingsParams(array $scope): array
+{
+    return [$scope['country'], 'public_web_display', $scope['language'], $scope['now'], empty($scope['website']) ? 'sandbox' : 'production',
+        $scope['country'], $scope['now']];
+}
+
+function webQuery(array $scope, string $sql, array $params = []): PDOStatement
+{
+    return query($sql, $params, $scope['connection'] ?? null);
+}
+
+function webLibraryCredit(array $scope, int $id, string $section): ?string
+{
+    if (!empty($scope['research'])) {
+        return researchLibraryCredit($scope, $id, $section);
+    }
+    if ($section === 'author' && !empty($scope['website'])) {
+        $credit = webQuery($scope, webListingsSql($scope) . '
+            SELECT profile.name FROM web_author_listed listed
+            JOIN authors profile ON profile.id = listed.author_id WHERE listed.author_id = ? LIMIT 1',
+            [...webListingsParams($scope), $id])->fetchColumn();
+        return $credit === false ? null : $credit;
+    }
+    $matchColumn = $section === 'author' ? 'listed.author_id' : 'listed.id';
+    $credit = webQuery($scope, webListingsSql($scope) . "
+        SELECT listed.author FROM web_listed listed WHERE $matchColumn = ? LIMIT 1",
+        [...webListingsParams($scope), $id])->fetchColumn();
+    return $credit === false ? null : $credit;
+}
+
+function webCategoryCounts(array $scope): array
+{
+    if (!empty($scope['research'])) {
+        return researchLibraryCategoryCounts($scope);
+    }
+    return webQuery($scope, webListingsSql($scope) . '
+        SELECT c.id, COUNT(w.id) AS total FROM categories c
+        LEFT JOIN quote_categories tags ON tags.category_id = c.id
+        LEFT JOIN web_listed w ON w.id = tags.quote_id GROUP BY c.id', webListingsParams($scope))->fetchAll(PDO::FETCH_KEY_PAIR);
+}
+
+function webAuthors(array $scope, int $offset): array
+{
+    if (!empty($scope['research'])) {
+        return researchLibraryAuthors($scope, $offset);
+    }
+    $website = !empty($scope['website']);
+    $from = $website ? 'web_author_listed w JOIN authors profile ON profile.id = w.author_id' : 'web_listed w';
+    $name = $website ? 'profile.name' : 'w.author';
+    return webQuery($scope, webListingsSql($scope) . "
+        SELECT w.author_id, $name AS author, COUNT(*) AS quote_count
+        FROM $from WHERE w.author_id IS NOT NULL
+        GROUP BY w.author_id, $name ORDER BY author, w.author_id LIMIT 13 OFFSET $offset", webListingsParams($scope))->fetchAll();
+}
+
+function webSitemapPaths(array $scope): array
+{
+    $paths = [webHomePath(), webLibraryPath() . '/authors', '/privacy/', '/terms/', '/refund-policy/'];
+    foreach (LIBRARY_TOPICS as $topic) {
+        $paths[] = webLibraryPath() . '/category/' . $topic;
+    }
+    $limit = 50000 - count($paths);
+    $overflowLimit = $limit + 1;
+    $listings = webQuery($scope, webListingsSql($scope) . "
+        SELECT 'quote' AS kind, listed.id, NULL AS author_name FROM web_listed listed
+        JOIN works w ON w.id = listed.work_id
+        WHERE EXISTS (SELECT 1 FROM quote_categories tags WHERE tags.quote_id = listed.id)
+        UNION DISTINCT
+        SELECT 'author', listed.author_id, profile.name FROM web_author_listed listed
+        JOIN authors profile ON profile.id = listed.author_id
+        ORDER BY kind, id LIMIT $overflowLimit", webListingsParams($scope))->fetchAll();
+    if (count($listings) > $limit) {
+        throw new RuntimeException('The library sitemap exceeds the single-file URL limit.');
+    }
+    foreach ($listings as $listing) {
+        $paths[] = $listing['kind'] === 'quote'
+            ? webQuotePath($listing['id'])
+            : webAuthorPath($listing['id'], $listing['author_name']);
+    }
+    return $paths;
+}
+
+function webTopicFor(array $quote, ?string $requested): ?string
+{
+    if ($requested && in_array($requested, explode(',', $quote['topics']), true)) {
+        return $requested;
+    }
+    return $quote['primary_topic'];
+}
+
+function webQuoteOrder(string $selection, int|string|null $value, ?string $shuffle, string $authorOrder = 'q.id'): array
+{
+    return match ($selection) {
+        'random' => ['CASE WHEN q.id = ? THEN 1 ELSE 0 END, RAND()', [$value ?? 0]],
+        'featured' => ['CASE WHEN q.id = ? THEN 0 ELSE 1 END, q.id', [$value]],
+        'category' => $shuffle === null ? ['q.id', []] : ["SHA2(CONCAT(?, ':', q.id), 256), q.id", [$shuffle]],
+        'author' => [$authorOrder, []],
+        default => ['q.id', []],
+    };
+}
+
+function webPublicQuotes(array $scope, string $selection, int|string|null $value = null, int $offset = 0, ?string $topic = null, ?string $shuffle = null): array
+{
+    if (!empty($scope['research'])) {
+        return researchLibraryQuotes($scope, $selection, $value, $offset, $topic, $shuffle);
+    }
+    $website = !empty($scope['website']);
+    $where = match ($selection) {
+        'random' => $topic === null ? '1 = 1' : 'EXISTS (SELECT 1 FROM quote_categories tagged WHERE tagged.quote_id = q.id AND tagged.category_id = ?)',
+        'featured' => '1 = 1',
+        'quote' => 'q.id = ?',
+        'author' => $website
+            ? 'listed.id IN (SELECT quote_id FROM web_author_listed WHERE author_id = ?)'
+            : 'listed.author_id = ?',
+        'category' => 'EXISTS (SELECT 1 FROM quote_categories tagged WHERE tagged.quote_id = q.id AND tagged.category_id = ?)',
+    };
+    $params = webListingsParams($scope);
+    if (!$website) {
+        $params[] = $scope['now'];
+        $params[] = $scope['country'];
+    }
+    if ($selection === 'random' && $topic !== null) {
+        $params[] = $topic;
+    }
+    if (!in_array($selection, ['random', 'featured'], true)) {
+        $params[] = $value;
+    }
+    [$order, $orderParams] = webQuoteOrder($selection, $value, $shuffle, 'w.title, w.id, q.id');
+    $limit = match ($selection) { 'random', 'featured' => 2, 'quote' => 1, default => 13 };
+    $ownerFields = $website ? "coauthor.author_id AS coauthor_id, coauthor.primary_credit, coauthor.coauthor_credit,
+        primary_author.name AS canonical_author_name, secondary_author.name AS canonical_coauthor_name,
+        NULLIF(JSON_UNQUOTE(JSON_EXTRACT(owner_snapshot.evidence, '$.independent_record.source.credit')), 'null') AS source_credit,
+        JSON_UNQUOTE(JSON_EXTRACT(owner_snapshot.evidence, '$.independent_record.source.author_attribution')) AS source_author_attribution,
+        JSON_EXTRACT(owner_snapshot.evidence, '$.independent_record.public_citation') AS public_citation,
+        JSON_EXTRACT(owner_snapshot.evidence, '$.independent_record.public_emphasis') AS public_emphasis," : '';
+    $ownerJoins = $website ? 'LEFT JOIN website_owner_approval_coauthor coauthor ON coauthor.approval_id = listed.owner_approval_id
+        LEFT JOIN website_owner_approvals owner_snapshot ON owner_snapshot.id = listed.owner_approval_id
+        LEFT JOIN authors primary_author ON primary_author.id = listed.author_id
+        LEFT JOIN authors secondary_author ON secondary_author.id = coauthor.author_id' : '';
+    $copyEligibility = $website ? '1' : "COALESCE(listed.owner_policy = 0 AND copy_right.status = 'cleared' AND TRIM(copy_right.restrictions) = ''
+        AND copy_right.source_review_version = q.review_version
+        AND copy_right.decided_at <= (SELECT evaluated_at FROM release_scope)
+        AND (copy_right.expires_on IS NULL OR copy_right.expires_on >= DATE(?)), 0)";
+    $copyJoin = $website ? '' : "LEFT JOIN quote_rights_decisions copy_right ON copy_right.id = (
+        SELECT MAX(r.id) FROM quote_rights_decisions r WHERE r.quote_id = q.id
+        AND r.country_code = ? AND r.use_code = 'public_web_copy'
+    )";
+    $quotes = webQuery($scope, webListingsSql($scope) . "
+        SELECT q.id, listed.exact_text, listed.author_id, listed.author, w.id AS work_id, w.title AS work,
+            q.edition, q.locator, listed.translator, listed.source_url, listed.source_date,
+            listed.source_title, listed.date_label, listed.owner_policy, q.attribution_status, $ownerFields
+            COALESCE(listed.primary_category_id, tags.first_category) AS primary_topic, tags.topics,
+            $copyEligibility AS can_copy
+        FROM web_listed listed JOIN quotes q ON q.id = listed.id JOIN works w ON w.id = listed.work_id
+        $ownerJoins
+        JOIN LATERAL (SELECT MIN(category_id) AS first_category, GROUP_CONCAT(category_id) AS topics
+            FROM quote_categories WHERE quote_id = q.id) tags ON TRUE
+        $copyJoin
+        WHERE $where
+        ORDER BY $order LIMIT $limit OFFSET $offset", [...$params, ...$orderParams])->fetchAll();
+    if ($website) {
+        foreach ($quotes as &$quote) {
+            if ($quote['coauthor_id'] !== null ||
+                ($quote['author_id'] !== null && $quote['canonical_author_name'] !== 'Anonymous')) {
+                continue;
+            }
+            $documentedAnonymous = $quote['attribution_status'] === 'anonymous_documented'
+                || strcasecmp(trim($quote['source_author_attribution'] ?? ''), 'Anonymous') === 0;
+            $quote['author'] = $documentedAnonymous ? 'Anonymous' : 'Author unknown';
+            $quote['author_id'] = null;
+        }
+        unset($quote);
+    }
+    return $quotes;
+}
+
+function webWithdrawal(array $scope, int $id): ?string
+{
+    if (!empty($scope['research'])) {
+        return null;
+    }
+    $published = empty($scope['website']) ? '' : "AND EXISTS (
+        SELECT 1 FROM website_publication_events e WHERE e.quote_id = p.quote_id AND e.country_code = p.country_code
+            AND e.operation = 'publish')";
+    $row = webQuery($scope, "SELECT p.withdrawal_notice FROM public_web_quotes p JOIN quotes q ON q.id = p.quote_id
+        LEFT JOIN quote_rights_decisions r ON r.id = (
+            SELECT MAX(history.id) FROM quote_rights_decisions history WHERE history.quote_id = q.id
+                AND history.country_code = p.country_code AND history.use_code = 'public_web_display'
+        )
+        WHERE p.quote_id = ? AND p.country_code = ? AND q.language = ? $published
+            AND (p.withdrawn_at IS NOT NULL OR q.publication_status = 'withdrawn' OR (r.status = 'withdrawn' AND r.decided_at <= ?))",
+        [$id, $scope['country'], $scope['language'], $scope['now']])->fetch();
+    return $row ? ($row['withdrawal_notice'] ?: 'This quote has been withdrawn.') : null;
+}
+
+function webAuthorProfile(array $scope, int $id): array
+{
+    if (!empty($scope['research'])) {
+        return researchLibraryAuthor($scope, $id);
+    }
+    return webPublicAuthorProfiles($scope, [$id])[$id] ?? [];
+}
+
+function webPublicAuthorProfiles(array $scope, array $ids): array
+{
+    if ($scope['country'] === null || !$ids) {
+        return [];
+    }
+    $placeholders = implode(', ', array_fill(0, count($ids), '?'));
+    $portraitVersion = empty($scope['website']) ? 'NULL' : 'SHA2(portrait, 256)';
+    $profiles = webQuery($scope, "SELECT author_id, IF(biography_approved_at <= ?, biography, NULL) AS biography,
+        portrait_credit, portrait_alt, portrait_type, portrait_source_url, portrait_license_url, portrait_license_label,
+        $portraitVersion AS portrait_version,
+        NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.parent_reproduction_url')), 'null') AS portrait_parent_url,
+        JSON_EXTRACT(portrait_evidence, '$.posthumous_depiction') = CAST('true' AS JSON) AS portrait_posthumous,
+        portrait IS NOT NULL AND portrait_type IS NOT NULL AND NULLIF(TRIM(portrait_credit), '') IS NOT NULL
+            AND portrait_cleared_at <= ? AND (portrait_expires_on IS NULL OR portrait_expires_on >= DATE(?)) AS has_portrait
+        FROM public_author_profiles WHERE country_code = ? AND author_id IN ($placeholders)",
+        [$scope['now'], $scope['now'], $scope['now'], $scope['country'], ...$ids])->fetchAll();
+    return array_column($profiles, null, 'author_id');
+}
+
+function webQuoteDisplayText(string $text, ?string $renderedText = null): string
+{
+    $display = $renderedText ?? $text;
+    if (preg_match('/\A“[^\r\n]+”(?:\R“[^\r\n]+”)+\z/u', $text) === 1) {
+        return $display;
+    }
+    return '“' . $display . '”';
+}
+
+function webQuoteImageAuthor(array $quote): string
+{
+    return !empty($quote['coauthor_id'])
+        ? $quote['primary_credit'] . ' and ' . $quote['coauthor_credit']
+        : $quote['author'];
+}
+
+function webQuoteImageAttribution(array $quote): string
+{
+    $attribution = webQuoteImageAuthor($quote);
+    $translator = trim($quote['translator'] ?? '');
+    if ($translator !== '' && mb_stripos($attribution, $translator) === false) {
+        $attribution .= ' · Translated by ' . $translator;
+    }
+    return $attribution;
+}
+
+function withoutImageTranslatorCredit(string $credit, string $translator): ?string
+{
+    if (mb_stripos($credit, $translator) === false) {
+        return $credit;
+    }
+    $name = preg_quote($translator, '/');
+    // Separate a standard trailing translator credit. Preserve any more complex citation as a whole.
+    $pattern = '/\A(?:(.*?)\s*[,·]\s*translated by\s+' . $name . '\.?|(.*?)\s*\(\s*translated by\s+' . $name
+        . '\s*\)\.?|translated by\s+' . $name . '\.?)\z/iu';
+    if (!preg_match($pattern, $credit, $parts, PREG_UNMATCHED_AS_NULL)) {
+        return null;
+    }
+    return trim($parts[1] ?? $parts[2] ?? '');
+}
+
+function webQuoteImageEditor(array $scope, int $quoteId): array
+{
+    $quote = webPublicQuotes($scope, 'quote', $quoteId)[0] ?? null;
+    if ($quote === null) {
+        throw new InputError('Quote not found.', 404);
+    }
+    // Use the attributed website share card as the baseline for owner-approved quotes.
+    $rights = query("SELECT d.status = 'cleared' AND TRIM(COALESCE(d.restrictions, '')) = ''
+        AND (d.expires_on IS NULL OR d.expires_on >= DATE(?)) AND d.source_review_version = q.review_version AS cleared,
+        d.author_attribution_required, d.translator_attribution_required
+        FROM quote_rights_decisions d JOIN quotes q ON q.id = d.quote_id
+        WHERE d.quote_id = ? AND d.use_code = 'public_web_share_card' AND (? IS NULL OR d.country_code = ?)
+        AND d.id = (SELECT MAX(latest.id) FROM quote_rights_decisions latest
+            WHERE latest.quote_id = d.quote_id AND latest.use_code = d.use_code
+            AND latest.country_code = d.country_code AND latest.decided_at <= ?)",
+        [$scope['now'], $quoteId, $scope['country'], $scope['country'], $scope['now']])->fetchAll();
+    if (($rights === [] && !$quote['owner_policy']) || in_array(0, array_map('intval', array_column($rights, 'cleared')), true)) {
+        throw new InputError('A downloadable image is unavailable for this quote.', 403);
+    }
+    $noTerritoryClearance = $scope['country'] === null || $rights === [];
+    $authorRequired = $noTerritoryClearance || in_array(1, array_map('intval', array_column($rights, 'author_attribution_required')), true);
+    $translatorRequired = $noTerritoryClearance || in_array(1, array_map('intval', array_column($rights, 'translator_attribution_required')), true);
+    $source = webQuoteSourceDetails($scope, $quote);
+    $author = webQuoteImageAuthor($quote);
+    $credit = trim($source['credit'] ?? '');
+    $translator = trim($quote['translator'] ?? '');
+    if ($translator !== '') {
+        $authorWithoutTranslator = withoutImageTranslatorCredit($author, $translator);
+        $creditWithoutTranslator = withoutImageTranslatorCredit($credit, $translator);
+        $translatorRequired = $translatorRequired || $authorWithoutTranslator === null || $creditWithoutTranslator === null;
+        $author = $authorWithoutTranslator ?: $author;
+        $credit = $creditWithoutTranslator ?? $credit;
+    }
+    if (mb_strtolower($credit) === mb_strtolower($author)) {
+        $credit = '';
+    }
+    $scene = webTopicFor($quote, null);
+    if (!in_array($scene, LIBRARY_TOPICS, true)) {
+        throw new RuntimeException('The quote has no supported category scene.');
+    }
+    return [
+        'id' => $quoteId, 'text' => webQuoteDisplayText($quote['exact_text']), 'author' => $author,
+        'authorRequired' => $authorRequired, 'credits' => $credit === '' ? [] : [$credit],
+        'translator' => $translator, 'translatorRequired' => $translatorRequired,
+        'source' => implode(' · ', array_filter([$source['title'] ?? '', $source['date'] ?? ''])),
+        'details' => trim($source['citation']['locator'] ?? ''),
+        'scene' => LIBRARY_PATH . '/scenes/' . $scene . '.webp',
+    ];
+}
+
+function webAttributedText(array $quote): string
+{
+    $text = webQuoteDisplayText($quote['exact_text']) . PHP_EOL . '— ' . $quote['author'];
+    if (!empty($quote['research'])) {
+        return $text . ' (Attribution pending review)';
+    }
+    return $text . ', ' . $quote['work']
+        . ($quote['translator'] ? ' (translated by ' . $quote['translator'] . ')' : '');
+}

@@ -1,0 +1,102 @@
+body {
+    --office-workspace-padding: clamp(1rem, 4vw, 3rem);
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    background: #f4f7f6;
+    color: #1b302e;
+    font: 16px/1.5 system-ui, sans-serif;
+}
+.quotes-office-header, .site-footer { flex: none; }
+.workspace { flex: 1; min-height: 0; width: calc(100% - 2 * var(--office-workspace-padding)); max-width: 1150px; margin-inline: auto; padding: var(--office-workspace-padding); overflow: auto; }
+.intro { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 1rem; margin-bottom: 1.6rem; }
+.intro h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.05em; }
+.intro p { margin: 0; color: #4a615c; }
+body[data-access="guest"] .intro, body[data-access="restricted"] .intro {
+    display: grid;
+    justify-content: start;
+    margin-top: min(14vh, 7rem);
+}
+button.primary {
+    justify-self: start;
+    border: 1px solid #116052;
+    border-radius: .55rem;
+    padding: .65rem 1rem;
+    background: #116052;
+    color: #fff;
+    font-weight: 650;
+    cursor: pointer;
+}
+button.primary:hover { background: #0a4b40; }
+button.primary:disabled { opacity: .65; cursor: wait; }
+.panel, #queue-grid { padding: clamp(.8rem, 2.5vw, 1.5rem); }
+.panel h2, .panel h3 { margin: 0 0 .5rem; }
+.panel p { margin: 0 0 .9rem; }
+#import-report:not(:empty), #batch-history { margin: 1.25rem 0; }
+#import-report .primary { margin-top: 1rem; }
+.report-scroll { overflow: auto; max-height: 28rem; }
+.report-scroll table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+.report-scroll th, .report-scroll td { text-align: left; padding: .5rem .65rem; border-bottom: 1px solid #d7e3df; }
+.report-scroll th { position: sticky; top: 0; background: #ecf3f0; }
+#batch-history { padding-left: 1.25rem; }
+#batch-history li + li { margin-top: .45rem; }
+.office-form { display: grid; gap: .85rem; padding: .75rem 0; }
+.office-form label { display: grid; gap: .25rem; color: #1b302e; font-weight: 580; }
+.office-form label input, .office-form label select, .office-form label textarea {
+    min-width: 0;
+    font: inherit;
+    font-weight: 400;
+    color: #1b302e;
+    background: #fff;
+    border: 1px solid #a4bbb4;
+    border-radius: .4rem;
+    padding: .5rem .65rem;
+}
+.form-error { color: #a42323; margin: .3rem 0; }
+.form-error:empty { display: none; }
+.quote-summary blockquote { margin: 0; font: 1.25rem/1.45 Georgia, serif; }
+.quote-summary p, .review-history p { overflow-wrap: anywhere; }
+.review-history section + section { border-top: 1px solid #d7e3df; margin-top: 1rem; }
+.preserve-lines { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.ui-drawer.quotes-drawer {
+    box-sizing: border-box;
+    width: min(100%, 36rem);
+    padding: 1rem;
+    background: #f8fbfa;
+    color: #1b302e;
+}
+.quotes-drawer .ui-drawer-header > .ui-title { color: inherit; }
+.quotes-drawer .ui-drawer-body { overflow: auto; overscroll-behavior: contain; padding-inline-end: .35rem; }
+.quotes-drawer .ui-tabs { min-width: 0; }
+.office-form label[hidden] { display: none; }
+.preview-scope { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); align-items: end; }
+.preview-scope .primary { align-self: end; }
+#preview-coverage { margin-bottom: 1.5rem; }
+#preview-coverage tbody th { position: static; background: transparent; font-weight: 550; }
+#publisher-preview { background: #fff; border-radius: .65rem; }
+#catalog-operations { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid #d7e3df; }
+.catalog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .85rem; margin-bottom: 1rem; }
+.website-actions { white-space: normal; line-height: 1.4; }
+.website-actions p { margin: .2rem 0; max-width: 32ch; }
+#website-publication [data-website-delivery] { color: #49566a; }
+#revocation-form { max-width: 38rem; }
+#catalog-audit details p { margin: .35rem 0 .35rem 1rem; overflow-wrap: anywhere; }
+.portal-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: .45rem .75rem;
+    border: 1px solid #63847d;
+    border-radius: .55rem;
+    color: #124d43;
+    text-decoration: none;
+    font-weight: 650;
+}
+.portal-link:hover { background: #e2efeb; text-decoration: underline; }
+.portal-link:focus-visible { outline: 3px solid #116052; outline-offset: 3px; }
+#reflection-report-list li{margin-bottom:1rem}
+#reflection-report-list p{overflow-wrap:anywhere;white-space:pre-wrap}

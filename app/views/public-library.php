@@ -1,0 +1,348 @@
+<?php
+declare(strict_types=1);
+
+function webContextPath(array $quote, ?string $topic): string
+{
+    return webQuotePath($quote['id']) . ($topic === null ? '' : '?topic=' . rawurlencode($topic));
+}
+
+function webQuoteStanzaClass(string $text): string
+{
+    if (!str_contains($text, "\n")) {
+        return '';
+    }
+    return preg_match('/\n[ \t]/', $text) ? 'quote-stanza quote-stanza-indented' : 'quote-stanza';
+}
+
+function webQuoteText(array $quote): string
+{
+    $text = $quote['exact_text'];
+    $emphasis = json_decode($quote['public_emphasis'] ?? 'null', true);
+    if (!is_array($emphasis) || !array_is_list($emphasis)) {
+        return webE($text);
+    }
+    $html = '';
+    $cursor = 0;
+    foreach ($emphasis as $span) {
+        $start = $span['byte_offset'] ?? null;
+        $phrase = $span['text'] ?? null;
+        if (!is_int($start) || $start < $cursor || !is_string($phrase) || $phrase === ''
+            || substr($text, $start, strlen($phrase)) !== $phrase) {
+            return webE($text);
+        }
+        $html .= webE(substr($text, $cursor, $start - $cursor)) . '<em>' . webE($phrase) . '</em>';
+        $cursor = $start + strlen($phrase);
+    }
+    return $html . webE(substr($text, $cursor));
+}
+
+function webAttribution(array $quote, bool $dash = false, bool $showContext = true): void
+{
+    ?>
+    <p class="attribution">
+        <?php if ($dash): ?>— <?php endif ?>
+        <?php if (!empty($quote['coauthor_id'])): ?>
+            <a href="<?= webE(webAuthorPath($quote['author_id'], $quote['canonical_author_name'] ?? null)) ?>" aria-label="View author profile for <?= webE($quote['primary_credit']) ?>"><?= webE($quote['primary_credit']) ?></a> and <a href="<?= webE(webAuthorPath($quote['coauthor_id'], $quote['canonical_coauthor_name'] ?? null)) ?>" aria-label="View author profile for <?= webE($quote['coauthor_credit']) ?>"><?= webE($quote['coauthor_credit']) ?></a>
+        <?php elseif ($quote['author_id'] !== null): ?>
+            <a href="<?= webE(webAuthorPath($quote['author_id'], $quote['canonical_author_name'] ?? null)) ?>" aria-label="View author profile for <?= webE($quote['author']) ?>"><?= webE($quote['author']) ?></a>
+        <?php else: ?><?= webE($quote['author']) ?><?php endif ?>
+        <?php if ($showContext && $quote['work'] !== null): ?><span aria-hidden="true"> · </span><cite><?= webE($quote['work']) ?></cite><?php endif ?>
+        <?php if ($showContext && !empty($quote['research'])): ?><small> · Attribution pending review</small><?php endif ?>
+    </p>
+    <?php
+}
+
+function webQuoteSource(?array $source, int $quoteId): void
+{
+    $title = trim($source['title'] ?? '');
+    $date = $source['date'] ?? '';
+    $hasDate = validQuoteSourceDate($date);
+    if ($title === '' && !$hasDate) {
+        return;
+    }
+    $link = webQuoteSourceUrl($source);
+    $record = trim($source['record_id'] ?? '');
+    $descriptionId = 'quote-source-new-tab-' . $quoteId;
+    $credit = webE($source['credit'] ?? '');
+    $creditLinks = [];
+    foreach ($source['citation']['credit_links'] ?? [] as $label => $url) {
+        if (is_string($label) && $label !== '' && is_string($url) && webSourceLink($url) !== null) {
+            $escapedLabel = webE($label);
+            $creditLinks[$escapedLabel] = '<a class="text-link" href="' . webE($url) . '">' . $escapedLabel . '</a>';
+        }
+    }
+    ?>
+    <p class="quote-source">
+        <?php if ($link !== null): ?>
+            <a class="text-link" href="<?= webE($link) ?>" target="_blank" rel="noopener noreferrer"
+                title="Opens in a new tab" aria-describedby="<?= webE($descriptionId) ?>"
+                data-source-click="<?= webE(webQuotePath($quoteId) . '/source-click') ?>"
+                data-source-key="<?= webE(hash('sha256', $link)) ?>"><?= webE($title) ?></a>
+            <span id="<?= webE($descriptionId) ?>" hidden>Opens in a new tab</span>
+        <?php else: ?><?= webE($title) ?><?php endif ?>
+        <?php if ($record !== ''): ?> · Record <?= webE($record) ?><?php endif ?>
+        <?php if ($hasDate): ?>
+            <?php if ($title !== ''): ?> · <?php endif ?>
+            <time datetime="<?= webE($date) ?>"><?= webE(strlen($date) === 4 ? $date : (new DateTimeImmutable($date))->format('F j, Y')) ?></time>
+            <?php if (!empty($source['date_label'])): ?>(<?= webE($source['date_label']) ?>)<?php endif ?>
+        <?php endif ?>
+        <?php if ($credit !== ''): ?> · <?= strtr($credit, $creditLinks) ?><?php endif ?>
+        <?php if (!empty($source['citation']['locator'])): ?> · <?= webE($source['citation']['locator']) ?><?php endif ?>
+        <?php if (!empty($source['citation']['context'])): ?> · <?= webE($source['citation']['context']) ?><?php endif ?>
+    </p>
+    <?php
+}
+
+function webQuoteActions(array $quote, string $origin, bool $detail = false): void
+{
+    $href = webQuotePath($quote['id']);
+    ?>
+    <button type="button" class="button<?= $detail ? ' primary' : '' ?>" data-share-url="<?= webE($origin . $href) ?>"><?= $detail ? 'Share' : 'Share quote' ?></button>
+    <?php if ($detail): ?>
+        <button type="button" class="button quote-copy" aria-label="Copy quote with attribution"
+            <?php if ($quote['can_copy']): ?>data-copy-path="<?= webE($href . '/copy') ?>"
+            <?php else: ?>aria-disabled="true" aria-describedby="quote-copy-help" title="Copying is unavailable for this quote."
+            <?php endif ?>>
+            <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="8" y="8" width="12" height="12" rx="2"/>
+                <path d="M16 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2"/>
+            </svg>
+        </button>
+        <?php if (!$quote['can_copy']): ?><span id="quote-copy-help" class="sr">Copying is unavailable for this quote.</span><?php endif ?>
+    <?php endif ?>
+    <p class="status share-status" role="alert"></p>
+    <?php
+}
+
+function webResult(array $quote, string $origin, ?string $topic = null, bool $authorPage = false, ?array $source = null,
+    bool $publicAuthorPage = false, array $categoryLabels = []): void
+{
+    ?>
+    <article class="result quote-card <?= webQuoteStanzaClass($quote['exact_text']) ?>">
+        <blockquote><a href="<?= webE(webContextPath($quote, $topic)) ?>"><?= webQuoteDisplayText($quote['exact_text'], webQuoteText($quote)) ?></a></blockquote>
+        <?php if ($publicAuthorPage): ?>
+            <?php $primaryTopic = webTopicFor($quote, null); ?>
+            <?php if ($primaryTopic !== null && isset($categoryLabels[$primaryTopic])): ?>
+                <p><a class="text-link" href="<?= webE(webLibraryPath() . '/category/' . rawurlencode($primaryTopic)) ?>"><?= webE($categoryLabels[$primaryTopic]) ?></a></p>
+            <?php endif ?>
+        <?php else: ?>
+            <?php webAttribution($quote); ?>
+        <?php endif ?>
+        <?php webQuoteSource($source, (int) $quote['id']); ?>
+        <div class="actions result-actions">
+            <?php if ($authorPage): ?>
+                <a class="button" href="<?= webE(webQuotePath($quote['id'])) ?>"><?= $publicAuthorPage ? 'Quote Details' : 'Read quote' ?></a>
+            <?php endif ?>
+            <?php webQuoteActions($quote, $origin); ?>
+        </div>
+    </article>
+    <?php
+}
+
+function webScene(?string $scene): void
+{
+    ?>
+    <div class="scene-stage" aria-hidden="true"><div class="scene-layer" data-scene="<?= webE($scene) ?>"></div></div>
+    <?php
+}
+
+function webPortrait(array $profile, ?int $authorId, string $name, string $class, bool $thumbnail = false, bool $linkCredit = false, bool $research = false, ?string $canonicalName = null): void
+{
+    ?>
+    <div class="<?= webE($class) ?>">
+        <?php if (!empty($profile['has_portrait']) && $authorId !== null): ?>
+            <?php if ($linkCredit): ?>
+                <a class="portrait-credit-link" href="<?= webE(webAuthorPath($authorId, $canonicalName) . '#portrait-credit') ?>"
+                    aria-label="Portrait credit for <?= webE($name) ?>" title="Portrait credit">
+            <?php endif ?>
+            <img src="<?= webE($research && $thumbnail ? webAuthorPath($authorId) . '/portrait?size=thumb'
+                : webPublicPortraitUrl($authorId, $profile, $thumbnail || $linkCredit)) ?>"
+                alt="<?= webE($thumbnail || $linkCredit ? '' : ($profile['portrait_alt'] ?? '')) ?>"
+                width="<?= $thumbnail ? 52 : 656 ?>" height="<?= $thumbnail ? 52 : 656 ?>"<?= $thumbnail ? ' loading="lazy"' : '' ?>>
+            <?php if ($linkCredit): ?></a><?php endif ?>
+        <?php else: ?><span aria-hidden="true"><?= webE(webInitials($name)) ?></span><?php endif ?>
+    </div>
+    <?php
+}
+
+function webPortraitCredit(array $profile, bool $research): void
+{
+    if (empty($profile['has_portrait'])) {
+        return;
+    }
+    ?>
+    <p class="author-credit" id="portrait-credit">
+        <?php if ($research): ?><strong><?= webE($profile['portrait_kind']) ?></strong><br><?php endif ?>
+        <?php if (!$research && !empty($profile['portrait_posthumous'])): ?><strong>Posthumous depiction</strong><br><?php endif ?>
+        <?= webE($profile['portrait_credit']) ?>
+        <?php if ($research && ($source = webSourceLink($profile['portrait_source']))): ?>
+            <br><a class="text-link" href="<?= webE($source) ?>" rel="noreferrer">Portrait source</a> ·
+            <?php if ($license = webSourceLink($profile['portrait_license'])): ?>
+                <a class="text-link" href="<?= webE($license) ?>" rel="noreferrer"><?= webE($profile['portrait_rights']) ?></a>
+            <?php else: ?><?= webE($profile['portrait_rights']) ?><?php endif ?>
+        <?php elseif (!$research && ($source = webSourceLink($profile['portrait_source_url'] ?? null))): ?>
+            <br><a class="text-link" href="<?= webE($source) ?>" rel="noreferrer">Portrait source</a>
+            <?php if ($parent = webSourceLink($profile['portrait_parent_url'] ?? null)): ?>
+                · <a class="text-link" href="<?= webE($parent) ?>" rel="noreferrer">Parent reproduction</a>
+            <?php endif ?>
+            <?php if ($license = webSourceLink($profile['portrait_license_url'] ?? null)): ?>
+                · <a class="text-link" href="<?= webE($license) ?>" rel="license noreferrer"><?= webE($profile['portrait_license_label']) ?></a>
+            <?php endif ?>
+        <?php endif ?>
+    </p>
+    <?php
+}
+
+$research = !empty($scope['research']);
+$topicLabel = $categories[$category ?? ''] ?? '';
+$pageTitle = $section === 'home' && $topicLabel !== '' ? 'Discover ' . $topicLabel : $title;
+if ($page > 1) {
+    $pageTitle .= ' – Page ' . $page;
+}
+if ($pageTitle !== 'Quotes Library') {
+    $pageTitle .= ' | Quotes Library';
+}
+$collectionPage = in_array($section, ['collection', 'collection-player'], true);
+$canonical = !$scope['preview'] && $notice === null && !$collectionPage
+    ? $scope['origin'] . $canonicalPath . ($page > 1 ? '?page=' . $page : '')
+    : null;
+$robots = $scope['preview'] || $collectionPage ? 'noindex, nofollow' : ($shuffle !== null ? 'noindex, follow' : null);
+if ($fragment): ?>
+    <template data-library-fragment data-scene="<?= webE($scene) ?>"
+        <?php if ($section === 'category'): ?>data-title="<?= webE($pageTitle) ?>" data-canonical="<?= webE($canonical) ?>" data-robots="<?= webE($robots) ?>"<?php endif ?>>
+        <?php require __DIR__ . '/public-library-content.php'; ?>
+    </template>
+    <?php return;
+endif;
+$navbarConfig = [
+    'home' => webHomePath(),
+    'authors' => webLibraryPath() . '/authors',
+    'section' => $section,
+    'account' => $visitor ? 'signed-in' : ($authToken !== null ? 'guest' : 'fixture'),
+];
+if ($visitor) {
+    $accountPlan = customerPlan((int) $visitor['id']);
+    $navbarConfig['adminMenu'] = adminNavigation($visitor);
+    $navbarConfig['profile'] = ['name' => $visitor['full_name'] ?? '', 'email' => $visitor['email'],
+        'dashboard' => '/dashboard/', 'avatarVersion' => $visitor['avatar_version'] ?? null,
+        'plan' => customerPlanLabel($accountPlan, (int) $visitor['id'])];
+    if ($visitor['role'] === 'customer') {
+        $customerId = (int) $visitor['id'];
+        $navbarConfig['profile']['googleConnection'] = quotesGoogleConnection($visitor);
+        $navbarConfig['profile'] += customerPlanActions($customerId, $accountPlan);
+        if (!commerceUsesDefaultPlan($accountPlan)) {
+            $navbarConfig['profile']['mediaQuotaBytes'] = customerMediaQuotaBytes($customerId);
+        }
+        $hasBillingHistory = !commerceUsesDefaultPlan($accountPlan) || customerSandboxBillingBinding($customerId) !== null;
+        $navbarConfig['customerMenu'] = customerAreaNavigation(customerAreaMenu($customerId), $accountPlan, $hasBillingHistory);
+        $navbarConfig['unread'] = (int) customerActivityCounts(customerActivityScope(), $customerId)['unread'];
+    }
+} elseif ($navbarConfig['account'] === 'fixture') {
+    $navbarConfig['signIn'] = 'https://quotes.wizaya.com/?auth=sign-in';
+}
+if ($research) {
+    $navbarConfig['researchExit'] = '/research-mode/';
+}
+if (!empty($scope['team'])) {
+    $navbarConfig['teamExit'] = '/';
+}
+if ($canonical !== null) {
+    $topicDescription = LIBRARY_TOPIC_DESCRIPTIONS[$category ?? ''] ?? null;
+    $description = match ($section) {
+        'home' => $topicDescription ?? 'Explore a curated library of quotes by topic and author, with attributions and links to original sources.',
+        'category' => $topicDescription ?? 'Browse quotes on ' . $title . ' in the Quotes Library.',
+        'quote' => 'Read a quote by ' . $rows[0]['author']
+            . (!empty($rows[0]['work']) ? ' from ' . $rows[0]['work'] : ' in the Quotes Library') . '.',
+        'author' => 'Browse quotes by ' . $title . ', organized by source work.',
+        'authors' => 'Browse the authors in the Quotes Library and explore their quotes by source work.',
+        'api-manual' => 'Learn how to create API keys and use the Quotes Library API to retrieve and verify catalog releases.',
+        'pricing' => 'Compare Free, Plus, and Pro plans for Quotes Library.',
+        'about' => 'Learn about Quotes Library and its place in The Lyken Initiative.',
+        'privacy' => 'Learn how Quotes Library handles account information, Google sign-in data, and privacy requests.',
+        'terms' => 'Read the terms for using Quotes Library, including accounts, published content and quote reuse.',
+        'refund' => 'Learn how to request a refund for a Quotes Library subscription or add-on purchased through Paddle.',
+    };
+    $description = mb_strimwidth($description, 0, 160, '…', 'UTF-8');
+    $socialTopic = $section === 'quote' ? webTopicFor($rows[0], null) : $category;
+    $socialTopic = in_array($socialTopic, LIBRARY_TOPICS, true) ? $socialTopic : 'peace';
+    $hasAuthorPreview = $section === 'author' && !empty($profile['has_portrait']);
+    $socialImage = $scope['origin'] . ($hasAuthorPreview ? webPublicPortraitUrl($authorId, $profile, original: true)
+        : ($shareCard['path'] ?? LIBRARY_PATH . '/scenes/' . $socialTopic . '.webp'));
+    $socialImageType = $hasAuthorPreview ? $profile['portrait_type'] : ($shareCard === null ? 'image/webp' : 'image/jpeg');
+    $socialImageAlt = match (true) {
+        $hasAuthorPreview => (trim($profile['portrait_alt'] ?? '') ?: 'Portrait of ' . $title),
+        $shareCard !== null => mb_strimwidth($shareCard['text'] . ' — ' . $shareCard['attribution'], 0, 420, '…', 'UTF-8'),
+        default => 'Quotes Library artwork for ' . ($categories[$socialTopic] ?? ucfirst($socialTopic)),
+    };
+}
+?>
+<!doctype html>
+<html lang="en" class="quotes-theme" data-theme="light"<?= $canonical !== null ? ' prefix="og: https://ogp.me/ns#"' : '' ?>>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <?php if ($authToken !== null): ?><meta name="csrf-token" content="<?= webE($authToken) ?>"><?php endif ?>
+    <?php if ($robots !== null): ?>
+        <meta name="robots" content="<?= webE($robots) ?>">
+    <?php endif ?>
+    <title><?= webE($pageTitle) ?></title>
+    <?php if ($canonical !== null): ?>
+        <link rel="canonical" href="<?= webE($canonical) ?>">
+        <meta name="description" content="<?= webE($description) ?>">
+        <meta property="og:type" content="website">
+        <meta property="og:site_name" content="Quotes Library">
+        <meta property="og:title" content="<?= webE($pageTitle) ?>">
+        <meta property="og:description" content="<?= webE($description) ?>">
+        <meta property="og:url" content="<?= webE($canonical) ?>">
+        <meta property="og:image" content="<?= webE($socialImage) ?>">
+        <meta property="og:image:type" content="<?= webE($socialImageType) ?>">
+        <?php if ($shareCard !== null): ?>
+            <meta property="og:image:width" content="<?= SHARE_CARD_WIDTH ?>">
+            <meta property="og:image:height" content="<?= SHARE_CARD_HEIGHT ?>">
+        <?php endif ?>
+        <?php if ($shareCard !== null || $hasAuthorPreview): ?>
+            <meta name="twitter:image" content="<?= webE($socialImage) ?>">
+        <?php endif ?>
+        <meta property="og:image:alt" content="<?= webE($socialImageAlt) ?>">
+        <meta name="twitter:card" content="<?= $hasAuthorPreview ? 'summary' : 'summary_large_image' ?>">
+        <meta name="twitter:image:alt" content="<?= webE($socialImageAlt) ?>">
+    <?php endif ?>
+    <?php if ($section === 'home' && $category === null && !empty($scope['website'])
+        && !$scope['preview'] && !$shell && in_array($scene, LIBRARY_TOPICS, true)): ?>
+        <link rel="preload" as="image" href="<?= webE(LIBRARY_PATH . '/scenes/' . $scene . '.webp') ?>"
+            media="(max-width: 690px)" fetchpriority="high">
+    <?php endif ?>
+    <link rel="modulepreload" href="/assets/helpers/helpers.ui.bundle.min.js?v=0.21.339">
+    <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.339" data-ui-bundle="ui">
+    <link rel="stylesheet" href="/assets/public-library.css?v=835.54">
+    <link rel="stylesheet" href="/assets/quote-player.css?v=8">
+    <?php require __DIR__ . '/quotation-head.php'; ?>
+    <script type="module" src="/assets/library-navbar-start.js?v=account.72"></script>
+    <script type="module" src="/assets/public-library.js?v=548.45"></script>
+    <?php if (isset($pricingSandbox)): ?><script defer src="/assets/paddle-sandbox.js?v=12"></script><?php endif ?>
+    <?php if ($section === 'collection'): ?><script type="module" src="/assets/collection-slideshow.js?v=8"></script><?php endif ?>
+</head>
+<body<?= $scene !== null ? ' class="has-scene"' : '' ?><?= $research ? ' data-research-preview' : '' ?>>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header" data-library-navbar="<?= webE(jsonValue($navbarConfig)) ?>"></header>
+<?php if ($scope['preview']): ?>
+    <div class="review"><?= $research ? 'Staff research preview · Pending review' : (!empty($scope['team']) ? 'Team test catalog · Fictional sample content' : 'Review preview · Fictional sample content') ?></div>
+<?php endif ?>
+<p id="auth-feedback" class="wrap status" role="alert" hidden></p>
+<?php if ($shell): ?>
+    <noscript><p class="wrap status" role="alert">JavaScript is required to load the library interface.</p></noscript>
+    <p class="sr" data-library-status role="status">Loading library content.</p>
+<?php endif ?>
+<main id="main" tabindex="-1" data-library-scope="<?= webE($fragmentScope) ?>"<?= $shell ? ' data-library-load aria-busy="true"' : '' ?>>
+    <?php require __DIR__ . ($shell ? '/public-library-loading.php' : '/public-library-content.php'); ?>
+</main>
+<?php
+$footerSignedIn = $visitor !== null;
+$footerResearch = $research;
+$footerPreview = $scope['preview'];
+$footerTeam = $scope['team'] ?? false;
+require __DIR__ . '/quotation-footer.php';
+?>
+</body>
+</html>
