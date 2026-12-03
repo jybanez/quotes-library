@@ -185,6 +185,7 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
     let attempt = 0;
     let starting = false;
     let busy = false;
+    let driveTransfer;
     let opening = false;
     let reopenAfterClose;
     let dialog;
@@ -225,9 +226,11 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
         if (signal.aborted) return;
         hero.toggleAttribute('data-music-playing', !audio.paused);
         const playing = !audio.paused && !audio.ended;
+        const playbackBusy = busy && !driveTransfer;
+        const editingBusy = busy || Boolean(driveTransfer);
         notifyPipPlayback?.({
             playing,
-            disabled: busy || starting || (!tracks.length && !playing),
+            disabled: playbackBusy || starting || (!tracks.length && !playing),
             message,
         });
         if (!view) return;
@@ -236,19 +239,24 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
         view.play.title = label;
         view.playIcon.toggleAttribute('hidden', !audio.paused);
         view.pauseIcon.toggleAttribute('hidden', audio.paused);
-        view.play.disabled = busy || starting || !tracks.length;
-        view.previous.disabled = view.next.disabled = busy || starting || tracks.length < 2;
-        view.add.disabled = busy || (storage && !storage.limitBytes);
-        view.importTracks.disabled = busy;
-        view.driveImport?.control.setAttribute('aria-disabled', String(busy));
-        if (busy) view.list.setAttribute('aria-busy', 'true');
+        view.play.disabled = playbackBusy || starting || !tracks.length;
+        view.previous.disabled = view.next.disabled = playbackBusy || starting || tracks.length < 2;
+        view.add.disabled = editingBusy || (storage && !storage.limitBytes);
+        view.importTracks.disabled = editingBusy;
+        view.driveImport?.control.setAttribute('aria-disabled', String(editingBusy));
+        if (busy && !driveTransfer) view.list.setAttribute('aria-busy', 'true');
         else view.list.removeAttribute('aria-busy');
         for (const row of view.list.children) {
+            if (!row.dataset.id) continue;
             const current = row.dataset.id === currentId;
             row.toggleAttribute('data-current', current);
             const trackButton = row.querySelector('.feature-music-track');
             trackButton.setAttribute('aria-current', String(current));
-            trackButton.disabled = busy;
+            trackButton.disabled = playbackBusy;
+            const grip = row.querySelector('[data-collection-grip]');
+            if (grip) grip.disabled = editingBusy || tracks.length < 2;
+            const remove = row.querySelector('[data-action="remove"]');
+            if (remove) remove.disabled = editingBusy;
             row.querySelector('.feature-music-playing').hidden = !(current && !audio.paused && !audio.ended && !starting);
         }
         view.message.textContent = message;
@@ -326,7 +334,7 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
     }
 
     function togglePlayback() {
-        if (busy || starting) return;
+        if ((busy && !driveTransfer) || starting) return;
         if (!audio.paused && !audio.ended) {
             pause();
             return;
@@ -379,7 +387,7 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
         const focusAction = focused?.dataset.action;
         view.stopOrdering?.();
         view.list.replaceChildren();
-        view.empty.hidden = Boolean(tracks.length);
+        view.empty.hidden = Boolean(tracks.length || driveTransfer);
         view.importTracks.hidden = !storage?.limitBytes || !browserTracks.length || importedBrowserTracks;
         view.summary.textContent = collectionTracks ? 'Tracks loop in the collection’s saved order.' : storage
             ? 'Tracks are saved to your account and loop in playlist order.'
@@ -426,6 +434,14 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
             row.append(controls);
             view.list.append(row);
         }
+        if (driveTransfer) {
+            const pending = element('li', null, 'feature-music-pending');
+            const filename = element('span', driveTransfer.name, 'feature-music-pending-name');
+            const stage = element('span', driveTransfer.stage, 'feature-music-pending-stage');
+            pending.append(filename, stage);
+            view.list.prepend(pending);
+        }
+        view.transferStatus.textContent = driveTransfer ? `${driveTransfer.name}. ${driveTransfer.stage}` : '';
         if (focusId && !busy) {
             const row = Array.from(view.list.children).find(item => item.dataset.id === focusId);
             const target = Array.from(row?.querySelectorAll('button') ?? [])
@@ -456,6 +472,7 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
     }
 
     async function removeTrack(id) {
+        if (driveTransfer) return;
         const oldIndex = tracks.findIndex(track => track.id === id);
         const saved = await updatePlaylist(async () => {
             if (storage) {
@@ -480,7 +497,7 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
     async function moveTrack(grip, placement, target) {
         const id = grip.closest('[data-id]').dataset.id;
         const index = tracks.findIndex(track => track.id === id);
-        if (busy || collectionTracks || index < 0) return;
+        if (busy || driveTransfer || collectionTracks || index < 0) return;
         const adjacent = placement === 'up' || placement === 'down';
         const targetId = adjacent
             ? tracks[index + (placement === 'up' ? -1 : 1)]?.id : target.dataset.id;
@@ -528,28 +545,27 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
         }
         const control = button('Import from Google Drive', 'ui-button ui-button-borderless');
         const panel = element('div', null, 'feature-drive-panel');
-        const back = button('Back to playlist', 'ui-button ui-button-borderless');
         panel.hidden = true;
-        panel.append(back);
         let attempt;
+        const backButton = () => dialog?.refs.header.querySelector('.feature-drive-back');
         function backToPlaylist() {
             attempt?.retire(true);
             prepare();
         }
-        back.addEventListener('click', backToPlaylist);
-        panel.addEventListener('keydown', event => {
+        function handleEscape(event) {
+            if (panel.hidden) return;
             if (event.key !== 'Escape') return;
             event.preventDefault();
             backToPlaylist();
-        });
+        }
         control.addEventListener('click', () => {
-            if (busy) return;
+            if (busy || driveTransfer) return;
             message = '';
             showPlayback();
             const current = prepare();
             playlist.hidden = true;
             panel.hidden = false;
-            back.focus();
+            backButton()?.focus();
             const pick = current.frame.contentDocument?.getElementById('pick');
             // A ready same-origin frame shares this activation. Never launch consent later from an async event.
             if (current.ready && pick && !pick.disabled) {
@@ -565,22 +581,27 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
             frame.title = 'Google Drive file picker';
             frame.tabIndex = 0;
             const current = { frame, ready: false, retire };
+            function showPlaylist(restoreFocus) {
+                panel.hidden = true;
+                playlist.hidden = false;
+                if (restoreFocus) control.focus();
+            }
             function retire(restoreFocus = false) {
                 if (attempt !== current) return;
                 attempt = undefined;
                 clearTimeout(timeout);
                 channel.close();
                 frame.remove();
-                panel.hidden = true;
-                playlist.hidden = false;
-                if (restoreFocus) control.focus();
+                if (current.transfer && current.transfer === driveTransfer && !current.transfer.saving) driveTransfer = undefined;
+                showPlaylist(restoreFocus);
             }
             const fail = error => {
                 const visible = !panel.hidden;
+                const downloading = current.transfer && current.transfer === driveTransfer;
                 retire(visible);
-                if (!visible) return;
+                if (!visible && !downloading) return;
                 message = error;
-                showPlayback();
+                renderPlaylist();
                 prepare();
             };
             let timeout = setTimeout(() => fail('Google Drive import could not load. Try again.'), 20_000);
@@ -591,25 +612,46 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
                     current.ready = true;
                     clearTimeout(timeout);
                     timeout = setTimeout(() => fail('Google Drive import timed out. Try again.'), 10 * 60_000);
-                    if (document.activeElement === back) frame.contentDocument?.getElementById('pick')?.focus();
+                    if (document.activeElement === backButton()) frame.contentDocument?.getElementById('pick')?.focus();
                     return;
                 }
                 if (data?.type === 'cancel') {
                     if (typeof data.error === 'string' && data.error) fail(data.error);
-                    else if (!panel.hidden) backToPlaylist();
+                    else if (!panel.hidden || current.transfer) {
+                        const visible = !panel.hidden;
+                        retire(visible);
+                        renderPlaylist();
+                        prepare();
+                    }
                     else retire();
                     return;
                 }
-                if (panel.hidden || data?.type !== 'save-mp3' || !(data.file instanceof File)) return;
+                if (data?.type === 'selected' && !panel.hidden && !driveTransfer) {
+                    const name = typeof data.name === 'string' ? data.name.trim().slice(0, 255) : '';
+                    current.transfer = driveTransfer = { name: name || 'Selected MP3', stage: 'Downloading from Google Drive…' };
+                    showPlaylist(true);
+                    renderPlaylist();
+                    return;
+                }
+                if (data?.type !== 'save-mp3' || !current.transfer || current.transfer !== driveTransfer
+                    || !(data.file instanceof File)) return;
                 if (busy) {
                     fail('The playlist is busy. Try importing again shortly.');
                     return;
                 }
-                retire(true);
+                driveTransfer.saving = true;
+                driveTransfer.stage = 'Saving…';
+                driveTransfer.name = data.file.name;
+                retire();
+                renderPlaylist();
                 await updatePlaylist(async () => {
-                    await uploadTrack(data.file, data.file.name);
-                    message = driveImportCompleteMessage;
-                }, 'Saving MP3 from Google Drive…');
+                    try {
+                        await uploadTrack(data.file, data.file.name);
+                        message = driveImportCompleteMessage;
+                    } finally {
+                        driveTransfer = undefined;
+                    }
+                });
                 if (control.isConnected && !signal.aborted && view?.driveImport?.control === control) prepare();
             });
             frame.src = '/drive-music-import/#' + id;
@@ -621,10 +663,11 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
             panel.append(frame);
             return current;
         }
-        return { control, panel, prepare, close: () => attempt?.retire() };
+        return { control, panel, prepare, backToPlaylist, handleEscape, close: () => attempt?.retire() };
     }
 
     function importBrowserPlaylist() {
+        if (driveTransfer) return;
         return updatePlaylist(async () => {
             for (const { id, name } of browserTracks) {
                 const file = await readMusic(id);
@@ -643,7 +686,7 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
     async function addFiles(input) {
         const files = Array.from(input.files);
         input.value = '';
-        if (!files.length) return;
+        if (!files.length || driveTransfer) return;
         if (files.some(file => !/\.mp3$/i.test(file.name) || file.size === 0)) {
             message = 'Choose non-empty MP3 files.';
             showPlayback();
@@ -735,17 +778,23 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
             importTracks.addEventListener('click', () => { void importBrowserPlaylist(); });
             const orderStatus = element('p', null, 'sr');
             orderStatus.setAttribute('role', 'status');
-            playlist.append(summary, usage, toolbar, importTracks, empty, list, orderStatus, feedback);
+            const transferStatus = element('p', null, 'sr');
+            transferStatus.setAttribute('role', 'status');
+            playlist.append(summary, usage, toolbar, importTracks, empty, list, orderStatus, transferStatus, feedback);
             content.append(playlist);
             if (driveImport) content.append(driveImport.panel);
             view = { add, previous, play: playback, playIcon, pauseIcon, next, empty, list, orderStatus, message: feedback,
-                createIcon, summary, usage, importTracks, driveImport };
+                createIcon, summary, usage, importTracks, driveImport, transferStatus };
             // Keep the page hero behind the sticky navbar. Fullscreen and collection players keep their own dialog.
             const parent = document.fullscreenElement === hero || hero.closest('.collection-slideshow-overlay')
                 ? hero : document.body;
             dialog = createModal({
                 title: 'Background music', content, parent, workspaceBridge: false, className: 'feature-music-dialog',
                 initialFocus: collectionTracks || (storage && !storage.limitBytes) ? playback : add,
+                headerActions: driveImport ? [{
+                    id: 'drive-back', label: 'Back to playlist', className: 'feature-drive-back', variant: 'ghost',
+                    closeOnClick: false, onClick: driveImport.backToPlaylist,
+                }] : [],
                 actions: [{ id: 'close', label: 'Close', variant: 'ghost' }],
                 onClose() {
                     closeDialog();
@@ -758,6 +807,7 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
                     }
                 },
             });
+            if (driveImport) dialog.refs.panel.addEventListener('keydown', driveImport.handleEscape);
             if (!collectionTracks) {
                 view.stopOrdering = bindCollectionOrdering(list, moveTrack, {
                     scroller: dialog.refs.body, rowAttribute: 'data-id', previewRoot: parent,
