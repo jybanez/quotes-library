@@ -7,7 +7,7 @@ import { mountLibraryNavbar } from './library-navbar.js?v=835.34';
 import { mountReflectionReports } from './reflection-reports.js?v=1';
 import { mountNotificationTimeline } from './customer-area.js?v=5';
 import { mountMyReflections } from './quote-engagement.js?v=13';
-import { mountCustomerCollections } from './customer-collections.js?v=23';
+import { mountCustomerCollections } from './customer-collections.js?v=24';
 import { mountAdminEditors } from './admin-area.js?v=53';
 
 const find = selector => document.querySelector(selector);

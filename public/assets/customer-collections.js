@@ -1,7 +1,7 @@
 import { el } from './office-form.js';
 import { bindCollectionOrdering } from './collection-ordering.js?v=3';
 import { uploadAccountTrack } from './fullscreen-music.js?v=18';
-import { imagePickerFields, mountImagePicker, openImageLibrary } from './customer-image-library.js?v=6';
+import { imagePickerFields, mountImagePicker, openImageLibrary } from './customer-image-library.js?v=7';
 
 export async function mountCustomerCollections(root, uiLoader, showError) {
     const [createFormModal, createInlineText, createModal, createSearch, createEmpty, { createIcon }, createToast] = await Promise.all([
@@ -80,7 +80,7 @@ export async function mountCustomerCollections(root, uiLoader, showError) {
             let selectedId = collection.cover_image_id;
             mountImagePicker(fields, library, 'background', [['', 'Default cover']], null, (_image, id) => {
                 selectedId = id ?? null;
-            }, { selectedId, allowDeletion: false });
+            }, { selectedId, allowDeletion: false, loadFullImage: false });
 
             modal = createModal({
                 title: 'Edit collection cover', content, workspaceBridge: false, autoBusy: true,

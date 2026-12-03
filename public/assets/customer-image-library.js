@@ -115,7 +115,7 @@ async function confirmRemoval(title) {
 }
 
 export function mountImagePicker(fieldset, library, kind, options = [], defaultImage = null, onSelect = null,
-    { selectedId = null, allowDeletion = true } = {}) {
+    { selectedId = null, allowDeletion = true, loadFullImage = true } = {}) {
     const gallery = fieldset.querySelector('[data-image-options]');
     const picker = fieldset.querySelector('input[type=file]');
     const upload = fieldset.querySelector('[data-add-images]');
@@ -132,8 +132,12 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
     }
 
     async function choose(button, url, version, id) {
+        if (!url || !loadFullImage) {
+            if (!library.signal.aborted) select(button, null, id);
+            return;
+        }
         try {
-            const image = url ? await loadImage(url) : null;
+            const image = await loadImage(url);
             if (!library.signal.aborted && version === selection && gallery.contains(button)) select(button, image, id);
         } catch {
             if (!library.signal.aborted && version === selection) status.textContent = 'That image could not be opened.';
