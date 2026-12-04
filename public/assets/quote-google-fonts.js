@@ -41,6 +41,7 @@ export function openGoogleFontBrowser(createModal, quoteText, onImport) {
     const status = content.querySelector('[data-feedback]');
     const retry = content.querySelector('[data-retry]');
     const catalogRequest = new AbortController();
+    const loadedPreviews = new Map();
     let catalog = [];
     let selectedFamily;
     let selection;
@@ -59,6 +60,7 @@ export function openGoogleFontBrowser(createModal, quoteText, onImport) {
 
     function clearPreview() {
         previewRequest?.abort();
+        previewRequest = undefined;
         if (face) document.fonts.delete(face);
         face = undefined;
         selection = undefined;
@@ -66,14 +68,30 @@ export function openGoogleFontBrowser(createModal, quoteText, onImport) {
         importButton.disabled = true;
     }
 
+    function applyPreview(loaded) {
+        face = loaded.face;
+        document.fonts.add(face);
+        selection = loaded.selection;
+        preview.style.fontFamily = face.family;
+    }
+
     async function showStyle() {
         clearPreview();
         const entry = selectedFamily;
         if (!entry || !styles.value) return;
         const choice = { family: entry.family, version: entry.version, style: styles.value };
+        const cacheKey = JSON.stringify([choice.family, choice.version, choice.style]);
+        const cached = loadedPreviews.get(cacheKey);
+        feedback();
+        if (cached) {
+            applyPreview(cached);
+            if (modal.isBusy()) modal.setBusy(false);
+            importButton.disabled = false;
+            return;
+        }
         const controller = new AbortController();
         previewRequest = controller;
-        feedback('Loading font preview…');
+        modal.setBusy(true, { message: 'Loading font preview…' });
         try {
             const response = await fontResponse(await fetch(googleFontRequest('preview', choice), {
                 signal: controller.signal, cache: 'no-store',
@@ -84,15 +102,17 @@ export function openGoogleFontBrowser(createModal, quoteText, onImport) {
                 crypto.subtle.digest('SHA-256', bytes),
             ]);
             if (controller.signal.aborted) return;
-            face = loaded;
-            document.fonts.add(face);
             choice.digest = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('');
-            selection = choice;
-            preview.style.fontFamily = face.family;
-            importButton.disabled = false;
-            feedback();
+            const result = { face: loaded, selection: choice };
+            loadedPreviews.set(cacheKey, result);
+            applyPreview(result);
         } catch (error) {
             if (!controller.signal.aborted) feedback(error.message, showStyle);
+        } finally {
+            if (!closed && previewRequest === controller) {
+                modal.setBusy(false);
+                importButton.disabled = !selection;
+            }
         }
     }
 
@@ -144,6 +164,7 @@ export function openGoogleFontBrowser(createModal, quoteText, onImport) {
 
     const modal = createModal({
         title: 'Browse Google Fonts', content, size: 'lg', draggable: false, workspaceBridge: false, autoBusy: false,
+        closeWhileBusy: true, escapeCloseWhileBusy: true, cancelBusy: false,
         initialFocus: search,
         actions: [
             { id: 'close', label: 'Close' },
@@ -177,6 +198,7 @@ export function openGoogleFontBrowser(createModal, quoteText, onImport) {
             closed = true;
             catalogRequest.abort();
             clearPreview();
+            loadedPreviews.clear();
             modal.destroy();
         },
     });
