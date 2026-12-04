@@ -1,5 +1,5 @@
 import { prepareHelpers } from './helpers-ui.js?v=535.2';
-import { quoteImageRegions, renderQuoteImage } from './quote-image-canvas.js?v=5';
+import { quoteImageRegions, renderQuoteImage } from './quote-image-canvas.js?v=6';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
 import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary } from './customer-image-library.js?v=8';
@@ -13,6 +13,30 @@ const shareIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" s
 const unlockMessage = 'Downloading quote images requires the Pro plan.';
 const minImageDimension = 256;
 const maxImageDimension = 4096;
+const quoteFontDefault = 'Georgia, serif';
+const attributionFontDefault = '"Segoe UI", Arial, sans-serif';
+const cardFonts = {
+    lora: { label: 'Lora', face: '"Quote Card Lora"', fallback: 'Georgia, serif' },
+    inter: { label: 'Inter', face: '"Quote Card Inter"', fallback: '"Segoe UI", Arial, sans-serif' },
+};
+const fontOptions = Object.entries(cardFonts)
+    .map(([value, font]) => `<option value="${value}">${font.label}</option>`).join('');
+
+function fontFamily(font, defaultFamily) {
+    return font ? `${font.face}, ${font.fallback}` : defaultFamily;
+}
+
+async function loadCardFont(font, weight) {
+    if (!font) return;
+    try {
+        const faces = await document.fonts.load(`${weight} 16px ${font.face}`);
+        if (!faces.length || faces.some(face => face.status !== 'loaded')) {
+            throw new Error('The selected font face is unavailable.');
+        }
+    } catch (cause) {
+        throw new Error(`Could not load ${font.label}. Choose another font or reload the page to retry.`, { cause });
+    }
+}
 
 function statusFor(trigger) {
     return trigger.closest('.quote-controls').querySelector('[data-quote-image-status]');
@@ -90,6 +114,28 @@ function editorContent(createIcon) {
                     </label>
                     <label><input type="checkbox" name="showReserveGuide" checked> Show reserved space guide</label>
                 </div>
+            </fieldset>
+            <fieldset>
+                <legend>Typography</legend>
+                <label>Quote font
+                    <select name="quoteFont" class="ui-input">
+                        <option value="default">Georgia (default)</option>
+                        ${fontOptions}
+                    </select>
+                </label>
+                <label>Attribution font
+                    <select name="attributionFont" class="ui-input">
+                        <option value="default">System sans-serif (default)</option>
+                        ${fontOptions}
+                    </select>
+                </label>
+                <label>Text effect
+                    <select name="effect" class="ui-input">
+                        <option value="none">None</option>
+                        <option value="shadow">Soft shadow</option>
+                        <option value="outline">Outline</option>
+                    </select>
+                </label>
             </fieldset>
             <fieldset data-branding-settings class="quote-image-icon-options">
                 <legend>Branding</legend>
@@ -277,6 +323,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert)
     let shareButton;
     let copyButton;
     let pngFile;
+    let pendingRender;
     let encodeTimer;
     let revision = 0;
     let preparingPng = false;
@@ -321,7 +368,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert)
     }
 
     function syncExportButtons() {
-        if (downloadButton) downloadButton.disabled = !ready || downloading;
+        if (downloadButton) downloadButton.disabled = (!ready && !pendingRender) || downloading;
         if (shareButton) {
             shareButton.disabled = !ready || (supportsShare && (preparingPng || sharing));
             shareButton.title = supportsShare && preparingPng ? 'Preparing PNG…' : shareLabel;
@@ -361,7 +408,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert)
 
     function redraw() {
         const { size, customWidth, customHeight, align, position, cropX, cropY, shade, author, translator, source, details,
-            brand, brandPosition, reserveSide, reservePercent } = form.elements;
+            brand, brandPosition, reserveSide, reservePercent, quoteFont, attributionFont, effect } = form.elements;
         const side = reserveSide.value;
         const percent = reservePercent.valueAsNumber;
         reserveControls.hidden = reservePercent.disabled = side === 'none';
@@ -383,31 +430,50 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert)
         sizeError.textContent = invalidWidth || invalidHeight
             ? `Enter whole numbers from ${minImageDimension} to ${maxImageDimension} pixels.`
             : '';
+        pendingRender = undefined;
+        setReady(false);
         if (invalidWidth || invalidHeight) {
             showStatus();
-            setReady(false);
             return;
         }
         const [width, height] = custom ? [customWidth.valueAsNumber, customHeight.valueAsNumber] : size.value.split('x').map(Number);
-        canvas.width = width;
-        canvas.height = height;
-        const regions = quoteImageRegions(width, height, side, percent);
-        preview.setReservedArea(regions.reserved);
-        try {
-            renderQuoteImage(canvas, quote, background, {
-                align: align.value, position: position.value, cropX: Number(cropX.value), cropY: Number(cropY.value),
-                shade: Number(shade.value), author: author.checked, translator: translator.checked,
-                source: source.checked, details: details.checked,
-                reserveSide: side,
-                branding: { icon: brandIcon, text: brand.value.trim(), position: brandPosition.value },
-            }, regions);
-            showStatus();
-            setReady(true);
-        } catch (error) {
-            showStatus(error.message);
-            setReady(false);
+        const quoteFace = cardFonts[quoteFont.value];
+        const attributionFace = cardFonts[attributionFont.value];
+        const settings = {
+            align: align.value, position: position.value, cropX: Number(cropX.value), cropY: Number(cropY.value),
+            shade: Number(shade.value), author: author.checked, translator: translator.checked,
+            source: source.checked, details: details.checked, reserveSide: side, effect: effect.value,
+            quoteFont: fontFamily(quoteFace, quoteFontDefault),
+            attributionFont: fontFamily(attributionFace, attributionFontDefault),
+            branding: { icon: brandIcon, text: brand.value.trim(), position: brandPosition.value },
+        };
+        const current = revision;
+        showStatus(quoteFace || attributionFace ? 'Loading fonts…' : '');
+        pendingRender = renderCurrent();
+        syncExportButtons();
+
+        async function renderCurrent() {
+            let rendered = false;
+            try {
+                await Promise.all([loadCardFont(quoteFace, 700), loadCardFont(attributionFace, 500)]);
+                if (disposed || current !== revision) return;
+                canvas.width = width;
+                canvas.height = height;
+                const regions = quoteImageRegions(width, height, side, percent);
+                renderQuoteImage(canvas, quote, background, settings, regions);
+                preview.setReservedArea(regions.reserved);
+                preview.update();
+                showStatus();
+                rendered = true;
+            } catch (error) {
+                if (!disposed && current === revision) showStatus(error.message);
+            } finally {
+                if (!disposed && current === revision) {
+                    pendingRender = undefined;
+                    setReady(rendered);
+                }
+            }
         }
-        preview.update();
     }
 
     const backgroundFields = form.querySelector('[data-background-settings]');
@@ -438,11 +504,13 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert)
             syncExportButtons();
         },
         async download() {
-            if (!ready || downloading) return;
+            if ((!ready && !pendingRender) || downloading) return;
             downloading = true;
             syncExportButtons();
-            showStatus();
             try {
+                while (pendingRender && !disposed) await pendingRender;
+                if (!ready || disposed) return;
+                showStatus();
                 const file = pngFile ?? await createPng();
                 if (disposed) return;
                 const link = document.createElement('a');
