@@ -218,7 +218,7 @@ function e(string $value): string
     <?php if (($customerSection ?? null) === 'collections'): ?>
         <link rel="stylesheet" href="/assets/collection-cover.css?v=1">
     <?php endif ?>
-    <?php if ($adminSection !== null): ?><link rel="stylesheet" href="/assets/admin-area.css?v=35"><?php endif ?>
+    <?php if ($adminSection !== null): ?><link rel="stylesheet" href="/assets/admin-area.css?v=36"><?php endif ?>
     <?php if ($adminSection === 'admin-feature-library'): ?>
         <link rel="stylesheet" href="/assets/admin-feature-library.css?v=7">
         <script type="module" src="/assets/admin-feature-library.js?v=5"></script>
@@ -229,7 +229,7 @@ function e(string $value): string
         <script type="module" src="/assets/collection-slideshow.js?v=9"></script>
     <?php endif ?>
     <?php if ($customerSection === 'media-storage'): ?><link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1"><?php endif ?>
-    <script type="module" src="/assets/office.js?v=account.139-member-profile"></script>
+    <script type="module" src="/assets/office.js?v=account.140-member-profile"></script>
 </head>
 <body data-access="<?= !$user ? 'guest' : e($user['role']) ?>"
     <?php if ($user): ?>data-account-name="<?= e($user['full_name'] ?? '') ?>" data-account-email="<?= e($user['email']) ?>"

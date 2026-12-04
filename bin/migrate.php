@@ -104,6 +104,9 @@ $admin->exec("GRANT EXECUTE ON PROCEDURE $database.import_quotes_google_display_
 $admin->exec("GRANT EXECUTE ON PROCEDURE $database.quotes_admin_update_user TO $account");
 $admin->exec("GRANT SELECT ON $database.admin_user_events TO $account");
 $admin->exec("GRANT SELECT ON $database.commerce_products TO $account");
+$admin->exec("GRANT SELECT ON $database.commerce_product_order TO $account");
+$admin->exec("GRANT SELECT ON $database.commerce_product_order_revisions TO $account");
+$admin->exec("GRANT EXECUTE ON PROCEDURE $database.quotes_admin_reorder_products TO $account");
 $admin->exec("GRANT SELECT ON $database.commerce_product_versions TO $account");
 $admin->exec("GRANT EXECUTE ON PROCEDURE $database.quotes_admin_save_product TO $account");
 $admin->exec("GRANT EXECUTE ON PROCEDURE $database.quotes_admin_save_product_pricing TO $account");

@@ -56,11 +56,19 @@ foreach ($displayPlans as $plan => $offer) {
     $quotas[$plan] = $gb > 0 ? $gb . ' GB' : '—';
     $cadences[$plan] = '/' . $offer['billing_interval'];
 }
+$subscriptionOrder = commerceProductOrderRanks('subscription');
+uksort($planLabels, static fn($left, $right) =>
+    ($subscriptionOrder[$left] ?? PHP_INT_MAX) <=> ($subscriptionOrder[$right] ?? PHP_INT_MAX));
 $detailPaths = array_flip($detailPlans);
 $plans = array_keys($planLabels);
 $visiblePlans = $upgrade ? array_intersect_key($planLabels, $upgradeChoices) : $planLabels;
 $storagePath = $purchasePaths['@storage'] ?? null;
 $storageOptions = $pricingDetail === null ? sandboxStoragePricingOffers($pricingCountry) : [];
+if ($storageOptions !== []) {
+    $addonOrder = commerceProductOrderRanks('addon');
+    uasort($storageOptions, static fn(array $left, array $right) =>
+        ($addonOrder[$left['product_id']] ?? PHP_INT_MAX) <=> ($addonOrder[$right['product_id']] ?? PHP_INT_MAX));
+}
 $comparison = $pricingDetail === null ? commercePricingFeatureGroups($plans) : [];
 $planFeatures = [];
 foreach ($comparison as $featureGroup) {

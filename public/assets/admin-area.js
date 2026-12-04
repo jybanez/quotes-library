@@ -1,5 +1,6 @@
 import { showAuthFeedback } from './auth-modals.js?v=registration.14';
-import { mountAdminProductGrid } from './admin-products-grid.js?v=8';
+import { prepareHelpers } from './helpers-ui.js?v=535.2';
+import { mountAdminProductCards } from './admin-product-cards.js?v=1';
 import { createAdminProductOverlay } from './admin-product-overlay.js?v=2';
 import { mountAdminProductFeatures } from './admin-product-features.js?v=2';
 import { mountAdminPlanAddons } from './admin-plan-addons.js?v=10';
@@ -286,22 +287,26 @@ export async function mountAdminEditors(workspace, loader, reportError) {
         const showProduct = createAdminProductOverlay(createModal,
             (root, host, factory, tab, refresh) => mountAdminProductDetails(root, host, loader, factory, tab, refresh),
             openEditorLink, reportError, () => loader.get('ui.dialog.alert'));
-        const [createTabs, createGrid] = await Promise.all([loader.get('ui.tabs'), loader.get('ui.grid')]);
+        const [createTabs, reorderLoader] = await Promise.all([loader.get('ui.tabs'), prepareHelpers('ui.reorder.groups')]);
+        const createReorderGroups = await reorderLoader.get('ui.reorder.groups');
         const channels = [...productTabs.querySelectorAll('[data-admin-products-channel]')].map(template => ({
             id: template.dataset.adminProductsChannel,
             label: template.dataset.label,
             content: template.content.firstElementChild,
         }));
         const actions = workspace.querySelectorAll('[data-admin-product-action]');
-        const grids = new Map();
+        const lists = new Map();
         const activeId = productTabs.dataset.activeChannel;
         function activate(channel, id) {
             for (const action of actions) action.hidden = action.dataset.adminProductAction !== id;
+            const url = new URL(location.href);
+            url.searchParams.set('tab', id);
+            history.replaceState(history.state, '', url);
             if (!channel.content.hasAttribute('data-catalog-url')) return;
-            if (!grids.has(id)) {
-                grids.set(id, mountAdminProductGrid(channel.content, channel.label, createGrid, showProduct));
+            if (!lists.has(id)) {
+                lists.set(id, mountAdminProductCards(channel.content, channel.label, createReorderGroups, showProduct));
             }
-            requestAnimationFrame(grids.get(id));
+            requestAnimationFrame(lists.get(id));
         }
         createTabs(productTabs, {
             variant: 'attached',
