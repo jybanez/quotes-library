@@ -91,6 +91,13 @@ function commerceProductId(string $value): bool
         && (strlen($value) < 20 || strcmp($value, '18446744073709551615') <= 0);
 }
 
+function commerceProductOrderRanks(string $kind): array
+{
+    return array_flip(query('SELECT CAST(p.id AS CHAR) FROM commerce_products p
+        LEFT JOIN commerce_product_order saved ON saved.product_id=p.id
+        WHERE p.kind=? ORDER BY COALESCE(saved.position, p.id)', [$kind])->fetchAll(PDO::FETCH_COLUMN));
+}
+
 function commerceUsesDefaultPlan(?string $productId): bool
 {
     return $productId === null || $productId === commerceDefaultPlanId();

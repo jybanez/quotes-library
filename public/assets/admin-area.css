@@ -267,29 +267,83 @@
     min-width: 0;
 }
 
-.admin-product-list-grid,
-.admin-product-list-grid > .ui-grid {
+.admin-product-list-scroll {
     flex: 1;
     min-height: 0;
     min-width: 0;
-    display: flex;
-    flex-direction: column;
-}
-
-.admin-product-list-grid .ui-grid-table-wrap {
-    flex: 1;
-    min-height: 0;
-    max-height: none;
     overflow: auto;
     overscroll-behavior: contain;
+    padding: .65rem;
 }
 
-.admin-product-list-grid .ui-grid-table-wrap:focus-visible {
+.admin-product-list-scroll:focus-visible {
     outline-offset: -2px;
 }
 
-.admin-product-list-grid .ui-grid-resize-handle {
-    right: 0;
+.admin-product-list-scroll .ui-reorder-group {
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.admin-product-list-scroll .ui-reorder-group-header {
+    display: none;
+}
+
+.admin-product-list-scroll .ui-reorder-list {
+    display: grid;
+    gap: .55rem;
+    padding: 0;
+}
+
+.admin-product-list-scroll .ui-reorder-row {
+    align-items: stretch;
+    gap: .25rem;
+    border: 1px solid var(--ui-border);
+    border-radius: .6rem;
+}
+
+.admin-product-list-scroll .ui-reorder-handle {
+    min-width: 44px;
+    min-height: 44px;
+    align-self: center;
+}
+
+.admin-product-card-details {
+    width: 100%;
+    min-width: 0;
+    min-height: 54px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(5rem, .65fr) minmax(0, 1fr);
+    align-items: center;
+    gap: .25rem .65rem;
+    padding: .55rem .75rem;
+    border: 0;
+    border-radius: .4rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.admin-product-card-details:hover {
+    background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.admin-product-card-details:focus-visible {
+    outline-offset: -2px;
+}
+
+.admin-product-card-name {
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.admin-product-card-status,
+.admin-product-card-price {
+    font-size: .85rem;
+    overflow-wrap: anywhere;
 }
 
 .admin-product-list-footer {
@@ -313,6 +367,12 @@
 @media (max-width: 540px) {
     .admin-product-list-filters {
         grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
+    .admin-product-card-details {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .admin-product-card-name {
+        grid-column: 1 / -1;
     }
 }
 

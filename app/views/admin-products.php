@@ -15,7 +15,9 @@ $catalogTabs = [
     'subscriptions' => ['kind' => 'subscription', 'label' => 'Subscriptions', 'create' => 'New Subscription'],
     'addons' => ['kind' => 'addon', 'label' => 'Add-ons', 'create' => 'New Add-on'],
 ];
-$initialTab = $new && $newKind === 'addon' ? 'addons' : 'subscriptions';
+$requestedTab = $_GET['tab'] ?? null;
+$initialTab = $new ? ($newKind === 'addon' ? 'addons' : 'subscriptions')
+    : (in_array($requestedTab, ['subscriptions', 'addons', 'marketplace'], true) ? $requestedTab : 'subscriptions');
 $editorKind = $selected['kind'] ?? $newKind;
 $isSubscription = $editorKind === 'subscription';
 $storedAddonType = (string) ($editorProduct['sub_kind'] ?? $selected['sub_kind'] ?? '');
@@ -146,9 +148,13 @@ $cycleFields = static function () use ($formValues, $cycle): void { ?>
                     <?php endforeach ?>
                 </select></label>
             </div>
-            <div class="admin-product-list-grid" data-admin-products-grid></div>
+            <div class="admin-product-list-scroll" data-product-scroll tabindex="0" role="region"
+                aria-label="<?= e($channel['label']) ?>">
+                <div data-product-cards></div>
+            </div>
             <div class="admin-product-list-footer">
                 <p role="status" data-product-feedback></p>
+                <button class="ui-button" type="button" data-product-more hidden>Load more</button>
                 <button class="ui-button" type="button" data-product-retry hidden>Retry</button>
             </div>
         </section>

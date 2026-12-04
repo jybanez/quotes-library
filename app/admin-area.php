@@ -145,9 +145,15 @@ function adminProductsPage(array $actor, string $method): array
     if (($_GET['capabilities'] ?? null) === '1') {
         adminPlanCapabilitiesRequest($actor, $productId, $method, $settings, $fixtureIds);
     }
-    if ($method === 'GET' && ($_GET['catalog'] ?? null) === '1') {
+    if (($_GET['catalog'] ?? null) === '1') {
+        if ($method === 'POST') {
+            adminProductOrderRequest($actor, $settings === null ? $fixtureIds : []);
+        }
+        if ($method !== 'GET') {
+            throw new InputError('Method not allowed.', 405);
+        }
         session_write_close();
-        reply(adminProductCatalogBatch($settings !== null, $fixtureIds));
+        reply(transaction(fn() => adminProductCatalogBatch($settings !== null, $fixtureIds)));
     }
     $notice = $_SESSION['admin_products_notice'] ?? null;
     unset($_SESSION['admin_products_notice']);
