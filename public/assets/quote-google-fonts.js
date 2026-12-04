@@ -1,6 +1,3 @@
-const maxResults = 60;
-const sampleText = 'The quick brown fox jumps over the lazy dog.';
-
 function googleFontRequest(action, params = {}) {
     return '/?' + new URLSearchParams({ action: 'customer-font-google-' + action, ...params });
 }
@@ -17,34 +14,42 @@ function styleLabel(style) {
     return style.replace('italic', ' Italic');
 }
 
-export function openGoogleFontBrowser(createModal, onImport) {
+export function openGoogleFontBrowser(createModal, quoteText, onImport) {
     const content = document.createElement('div');
     content.className = 'quote-google-fonts';
     content.innerHTML = `
-        <label>Search font families <input class="ui-input" type="search" maxlength="160"></label>
-        <label>Font family <select class="ui-input" data-family></select></label>
-        <label>Style <select class="ui-input" data-style></select></label>
-        <label>Sample text <input class="ui-input" data-sample type="text" maxlength="180"></label>
-        <p class="quote-google-font-sample" aria-label="Font preview" hidden></p>
-        <p role="status"></p>
-        <button type="button" class="ui-button" data-retry hidden>Retry</button>`;
+        <div class="quote-google-font-browser">
+            <label>Search font families <input class="ui-input" type="search" maxlength="160"></label>
+            <fieldset class="quote-google-font-families" aria-label="Font families">
+                <div data-family-list></div>
+                <p data-no-families role="status" hidden>No font families match your search.</p>
+            </fieldset>
+        </div>
+        <div class="quote-google-font-preview">
+            <label>Style <select class="ui-input" data-style></select></label>
+            <blockquote class="quote-google-font-sample" aria-label="Quote preview" tabindex="0"></blockquote>
+            <p data-feedback role="status"></p>
+            <button type="button" class="ui-button" data-retry hidden>Retry</button>
+        </div>`;
 
     const search = content.querySelector('[type="search"]');
-    const families = content.querySelector('[data-family]');
+    const families = content.querySelector('fieldset');
+    const familyList = content.querySelector('[data-family-list]');
+    const noFamilies = content.querySelector('[data-no-families]');
     const styles = content.querySelector('[data-style]');
-    const sample = content.querySelector('[data-sample]');
     const preview = content.querySelector('.quote-google-font-sample');
-    const status = content.querySelector('[role="status"]');
+    const status = content.querySelector('[data-feedback]');
     const retry = content.querySelector('[data-retry]');
     const catalogRequest = new AbortController();
     let catalog = [];
+    let selectedFamily;
     let selection;
     let face;
     let previewRequest;
     let retryAction;
     let closed = false;
     let importing = false;
-    sample.value = sampleText;
+    preview.textContent = quoteText;
 
     function feedback(message = '', next = null) {
         status.textContent = message;
@@ -57,13 +62,13 @@ export function openGoogleFontBrowser(createModal, onImport) {
         if (face) document.fonts.delete(face);
         face = undefined;
         selection = undefined;
-        preview.hidden = true;
+        preview.style.removeProperty('font-family');
         importButton.disabled = true;
     }
 
     async function showStyle() {
         clearPreview();
-        const entry = catalog.find(item => item.family === families.value);
+        const entry = selectedFamily;
         if (!entry || !styles.value) return;
         const choice = { family: entry.family, version: entry.version, style: styles.value };
         const controller = new AbortController();
@@ -84,8 +89,6 @@ export function openGoogleFontBrowser(createModal, onImport) {
             choice.digest = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('');
             selection = choice;
             preview.style.fontFamily = face.family;
-            preview.textContent = sample.value || sampleText;
-            preview.hidden = false;
             importButton.disabled = false;
             feedback();
         } catch (error) {
@@ -93,8 +96,8 @@ export function openGoogleFontBrowser(createModal, onImport) {
         }
     }
 
-    function chooseFamily() {
-        const entry = catalog.find(item => item.family === families.value);
+    function chooseFamily(entry) {
+        selectedFamily = entry;
         styles.replaceChildren(...(entry?.styles ?? []).map(style => new Option(styleLabel(style), style)));
         styles.disabled = !entry;
         if (entry?.styles.includes('regular')) styles.value = 'regular';
@@ -102,19 +105,24 @@ export function openGoogleFontBrowser(createModal, onImport) {
     }
 
     function filterFamilies() {
-        const selected = families.value;
         const query = search.value.trim().toLocaleLowerCase();
         const matches = catalog.filter(item => item.family.toLocaleLowerCase().includes(query));
-        const shown = matches.slice(0, maxResults);
-        families.replaceChildren(new Option('Choose a font family', ''), ...shown.map(item => new Option(item.family)));
-        families.disabled = shown.length === 0;
-        if (shown.some(item => item.family === selected)) {
-            families.value = selected;
-            return;
+        const options = document.createDocumentFragment();
+        for (const entry of matches) {
+            const label = document.createElement('label');
+            const input = document.createElement('input');
+            const name = document.createElement('span');
+            input.type = 'radio';
+            input.name = 'google-font-family';
+            input.value = entry.family;
+            input.checked = selectedFamily === entry;
+            name.textContent = entry.family;
+            label.append(input, name);
+            options.append(label);
         }
-        chooseFamily();
-        feedback(shown.length === 0 ? 'No font families match your search.'
-            : matches.length > maxResults ? 'Showing the first 60 families. Refine your search for more results.' : '');
+        familyList.replaceChildren(options);
+        families.scrollTop = 0;
+        noFamilies.hidden = matches.length > 0;
     }
 
     async function loadCatalog() {
@@ -126,15 +134,16 @@ export function openGoogleFontBrowser(createModal, onImport) {
             const result = await response.json();
             if (closed) return;
             catalog = result.families;
-            search.disabled = false;
+            search.disabled = families.disabled = false;
             filterFamilies();
+            feedback();
         } catch (error) {
             if (!closed) feedback(error.message, loadCatalog);
         }
     }
 
     const modal = createModal({
-        title: 'Browse Google Fonts', content, size: 'sm', draggable: false, workspaceBridge: false, autoBusy: false,
+        title: 'Browse Google Fonts', content, size: 'lg', draggable: false, workspaceBridge: false, autoBusy: false,
         initialFocus: search,
         actions: [
             { id: 'close', label: 'Close' },
@@ -174,9 +183,11 @@ export function openGoogleFontBrowser(createModal, onImport) {
     const importButton = modal.refs.footer.querySelector('.quote-google-font-import');
     search.disabled = families.disabled = styles.disabled = importButton.disabled = true;
     search.addEventListener('input', filterFamilies);
-    families.addEventListener('change', chooseFamily);
+    families.addEventListener('change', event => {
+        const family = catalog.find(item => item.family === event.target.value);
+        if (family) chooseFamily(family);
+    });
     styles.addEventListener('change', () => void showStyle());
-    sample.addEventListener('input', () => { preview.textContent = sample.value || sampleText; });
     retry.addEventListener('click', () => retryAction?.());
     if (!modal.open()) {
         modal.destroy();

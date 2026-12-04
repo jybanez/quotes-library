@@ -1,6 +1,6 @@
 import { prepareHelpers } from './helpers-ui.js?v=535.2';
 import { quoteImageRegions, renderQuoteImage } from './quote-image-canvas.js?v=7';
-import { openGoogleFontBrowser } from './quote-google-fonts.js?v=1';
+import { openGoogleFontBrowser } from './quote-google-fonts.js?v=2';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
 import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary } from './customer-image-library.js?v=8';
@@ -523,7 +523,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     }
     form.querySelector('[data-browse-fonts]').addEventListener('click', async () => {
         try {
-            openGoogleFontBrowser(createModal, selectSavedFont);
+            openGoogleFontBrowser(createModal, quote.text, selectSavedFont);
         } catch (error) {
             if (!disposed) await alert(error.message, { title: 'Browse Google Fonts', workspaceBridge: false });
         }
