@@ -69,10 +69,24 @@ if ($storageOptions !== []) {
     uasort($storageOptions, static fn(array $left, array $right) =>
         ($addonOrder[$left['product_id']] ?? PHP_INT_MAX) <=> ($addonOrder[$right['product_id']] ?? PHP_INT_MAX));
 }
-$comparison = $pricingDetail === null ? commercePricingFeatureGroups($plans) : [];
+$comparison = $pricingDetail === null || $currentPlan !== null ? commercePricingFeatureGroups($plans) : [];
 $planFeatures = [];
 foreach ($comparison as $featureGroup) {
-    foreach ($featureGroup['references'] as $reference) {
-        foreach (array_keys($reference['plans']) as $plan) $planFeatures[$plan][] = $reference['label'];
+    foreach ($featureGroup['references'] as $referenceKey => $reference) {
+        foreach (array_keys($reference['plans']) as $plan) $planFeatures[$plan][$referenceKey] = $reference['label'];
     }
 }
+$pricingPlanState = static function (?string $plan) use ($currentPlan, $planFeatures, $purchasePaths): ?string {
+    if ($plan === null || $currentPlan === null) {
+        return null;
+    }
+    if ($plan === $currentPlan) {
+        return 'Current plan';
+    }
+    $features = $planFeatures[$plan] ?? [];
+    if ($features !== [] && !isset($purchasePaths[$plan])
+        && array_diff_key($features, $planFeatures[$currentPlan] ?? []) === []) {
+        return 'Included in your plan';
+    }
+    return null;
+};

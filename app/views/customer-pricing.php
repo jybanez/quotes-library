@@ -44,11 +44,7 @@
             $displayOnly = isset($displayPlans[$plan]);
             $copy = commerceProductCopy($displayPlans[$plan] ?? $published[$plan] ?? currentProducts()[$plan] ?? null);
             $isCurrent = (string) $plan === $currentPlan;
-            $state = match (true) {
-                $isCurrent => 'Current plan',
-                (string) $plan === $freePlan && $currentPlan !== null => 'Included in your plan',
-                default => null,
-            };
+            $state = $pricingPlanState((string) $plan);
         ?>
             <section class="pricing-plan pricing-plan--<?= webE((string) $plan) ?><?= $isCurrent ? ' pricing-plan--current' : '' ?>" aria-labelledby="pricing-<?= webE((string) $plan) ?>-title">
                 <h2 id="pricing-<?= webE((string) $plan) ?>-title"><?= webE($displayOnly || str_ends_with($label, ' Plan') ? $label : $label . ' Plan') ?></h2>
@@ -148,13 +144,13 @@
                 <tr class="pricing-comparison-group"><th scope="rowgroup" colspan="<?= count($plans) + 1 ?>">Storage</th></tr>
                 <tr>
                     <th scope="row">Included storage</th>
-                    <?php foreach ($quotas as $quota): ?><td><?= webE($quota) ?></td><?php endforeach ?>
+                    <?php foreach ($plans as $plan): ?><td><?= webE($quotas[$plan]) ?></td><?php endforeach ?>
                 </tr>
                 <?php foreach ($storageOptions as $offer): ?>
                     <tr>
                         <th scope="row">Extra Storage · <?= (int) $offer['gb'] ?> GB <small><?= webE($offer['price']) ?></small></th>
                         <?php foreach ($plans as $plan): ?>
-                            <td><?php if (in_array($plan, $offer['eligible'], true)): ?>Paid add-on
+                            <td><?php if (in_array((string) $plan, $offer['eligible'], true)): ?>Paid add-on
                             <?php else: ?><span aria-hidden="true">—</span><span class="sr">Unavailable</span><?php endif ?></td>
                         <?php endforeach ?>
                     </tr>

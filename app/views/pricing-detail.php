@@ -31,11 +31,7 @@ $story = match ($pricingDetail) {
 };
 $plan = $detailId;
 $label = $title;
-$state = match (true) {
-    $plan !== null && $plan === $currentPlan => 'Current plan',
-    $plan !== null && $plan === $freePlan && $currentPlan !== null => 'Included in your plan',
-    default => null,
-};
+$state = $pricingPlanState($plan === null ? null : (string) $plan);
 $comparePath = '/pricing/' . ($pricingCountry === '' ? '' : '?country=' . rawurlencode($pricingCountry));
 $isPro = $pricingDetail === 'pro';
 ?>
