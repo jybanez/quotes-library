@@ -43,6 +43,7 @@ $queries = [
     ['customer_images', 'id, storage_key, byte_size, LOWER(HEX(digest)) AS digest, thumbnail_key, thumbnail_size,
         LOWER(HEX(thumbnail_digest)) AS thumb_digest'],
     ['customer_music', 'id, storage_key, byte_size, LOWER(HEX(digest)) AS digest'],
+    ['customer_fonts', 'id, storage_key, byte_size, LOWER(HEX(digest)) AS digest'],
 ];
 foreach ($queries as [$table, $fields]) {
     $last = '0';

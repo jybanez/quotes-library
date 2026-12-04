@@ -1,5 +1,6 @@
 import { prepareHelpers } from './helpers-ui.js?v=535.2';
-import { quoteImageRegions, renderQuoteImage } from './quote-image-canvas.js?v=6';
+import { quoteImageRegions, renderQuoteImage } from './quote-image-canvas.js?v=7';
+import { openGoogleFontBrowser } from './quote-google-fonts.js?v=1';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
 import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary } from './customer-image-library.js?v=8';
@@ -23,7 +24,7 @@ const fontOptions = Object.entries(cardFonts)
     .map(([value, font]) => `<option value="${value}">${font.label}</option>`).join('');
 
 function fontFamily(font, defaultFamily) {
-    return font ? `${font.face}, ${font.fallback}` : defaultFamily;
+    return font ? `${font.face}, ${font.fallback ?? defaultFamily}` : defaultFamily;
 }
 
 async function loadCardFont(font, weight) {
@@ -117,6 +118,13 @@ function editorContent(createIcon) {
             </fieldset>
             <fieldset>
                 <legend>Typography</legend>
+                <div class="quote-image-font-actions">
+                    <label class="ui-button">Upload font
+                        <input name="fontUpload" type="file" accept=".ttf,.otf,.woff2,font/ttf,font/otf,font/woff2">
+                    </label>
+                    <button type="button" class="ui-button" data-browse-fonts>Browse Google Fonts</button>
+                </div>
+                <p>TTF, OTF, or WOFF2 up to 5 MB. Saved fonts use your media storage.</p>
                 <label>Quote font
                     <select name="quoteFont" class="ui-input">
                         <option value="default">Georgia (default)</option>
@@ -304,10 +312,28 @@ function bindPreview(content, canvas) {
     };
 }
 
-function createEditor(quote, categoryImage, appIcon, library, createIcon, alert) {
+function createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal) {
     const content = editorContent(createIcon);
     const canvas = content.querySelector('canvas');
     const form = content.querySelector('form');
+    const fonts = new Map(Object.entries(cardFonts));
+    const fontFaces = [];
+    const fontSelectors = [form.elements.quoteFont, form.elements.attributionFont];
+    function appendFont({ id, name, imported }) {
+        const value = `custom-${id}`;
+        if (fonts.has(value)) {
+            if (Number(imported)) fonts.get(value).weight = 400;
+            return;
+        }
+        const family = `QuoteCardCustom${id}`;
+        const url = '/?' + new URLSearchParams({ action: 'customer-font-file', id });
+        const face = new FontFace(family, `url("${url}")`);
+        fontFaces.push(face);
+        document.fonts.add(face);
+        fonts.set(value, { label: name, face: `"${family}"`, weight: Number(imported) ? 400 : undefined });
+        for (const selector of fontSelectors) selector.add(new Option(name, value));
+    }
+    quote.fonts.forEach(appendFont);
     const renderStatus = content.querySelector('[data-render-status]');
     const customSize = content.querySelector('.quote-image-custom-size');
     const sizeError = content.querySelector('#quote-image-size-error');
@@ -437,14 +463,14 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert)
             return;
         }
         const [width, height] = custom ? [customWidth.valueAsNumber, customHeight.valueAsNumber] : size.value.split('x').map(Number);
-        const quoteFace = cardFonts[quoteFont.value];
-        const attributionFace = cardFonts[attributionFont.value];
+        const quoteFace = fonts.get(quoteFont.value);
+        const attributionFace = fonts.get(attributionFont.value);
         const settings = {
             align: align.value, position: position.value, cropX: Number(cropX.value), cropY: Number(cropY.value),
             shade: Number(shade.value), author: author.checked, translator: translator.checked,
             source: source.checked, details: details.checked, reserveSide: side, effect: effect.value,
-            quoteFont: fontFamily(quoteFace, quoteFontDefault),
-            attributionFont: fontFamily(attributionFace, attributionFontDefault),
+            quoteFont: fontFamily(quoteFace, quoteFontDefault), quoteWeight: quoteFace?.weight ?? 700,
+            attributionFont: fontFamily(attributionFace, attributionFontDefault), attributionWeight: attributionFace?.weight ?? 500,
             branding: { icon: brandIcon, text: brand.value.trim(), position: brandPosition.value },
         };
         const current = revision;
@@ -455,7 +481,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert)
         async function renderCurrent() {
             let rendered = false;
             try {
-                await Promise.all([loadCardFont(quoteFace, 700), loadCardFont(attributionFace, 500)]);
+                await Promise.all([loadCardFont(quoteFace, settings.quoteWeight), loadCardFont(attributionFace, settings.attributionWeight)]);
                 if (disposed || current !== revision) return;
                 canvas.width = width;
                 canvas.height = height;
@@ -489,6 +515,52 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert)
     shell.append(content);
     mountDriveImagePicker(shell, content, library, quote.driveImageImport === true,
         [backgroundSource, brandingSource], 'Back to quote card');
+    function selectSavedFont(saved) {
+        if (disposed) return;
+        appendFont(saved);
+        form.elements.quoteFont.value = `custom-${saved.id}`;
+        redraw();
+    }
+    form.querySelector('[data-browse-fonts]').addEventListener('click', async () => {
+        try {
+            openGoogleFontBrowser(createModal, selectSavedFont);
+        } catch (error) {
+            if (!disposed) await alert(error.message, { title: 'Browse Google Fonts', workspaceBridge: false });
+        }
+    });
+    const upload = form.elements.fontUpload;
+    upload.addEventListener('change', async () => {
+        const [file] = upload.files;
+        if (!file) return;
+        upload.disabled = true;
+        try {
+            if (file.size > 5_000_000) throw new Error('Choose a font up to 5 MB.');
+            try {
+                await new FontFace('QuoteCardUploadValidation', await file.arrayBuffer()).load();
+            } catch {
+                throw new Error('The browser could not open this font file.');
+            }
+            if (disposed) return;
+            const response = await fetch('/?action=customer-font-add', {
+                method: 'PUT',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/octet-stream',
+                    'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content,
+                    'X-Font-Name': encodeURIComponent(file.name),
+                },
+                body: file,
+            });
+            const saved = await response.json();
+            if (!response.ok) throw new Error(saved.error || 'The font could not be saved.');
+            selectSavedFont(saved);
+        } catch (error) {
+            if (!disposed) await alert(error.message, { title: 'Could not upload font', workspaceBridge: false });
+        } finally {
+            upload.value = '';
+            upload.disabled = false;
+        }
+    });
     redraw();
     form.addEventListener('submit', event => event.preventDefault());
     form.addEventListener('input', event => {
@@ -579,6 +651,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert)
             }
         },
         destroy() {
+            for (const face of fontFaces) document.fonts.delete(face);
             disposed = true;
             clearTimeout(encodeTimer);
             preview.destroy();
@@ -624,7 +697,7 @@ export async function openQuoteImageEditor(trigger) {
                 loadImage(quote.scene), loadImage(quotationIcon), openImageLibrary(controller.signal),
                 loader.get('ui.icons'), loader.get('ui.dialog.alert'),
             ]);
-            editor = createEditor(quote, categoryImage, appIcon, library, createIcon, alert);
+            editor = createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal);
             modal = createModal({
                 title: 'Create Quote Card', content: editor.content, size: 'full', className: 'quote-image-editor-modal',
                 draggable: false, workspaceBridge: false, autoBusy: false, initialFocus: 'select[name="size"]',
