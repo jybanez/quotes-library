@@ -218,7 +218,7 @@
             <?php endforeach ?>
         </div>
     </section>
-    <?php if ($compactHome && !$scope['preview']): ?>
+    <?php if ($compactHome && !$scope['preview'] && (isset($homePlanLabels['plus']) || isset($homePlanLabels['pro']))): ?>
         <?php require __DIR__ . '/home-make-it-yours.php'; ?>
     <?php endif ?>
     <?php endif ?>

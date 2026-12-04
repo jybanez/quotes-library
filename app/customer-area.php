@@ -139,6 +139,19 @@ function customerPlanQuotaBytes(?string $plan): int
     return commercePlanIncludedStorage($plan, sandboxPlanOffer($plan)) * 1_000_000_000;
 }
 
+function customerPublicPricingCatalog(): array
+{
+    $settings = paddleSandboxSettings();
+    $sandbox = $settings !== null && paddleSandboxRequestOriginMatches($settings);
+    $offers = $sandbox ? sandboxPublishedBillingOffers(visibleOnly: true) : [];
+    $labels = $sandbox
+        ? array_intersect_key(sandboxPlanLabels(), $offers)
+        : array_map(static fn(array $product): string => $product['label'],
+            array_filter(currentProducts(), static fn(array $product): bool => $product['product_status'] === 'active'
+                && $product['kind'] === 'subscription'));
+    return ['sandbox' => $sandbox, 'offers' => $offers, 'labels' => $labels];
+}
+
 function customerApprovedMonthlyPrices(): array
 {
     $products = currentProducts();

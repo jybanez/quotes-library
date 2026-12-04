@@ -31,7 +31,6 @@ $story = match ($pricingDetail) {
 };
 $plan = $detailId;
 $label = $title;
-$available = isset($planLabels[$plan]);
 $state = match (true) {
     $plan !== null && $plan === $currentPlan => 'Current plan',
     $plan !== null && $plan === $freePlan && $currentPlan !== null => 'Included in your plan',
@@ -51,20 +50,18 @@ $isPro = $pricingDetail === 'pro';
                 <h1 id="plan-title"><?= webE($story['headline']) ?></h1>
                 <p class="plan-detail-lead"><?= webE($story['intro']) ?></p>
                 <div class="plan-detail-actions">
-                    <?php if ($available && isset($prices[$plan])): ?>
+                    <?php if (isset($prices[$plan])): ?>
                         <p class="pricing-price"><?= webE($prices[$plan]) ?><?php if ($cadences[$plan] !== ''): ?><span><?= webE($cadences[$plan]) ?></span><?php endif ?></p>
                     <?php endif ?>
                     <?php if ($sandboxPricing): ?><p class="plan-detail-test">Test mode. Prices are for Paddle Sandbox.</p><?php endif ?>
                     <?php if ($pricingDetail === 'free'): ?>
                         <a class="ui-button ui-button-primary" href="/#main">Try the free slideshow</a>
                     <?php endif ?>
-                    <?php if ($available): ?>
-                        <?php if (isset($purchasePaths[$plan]) && $pricingCustomerId !== null && !commerceUsesDefaultPlan($currentPlan)): ?>
-                            <link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1">
-                            <script type="module" src="/assets/sandbox-upgrade.js?v=4"></script>
-                        <?php endif ?>
-                        <?php require __DIR__ . '/pricing-plan-actions.php'; ?>
+                    <?php if (isset($purchasePaths[$plan]) && $pricingCustomerId !== null && !commerceUsesDefaultPlan($currentPlan)): ?>
+                        <link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1">
+                        <script type="module" src="/assets/sandbox-upgrade.js?v=4"></script>
                     <?php endif ?>
+                    <?php require __DIR__ . '/pricing-plan-actions.php'; ?>
                     <?php if ($pricingCustomerId !== null && $pricingDetail !== 'free' && !isset($purchasePaths[$plan])): ?>
                         <a class="ui-button" href="<?= webE($billingPath) ?>">View billing</a>
                     <?php endif ?>
@@ -110,13 +107,13 @@ $isPro = $pricingDetail === 'pro';
         <section class="wrap plan-detail-journal" aria-labelledby="plan-journal-title">
             <div>
                 <h2 id="plan-journal-title">Give an offline journal a writing prompt</h2>
-                <p>A journaling app could download and verify a Quotes Library pack through the API. The app can then show a quote and its attribution as a writing prompt when the reader is offline.</p>
+                <p>In this illustrative integration, a journaling app uses the Quotes Library API to download a published offline diary pack for the exact supported country, language, and use. Readers can then see a quote and its attribution as a writing prompt while offline.</p>
                 <a class="ui-button" href="/api-manual/">Explore the API</a>
             </div>
             <ol>
-                <li>Download a signed offline pack from the app’s server.</li>
-                <li>Verify the pack and keep it available on the device.</li>
-                <li>Show a quote with its source alongside the journal entry.</li>
+                <li>The app’s server verifies the signed release manifest and downloads the published pack for that scope.</li>
+                <li>The journal keeps the verified pack on the device and shows a quote with its source alongside the reader’s reflection.</li>
+                <li>When connected, the app refreshes and applies signed catalog notices for the same scope.</li>
             </ol>
         </section>
     <?php else: ?>

@@ -12,14 +12,14 @@ $renderCopy = static function (array $copy, string $label): void { ?>
         </details>
     <?php endif ?>
 <?php };
-$settings = paddleSandboxSettings();
-$sandboxPricing = $settings !== null && paddleSandboxRequestOriginMatches($settings);
+$sandboxPricing = $pricingCatalog['sandbox'];
+$published = $pricingCatalog['offers'];
+$planLabels = $pricingCatalog['labels'];
 $pricingCountry = $sandboxPricing ? commercePricingCountry($_GET['country'] ?? null) : '';
 $countryQuery = $pricingCountry === '' ? '' : '&country=' . rawurlencode($pricingCountry);
 $purchasePaths = $pricingCustomerId === null ? [] : customerSandboxPurchasePaths($currentPlan, $pricingCustomerId);
 $upgradeChoices = array_diff_key($purchasePaths, ['@storage' => true]);
 $upgrade = $pricingDetail === null && ($_GET['upgrade'] ?? null) === '1' && $pricingCustomerId !== null;
-$published = $sandboxPricing ? sandboxPublishedBillingOffers(visibleOnly: true) : [];
 $countryOptions = [];
 foreach ($published as $offer) {
     foreach (array_keys($offer['country_prices'] ?? []) as $country) {
@@ -31,11 +31,6 @@ if ($pricingCountry !== '' && !isset($countryOptions[$pricingCountry])) {
 }
 asort($countryOptions, SORT_NATURAL | SORT_FLAG_CASE);
 $freePlan = commerceDefaultPlanId();
-$planLabels = $sandboxPricing
-    ? array_intersect_key(sandboxPlanLabels(), $published)
-    : array_map(static fn(array $product): string => $product['label'],
-        array_filter(currentProducts(), static fn(array $product): bool => $product['product_status'] === 'active'
-            && $product['kind'] === 'subscription'));
 $prices = $monthlyPrices;
 if ($freePlan !== null) {
     $prices[$freePlan] = 'US$0';
@@ -61,7 +56,6 @@ foreach ($displayPlans as $plan => $offer) {
     $quotas[$plan] = $gb > 0 ? $gb . ' GB' : '—';
     $cadences[$plan] = '/' . $offer['billing_interval'];
 }
-$detailPlans = commercePlanDetailProducts();
 $detailPaths = array_flip($detailPlans);
 $plans = array_keys($planLabels);
 $visiblePlans = $upgrade ? array_intersect_key($planLabels, $upgradeChoices) : $planLabels;

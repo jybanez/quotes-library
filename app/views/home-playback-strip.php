@@ -15,7 +15,9 @@
                 <?php $playbackIcon = 'fullscreen'; require __DIR__ . '/quote-playback-icon.php'; ?>
                 <span>Watch fullscreen</span>
             </button>
-            <a class="ui-button" href="/pricing/free/">Explore Free</a>
+            <?php if (isset($homePlanLabels['free'])): ?>
+                <a class="ui-button" href="/pricing/free/">Explore <?= webE($homePlanLabels['free']) ?></a>
+            <?php endif ?>
         </div>
     </div>
 </section>

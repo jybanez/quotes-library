@@ -272,6 +272,16 @@ try {
 
     if ($pricingPage) {
         $section = $pricingDetail === null ? 'pricing' : 'pricing-detail';
+        $pricingCatalog = customerPublicPricingCatalog();
+        $detailPlans = commercePlanDetailProducts();
+        $title = 'Pricing';
+        if ($pricingDetail !== null) {
+            $detailId = $detailPlans[$pricingDetail] ?? null;
+            if (!isset($pricingCatalog['labels'][$detailId])) {
+                throw new InputError('Plan not found.', 404);
+            }
+            $title = $pricingCatalog['labels'][$detailId];
+        }
         $pricingSandbox = null;
         if (!$fragment && ($scope['visitor']['role'] ?? null) === 'customer'
             && customerPlan((int) $scope['visitor']['id']) === 'free') {
@@ -282,15 +292,10 @@ try {
                 header('Content-Security-Policy: ' . $libraryPolicy . paddleSandboxOverlayPolicy());
             }
         }
-        $title = 'Pricing';
         $canonicalPath = $staticPath;
         $monthlyPrices = customerApprovedMonthlyPrices();
         $visitor = $scope['visitor'] ?? null;
         require $root . '/app/views/pricing-data.php';
-        if ($pricingDetail !== null) {
-            $detailId = $detailPlans[$pricingDetail] ?? null;
-            $title = $planLabels[$detailId] ?? currentProducts()[$detailId]['label'] ?? ucfirst($pricingDetail);
-        }
     } elseif ($manualPage) {
         require $root . '/app/customer-manual.php';
         $manualHtml = customerManual();
@@ -519,6 +524,13 @@ try {
         }
     } else {
         throw new InputError('Page not found.', 404);
+    }
+    if ($section === 'home' && $category === null && !empty($scope['website']) && !$scope['preview']) {
+        $pricingLabels = customerPublicPricingCatalog()['labels'];
+        $homePlanLabels = [];
+        foreach (commercePlanDetailProducts() as $tier => $productId) {
+            if (isset($pricingLabels[$productId])) $homePlanLabels[$tier] = $pricingLabels[$productId];
+        }
     }
     if ($staticPath === null && !$shell) {
         $categories = array_column(categoryList($libraryDb), 'label', 'id');
