@@ -1,3 +1,6 @@
+const previewCacheName = 'quotes-google-font-previews-v1';
+const cachedIcon = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13h14l2 4v3H3v-3l2-4Zm0 4h.01M8 9l2 2 5-5"/></svg>';
+
 function googleFontRequest(action, params = {}) {
     return '/?' + new URLSearchParams({ action: 'customer-font-google-' + action, ...params });
 }
@@ -12,6 +15,52 @@ function styleLabel(style) {
     if (style === 'regular') return 'Regular';
     if (style === 'italic') return 'Italic';
     return style.replace('italic', ' Italic');
+}
+
+function defaultStyle(family) {
+    return family.styles.includes('regular') ? 'regular' : family.styles[0];
+}
+
+function previewUrl({ family, version }, style) {
+    return new URL(googleFontRequest('preview', { family, version, style }), location.origin).href;
+}
+
+async function openPreviewCache() {
+    try {
+        return await globalThis.caches?.open(previewCacheName);
+    } catch {
+        // Storage can be unavailable in private browsing or by browser policy.
+        return undefined;
+    }
+}
+
+async function decodePreview(bytes, choice) {
+    const [face, digest] = await Promise.all([
+        new FontFace('QuoteCardGooglePreview', bytes).load(),
+        crypto.subtle.digest('SHA-256', bytes),
+    ]);
+    const checksum = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('');
+    return { face, selection: { ...choice, digest: checksum } };
+}
+
+async function readPreview(cache, key, choice) {
+    try {
+        const hit = await cache?.match(key);
+        if (!hit) return null;
+        return await decodePreview(await hit.arrayBuffer(), choice);
+    } catch {
+        await cache?.delete(key).catch(() => {});
+        return null;
+    }
+}
+
+async function savePreview(cache, key, bytes) {
+    try {
+        // Store only the validated public font bytes, with no account headers.
+        await cache?.put(key, new Response(bytes));
+    } catch {
+        // A full or disabled cache must not prevent preview or import.
+    }
 }
 
 export function openGoogleFontBrowser(createModal, quoteText, onImport) {
@@ -42,6 +91,9 @@ export function openGoogleFontBrowser(createModal, quoteText, onImport) {
     const retry = content.querySelector('[data-retry]');
     const catalogRequest = new AbortController();
     const loadedPreviews = new Map();
+    const cacheIndicators = new Map();
+    let persistentKeys = new Set();
+    let cacheScan = 0;
     let catalog = [];
     let selectedFamily;
     let selection;
@@ -75,42 +127,61 @@ export function openGoogleFontBrowser(createModal, quoteText, onImport) {
         preview.style.fontFamily = face.family;
     }
 
+    async function refreshCacheIndicators() {
+        const scan = ++cacheScan;
+        let keys;
+        try {
+            keys = await (await openPreviewCache())?.keys();
+        } catch {
+            keys = [];
+        }
+        if (closed || scan !== cacheScan) return;
+        persistentKeys = new Set(keys?.map(key => key.url));
+        for (const [key, indicator] of cacheIndicators) {
+            indicator.hidden = !persistentKeys.has(key);
+        }
+    }
+
     async function showStyle() {
         clearPreview();
         const entry = selectedFamily;
         if (!entry || !styles.value) return;
         const choice = { family: entry.family, version: entry.version, style: styles.value };
-        const cacheKey = JSON.stringify([choice.family, choice.version, choice.style]);
-        const cached = loadedPreviews.get(cacheKey);
+        const key = previewUrl(entry, choice.style);
         feedback();
+        if (modal.isBusy()) modal.setBusy(false);
+        const cached = loadedPreviews.get(key);
         if (cached) {
             applyPreview(cached);
-            if (modal.isBusy()) modal.setBusy(false);
             importButton.disabled = false;
+            void refreshCacheIndicators();
             return;
         }
         const controller = new AbortController();
         previewRequest = controller;
-        modal.setBusy(true, { message: 'Loading font preview…' });
         try {
-            const response = await fontResponse(await fetch(googleFontRequest('preview', choice), {
-                signal: controller.signal, cache: 'no-store',
-            }), 'The font preview could not be loaded.');
-            const bytes = await response.arrayBuffer();
-            const [loaded, digest] = await Promise.all([
-                new FontFace('QuoteCardGooglePreview', bytes).load(),
-                crypto.subtle.digest('SHA-256', bytes),
-            ]);
+            const cache = await openPreviewCache();
             if (controller.signal.aborted) return;
-            choice.digest = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('');
-            const result = { face: loaded, selection: choice };
-            loadedPreviews.set(cacheKey, result);
+            let result = await readPreview(cache, key, choice);
+            if (controller.signal.aborted) return;
+            if (!result) {
+                void refreshCacheIndicators();
+                modal.setBusy(true, { message: 'Loading font preview…' });
+                const response = await fontResponse(await fetch(key, {
+                    signal: controller.signal, cache: 'no-store',
+                }), 'The font preview could not be loaded.');
+                const bytes = await response.arrayBuffer();
+                result = await decodePreview(bytes, choice);
+                if (controller.signal.aborted) return;
+                void savePreview(cache, key, bytes).then(refreshCacheIndicators);
+            }
+            loadedPreviews.set(key, result);
             applyPreview(result);
         } catch (error) {
             if (!controller.signal.aborted) feedback(error.message, showStyle);
         } finally {
             if (!closed && previewRequest === controller) {
-                modal.setBusy(false);
+                if (modal.isBusy()) modal.setBusy(false);
                 importButton.disabled = !selection;
             }
         }
@@ -120,7 +191,7 @@ export function openGoogleFontBrowser(createModal, quoteText, onImport) {
         selectedFamily = entry;
         styles.replaceChildren(...(entry?.styles ?? []).map(style => new Option(styleLabel(style), style)));
         styles.disabled = !entry;
-        if (entry?.styles.includes('regular')) styles.value = 'regular';
+        if (entry) styles.value = defaultStyle(entry);
         void showStyle();
     }
 
@@ -128,16 +199,29 @@ export function openGoogleFontBrowser(createModal, quoteText, onImport) {
         const query = search.value.trim().toLocaleLowerCase();
         const matches = catalog.filter(item => item.family.toLocaleLowerCase().includes(query));
         const options = document.createDocumentFragment();
+        cacheIndicators.clear();
         for (const entry of matches) {
             const label = document.createElement('label');
             const input = document.createElement('input');
+            const row = document.createElement('span');
             const name = document.createElement('span');
+            const indicator = document.createElement('span');
+            const key = previewUrl(entry, defaultStyle(entry));
+            row.className = 'quote-google-font-row';
+            indicator.className = 'quote-google-font-cache-icon';
+            indicator.setAttribute('role', 'img');
+            indicator.setAttribute('aria-label', 'Default preview cached');
+            indicator.title = 'Default preview cached';
+            indicator.innerHTML = cachedIcon;
+            indicator.hidden = !persistentKeys.has(key);
+            cacheIndicators.set(key, indicator);
             input.type = 'radio';
             input.name = 'google-font-family';
             input.value = entry.family;
             input.checked = selectedFamily === entry;
             name.textContent = entry.family;
-            label.append(input, name);
+            row.append(name, indicator);
+            label.append(input, row);
             options.append(label);
         }
         familyList.replaceChildren(options);
@@ -156,6 +240,7 @@ export function openGoogleFontBrowser(createModal, quoteText, onImport) {
             catalog = result.families;
             search.disabled = families.disabled = false;
             filterFamilies();
+            void refreshCacheIndicators();
             feedback();
         } catch (error) {
             if (!closed) feedback(error.message, loadCatalog);
@@ -204,7 +289,11 @@ export function openGoogleFontBrowser(createModal, quoteText, onImport) {
     });
     const importButton = modal.refs.footer.querySelector('.quote-google-font-import');
     search.disabled = families.disabled = styles.disabled = importButton.disabled = true;
-    search.addEventListener('input', filterFamilies);
+    search.addEventListener('input', () => {
+        filterFamilies();
+        void refreshCacheIndicators();
+    });
+    window.addEventListener('focus', refreshCacheIndicators, { signal: catalogRequest.signal });
     families.addEventListener('change', event => {
         const family = catalog.find(item => item.family === event.target.value);
         if (family) chooseFamily(family);

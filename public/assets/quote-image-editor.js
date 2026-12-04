@@ -1,6 +1,6 @@
 import { prepareHelpers } from './helpers-ui.js?v=535.2';
 import { quoteImageRegions, renderQuoteImage } from './quote-image-canvas.js?v=7';
-import { openGoogleFontBrowser } from './quote-google-fonts.js?v=4';
+import { openGoogleFontBrowser } from './quote-google-fonts.js?v=5';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
 import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary } from './customer-image-library.js?v=8';
