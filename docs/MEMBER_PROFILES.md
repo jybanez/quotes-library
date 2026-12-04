@@ -12,6 +12,12 @@ RewriteRule "^/(?:@[A-Za-z0-9_-]+(?:/.*)?|collections/?)$" "/library/index.php" 
 
 The collection-like endpoint uses the existing `/library/` rewrite. Validate the virtual host configuration before activating its changes.
 
+## Verify the public routes
+
+- From a signed-out session, visit `/collections/` and confirm the directory renders. `/collections` should redirect to `/collections/`.
+- Open an opted-in test profile at `/@handle` and confirm it shows its published collections and selected pin. A disabled or unknown handle returns HTTP 404. Published collections remain in the directory when their owner's profile is disabled.
+- Unpublish a test collection and confirm it disappears from both public pages. Its old detail, slideshow, and shared-media URLs should return HTTP 404. Republishing issues a new public link.
+
 ## Contract
 
 - `GET /@handle` relies on an active account and enabled public profile. Its model has `display_name`, `handle`, `avatar_url`, `bio`, `pinned_collection`, `collections`, and `next`. An authenticated user can configure a handle and a bio even while their profile is disabled. Changing a handle retires that user's previous URL.

@@ -26,6 +26,14 @@ Apply migration `041_paddle_sandbox_billing.sql` and its application grants usin
 
 Disable the feature by setting `enabled` to `false`. Test accounts then use their existing plan configuration. Sandbox records stay available for review and remain separate from public billing. Keep credentials, signing material, test account identifiers, and payment data out of source and handoffs.
 
+## Admin catalog ordering and save recovery
+
+Apply migrations `084_commerce_product_order.sql` and `086_sandbox_catalog_diagnostics.sql` before deploying code that uses them. Migration 084 stores the subscription and add-on orders independently. Admin drag grips update the order. Public Pricing uses that order for plan cards, comparison columns, and listed add-ons. The **Included in your plan** badge uses the feature assignments behind the comparison table. The current plan and available upgrade actions use the account's plan and purchase eligibility.
+
+If a Sandbox create has an uncertain outcome, retry Save on the same draft. The retry searches for the original operation marker and verifies the Paddle resource before using it. An empty or incomplete lookup keeps the draft pending. A definitive provider rejection permits another create. The published offer stays in effect until the replacement is verified. Migration 086 retains bounded diagnostics such as the provider request ID, HTTP status, and transport error code when available.
+
+Run `php tests/paddle-sandbox-catalog-recovery.php` against disposable MySQL to verify lost responses, incomplete lookups, conflicting markers, and competing saves. For an end-to-end check, use the Admin route in an isolated copy of the deployed build with real Paddle Sandbox. Simulate response loss only in that isolated instance. After retry and replay, check that Paddle has exactly one product and one price for the test draft's markers.
+
 ## Verify the flow
 
 For each tester, sign in through the normal Quotes flow, open the dedicated checkout route, and complete the selected tier with a Sandbox test card. Confirm the completed transaction and subscription in Paddle Sandbox and the delivered webhook in the destination log. Reload the Quotes test page and Billing to check the effective tier. On Pro, confirm an existing valid API key can authenticate. Downgrade the Sandbox subscription to Plus or cancel it immediately in the Sandbox Dashboard, then verify the corresponding plan change and the existing key’s HTTP 403. Replay the delivered webhook and confirm the plan and rate-limit state stay consistent.

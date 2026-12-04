@@ -13,10 +13,16 @@ A public website release and readiness for a full Diary calendar are distinct mi
 ## Ways to use Quotes Library
 
 - **Free · Keep a little inspiration playing.** Put on a random quote slideshow with background music while you study, do chores, or work. Use picture-in-picture where supported, or share a quote with someone who could use a little encouragement.
-- **Plus · Make a collection worth coming back to.** Gather quotes around hope, gratitude, or a theme of your own. Play your collection as a slideshow with music or publish it to share with friends.
-- **Pro · Make something with a quote.** Design and download a branded quote card for a newsletter, a community, or a personal printed gift. Posters, calendars, and commercial print projects are possibilities to explore. Commercial reuse depends on the rights to the quote and artwork.
+- **Plus · Make a collection worth coming back to.** Gather quotes around hope, gratitude, or a theme of your own. Add a description, play the collection as a slideshow with music, or publish it so friends can find and play it.
+- **Pro · Make something with a quote.** Design and download a branded quote card for a newsletter, a community, or a personal printed gift. Use the API to bring eligible quotations into an app or website with their source details. Commercial reuse depends on the rights to the quote and artwork. [API manual](https://quotes.wizaya.com/api-manual/)
 
 [Compare plans](https://quotes.wizaya.com/pricing/)
+
+## Collections and member profiles
+
+Browse published collections by topic, recent publication, or likes from the past seven days. Open a collection to read the quotes or play its slideshow. [Browse Collections](https://quotes.wizaya.com/collections/)
+
+Members can enable a public profile in Manage Account, claim a personal `/@handle` URL, and add a bio. A public profile shows the member’s published collections, with an option to pin one. Unpublished collections are private. A published collection can appear in the directory while its owner’s profile is disabled.
 
 ## Editorial and publication workflow
 
