@@ -103,7 +103,7 @@ async function start() {
                 const { mountStorageCheckout } = await import('./sandbox-storage.js?v=4');
                 mountStorageCheckout(buyStorage, { csrf, uiLoader });
             }
-            const { mountMediaStorage } = await import('./customer-media-storage.js?v=5');
+            const { mountMediaStorage } = await import('./customer-media-storage.js?v=6');
             await mountMediaStorage(mediaStorage, { request, uiLoader });
         }
         if (find('#key-create')) await startCustomerKeys({ request, uiLoader, showError });

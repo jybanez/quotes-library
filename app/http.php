@@ -181,10 +181,12 @@ function dispatch(string $action, ?array $user): never
     $readActions = ['queue', 'candidate', 'references', 'batches', 'batch', 'publishing-options', 'publisher-preview',
         'catalog-list', 'catalog-artifact', 'catalog-feed', 'key-list', 'website-list', 'account-avatar', 'reflection-reports',
         'quote-collection-list', 'quote-image-editor', 'customer-image-list', 'customer-image-file',
-        'customer-music-list', 'customer-music-file', 'customer-media-storage', 'customer-media-files', 'account-public-profile'];
+        'customer-music-list', 'customer-music-file', 'customer-media-storage', 'customer-media-files', 'account-public-profile',
+        'customer-font-file'];
     $writeActions = ['login', 'register', 'logout', 'account-update', 'password-change', 'import-preview', 'import-commit', 'create', 'review', 'editorial', 'territory-rights',
         'catalog-create', 'catalog-revoke', 'key-create', 'key-revoke', 'website-publish', 'website-unlist', 'reflection-review', 'quote-collection-save',
         'customer-image-add', 'customer-image-delete', 'customer-music-add', 'customer-music-edit',
+        'customer-font-add', 'customer-font-delete',
         'billing-link', 'billing-invoice', 'billing-statement', 'billing-subscription'];
     if (!in_array($action, [...$readActions, ...$writeActions], true)) {
         throw new InputError('Unknown action.', 404);
@@ -194,7 +196,7 @@ function dispatch(string $action, ?array $user): never
         $action === 'account-public-profile' => ['GET', 'POST'],
         $action === 'customer-music-file' => ['GET', 'HEAD'],
         $read => ['GET'],
-        in_array($action, ['customer-image-add', 'customer-music-add'], true) => ['PUT'],
+        in_array($action, ['customer-image-add', 'customer-music-add', 'customer-font-add'], true) => ['PUT'],
         default => ['POST'],
     };
     if (!in_array($method, $allowedMethods, true)) {
@@ -245,13 +247,15 @@ function dispatch(string $action, ?array $user): never
         }
         reply(['url' => customerSandboxBillingLink((int) $user['id'], input($_POST, 'intent', 20, true), $transaction)]);
     }
-    if (str_starts_with($action, 'customer-media-') || str_starts_with($action, 'customer-image-') || str_starts_with($action, 'customer-music-')) {
+    if (str_starts_with($action, 'customer-media-') || str_starts_with($action, 'customer-image-')
+        || str_starts_with($action, 'customer-music-') || str_starts_with($action, 'customer-font-')) {
         if ($user['role'] !== 'customer') {
             throw new InputError('Account media requires a customer account.', 403);
         }
         $customerId = (int) $user['id'];
         header('Cache-Control: private, no-store');
         session_write_close();
+        require_once __DIR__ . '/customer-fonts.php';
         match ($action) {
             'customer-media-storage' => reply(customerMediaOverview($customerId)),
             'customer-media-files' => reply(customerMediaFiles($customerId, $_GET)),
@@ -263,6 +267,9 @@ function dispatch(string $action, ?array $user): never
             'customer-music-file' => serveCustomerTrack($customerId, positiveId($_GET['id'] ?? null), $method === 'HEAD'),
             'customer-music-add' => reply(addCustomerTrack($customerId), 201),
             'customer-music-edit' => reply(editCustomerTrackRequest($customerId, $_POST)),
+            'customer-font-file' => serveCustomerFont($customerId, positiveId($_GET['id'] ?? null)),
+            'customer-font-add' => reply(addCustomerFont($customerId), 201),
+            'customer-font-delete' => reply(deleteCustomerFont($customerId, positiveId($_POST['id'] ?? null))),
         };
     }
     if ($action === 'quote-image-editor') {
@@ -272,7 +279,9 @@ function dispatch(string $action, ?array $user): never
         $id = positiveId($_GET['quote_id'] ?? null);
         $editor = transaction(static fn(): array => webQuoteImageEditor(customerActivityScope(), $id));
         require_once __DIR__ . '/drive-music-import.php';
+        require_once __DIR__ . '/customer-fonts.php';
         $editor['driveImageImport'] = driveMusicImportConfigForUser($user) !== null;
+        $editor['fonts'] = customerFonts((int) $user['id']);
         reply($editor);
     }
     if ($action === 'quote-collection-list' || $action === 'quote-collection-save') {

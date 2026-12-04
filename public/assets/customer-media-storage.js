@@ -153,8 +153,9 @@ export async function mountMediaStorage(layout, { request, uiLoader }) {
             if (deleting) return;
             deleting = true;
             try {
+                const action = { music: 'customer-music-edit', font: 'customer-font-delete' }[row.kind] ?? 'customer-image-delete';
                 const deleted = await confirmFileDeletion(row, uiLoader, () => request(
-                    row.kind === 'music' ? 'customer-music-edit' : 'customer-image-delete',
+                    action,
                     { body: new URLSearchParams({ id: row.id, ...(row.kind === 'music' ? { operation: 'remove' } : {}) }) },
                 ));
                 if (deleted) {
@@ -184,6 +185,7 @@ export async function mountMediaStorage(layout, { request, uiLoader }) {
             },
             columns: [
                 { key: 'name', label: 'Name', sortable: true, width: '300px', renderCell({ row }) {
+                    if (row.kind === 'font') return document.createTextNode(row.name);
                     const button = document.createElement('button');
                     button.type = 'button';
                     button.className = 'ui-button ui-button-borderless customer-media-file-name';
@@ -226,7 +228,7 @@ export async function mountMediaStorage(layout, { request, uiLoader }) {
                                     return;
                                 }
                                 const link = document.createElement('a');
-                                link.href = fileUrl(row.kind === 'music' ? 'music' : 'image', row.id);
+                                link.href = fileUrl(['music', 'font'].includes(row.kind) ? row.kind : 'image', row.id);
                                 link.download = row.name;
                                 link.click();
                             },

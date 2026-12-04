@@ -23,7 +23,7 @@ const fontOptions = Object.entries(cardFonts)
     .map(([value, font]) => `<option value="${value}">${font.label}</option>`).join('');
 
 function fontFamily(font, defaultFamily) {
-    return font ? `${font.face}, ${font.fallback}` : defaultFamily;
+    return font ? `${font.face}, ${font.fallback ?? defaultFamily}` : defaultFamily;
 }
 
 async function loadCardFont(font, weight) {
@@ -117,6 +117,10 @@ function editorContent(createIcon) {
             </fieldset>
             <fieldset>
                 <legend>Typography</legend>
+                <label>Upload font
+                    <input name="fontUpload" type="file" accept=".ttf,.otf,.woff2,font/ttf,font/otf,font/woff2">
+                </label>
+                <p>TTF, OTF, or WOFF2 up to 5 MB. Saved fonts use your media storage.</p>
                 <label>Quote font
                     <select name="quoteFont" class="ui-input">
                         <option value="default">Georgia (default)</option>
@@ -308,6 +312,21 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert)
     const content = editorContent(createIcon);
     const canvas = content.querySelector('canvas');
     const form = content.querySelector('form');
+    const fonts = new Map(Object.entries(cardFonts));
+    const fontFaces = [];
+    const fontSelectors = [form.elements.quoteFont, form.elements.attributionFont];
+    function appendFont({ id, name }) {
+        const value = `custom-${id}`;
+        if (fonts.has(value)) return;
+        const family = `QuoteCardCustom${id}`;
+        const url = '/?' + new URLSearchParams({ action: 'customer-font-file', id });
+        const face = new FontFace(family, `url("${url}")`);
+        fontFaces.push(face);
+        document.fonts.add(face);
+        fonts.set(value, { label: name, face: `"${family}"` });
+        for (const selector of fontSelectors) selector.add(new Option(name, value));
+    }
+    quote.fonts.forEach(appendFont);
     const renderStatus = content.querySelector('[data-render-status]');
     const customSize = content.querySelector('.quote-image-custom-size');
     const sizeError = content.querySelector('#quote-image-size-error');
@@ -437,8 +456,8 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert)
             return;
         }
         const [width, height] = custom ? [customWidth.valueAsNumber, customHeight.valueAsNumber] : size.value.split('x').map(Number);
-        const quoteFace = cardFonts[quoteFont.value];
-        const attributionFace = cardFonts[attributionFont.value];
+        const quoteFace = fonts.get(quoteFont.value);
+        const attributionFace = fonts.get(attributionFont.value);
         const settings = {
             align: align.value, position: position.value, cropX: Number(cropX.value), cropY: Number(cropY.value),
             shade: Number(shade.value), author: author.checked, translator: translator.checked,
@@ -489,6 +508,42 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert)
     shell.append(content);
     mountDriveImagePicker(shell, content, library, quote.driveImageImport === true,
         [backgroundSource, brandingSource], 'Back to quote card');
+    const upload = form.elements.fontUpload;
+    upload.addEventListener('change', async () => {
+        const [file] = upload.files;
+        if (!file) return;
+        upload.disabled = true;
+        try {
+            if (file.size > 5_000_000) throw new Error('Choose a font up to 5 MB.');
+            try {
+                await new FontFace('QuoteCardUploadValidation', await file.arrayBuffer()).load();
+            } catch {
+                throw new Error('The browser could not open this font file.');
+            }
+            if (disposed) return;
+            const response = await fetch('/?action=customer-font-add', {
+                method: 'PUT',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/octet-stream',
+                    'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content,
+                    'X-Font-Name': encodeURIComponent(file.name),
+                },
+                body: file,
+            });
+            const saved = await response.json();
+            if (!response.ok) throw new Error(saved.error || 'The font could not be saved.');
+            if (disposed) return;
+            appendFont(saved);
+            form.elements.quoteFont.value = `custom-${saved.id}`;
+            redraw();
+        } catch (error) {
+            if (!disposed) await alert(error.message, { title: 'Could not upload font', workspaceBridge: false });
+        } finally {
+            upload.value = '';
+            upload.disabled = false;
+        }
+    });
     redraw();
     form.addEventListener('submit', event => event.preventDefault());
     form.addEventListener('input', event => {
@@ -579,6 +634,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert)
             }
         },
         destroy() {
+            for (const face of fontFaces) document.fonts.delete(face);
             disposed = true;
             clearTimeout(encodeTimer);
             preview.destroy();
