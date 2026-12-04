@@ -357,7 +357,7 @@ function adminSyncCatalogOffer(array $actor, array $job, string $kind, string $l
     $productId = $job['provider_product'];
     $product = null;
     $taxCategory = 'saas';
-    if ($productId === null && !$job['product_attempted'] && isset($current['provider_price'])) {
+    if (isset($current['provider_price']) && ($productId === null || $job['product_attempted'])) {
         $previousId = $current['provider_product'] ?? null;
         if ($previousId === null) {
             $oldPrice = adminCatalogPaddleRead('/prices/' . $current['provider_price'], 'price.read', $settings, $request);
@@ -372,27 +372,29 @@ function adminSyncCatalogOffer(array $actor, array $job, string $kind, string $l
         }
         $taxCategory = $previous['tax_category'] ?? $taxCategory;
         // A Paddle product is shared by its historical prices. A rename must leave that product intact.
-        if (($previous['name'] ?? null) === $label) {
+        if ($productId === null && !$job['product_attempted'] && ($previous['name'] ?? null) === $label) {
             $productId = $previousId;
             $product = $previous;
         }
     }
+    $requiresProductMarker = $productId === null || (bool) $job['product_attempted'] || $current === null;
     if ($productId === null) {
         $productId = adminCatalogResource($job, 'product', [], [
             'name' => $label, 'description' => 'Quotes Library Sandbox catalog product',
             'tax_category' => $taxCategory,
         ], $settings, $request);
     }
-    $product ??= adminCatalogPaddleRead('/products/' . $productId, 'product.read', $settings, $request);
+    $product ??= adminCatalogPaddleRead('/products/' . $productId, 'product.read', $settings, $request, $version);
     if (($product['id'] ?? null) !== $productId || ($product['status'] ?? null) !== 'active') {
         throw new InputError('The mapped Paddle Sandbox product is missing or inactive.', 503);
     }
     if (($product['name'] ?? null) !== $label) {
         throw new InputError('The Paddle Sandbox product name did not match the saved name. Review the tagged product.', 503);
     }
-    if (($job['product_attempted'] || $current === null)
-        && ($product['custom_data']['quotes_catalog_sync'] ?? null) !== $job['product_key']) {
-        throw new InputError('The Paddle Sandbox product has a different sync marker. Check the tagged product.', 503);
+    if ($requiresProductMarker
+        && (($product['custom_data']['quotes_catalog_sync'] ?? null) !== $job['product_key']
+            || ($product['type'] ?? null) !== 'standard' || ($product['tax_category'] ?? null) !== $taxCategory)) {
+        throw new InputError('The Paddle Sandbox product did not match the expected sync marker, type or tax category. Review the tagged product.', 503);
     }
     query('UPDATE commerce_sandbox_sync SET provider_product=? WHERE version_id=?', [$productId, $version]);
 
@@ -408,7 +410,7 @@ function adminSyncCatalogOffer(array $actor, array $job, string $kind, string $l
     ];
     if ($overrides) $payload['unit_price_overrides'] = $overrides;
     $priceId = $job['provider_price'] ?? adminCatalogResource($job, 'price', ['product_id' => $productId], $payload, $settings, $request);
-    $price = adminCatalogPaddleRead('/prices/' . $priceId, 'price.read', $settings, $request);
+    $price = adminCatalogPaddleRead('/prices/' . $priceId, 'price.read', $settings, $request, $version);
     $mismatches = array_keys(array_filter([
         'identity' => ($price['id'] ?? null) !== $priceId || ($price['product_id'] ?? null) !== $productId,
         'sync marker' => ($price['custom_data']['quotes_catalog_sync'] ?? null) !== $job['price_key'],
@@ -427,6 +429,7 @@ function adminSyncCatalogOffer(array $actor, array $job, string $kind, string $l
             . '. Review the tagged price.', 503);
     }
 
+    query('UPDATE commerce_sandbox_sync SET provider_price=? WHERE version_id=?', [$priceId, $version]);
     transaction(static function () use ($actor, $job, $version, $productId, $priceId, $overrides, $finalize): void {
         $admin = [(int) $actor['id'], (int) $actor['access_version']];
         $statement = query('CALL quotes_admin_publish_sandbox_offer(?,?,?,?,?,?)',
@@ -461,82 +464,153 @@ function adminSyncCatalogOffer(array $actor, array $job, string $kind, string $l
 function adminCatalogResource(array $job, string $kind, array $filter, array $body, array $settings, callable $request): string
 {
     $resource = '/' . $kind . 's';
-    // Paddle uses the singular resource names for permission scopes and the plural names for endpoints.
     $key = $job[$kind . '_key'];
-    $column = $kind . '_attempted';
-    $idColumn = 'provider_' . $kind;
+    $attempted = $kind . '_attempted';
     $prefix = $kind === 'price' ? 'pri' : 'pro';
-    $version = $job['version_id'];
-    if ($job[$column]) {
-        $id = adminCatalogFindPaddleResource($resource, $kind, $filter, $key, $prefix, $settings, $request);
+    $version = (int) $job['version_id'];
+    if ($job[$attempted]) {
+        $id = adminCatalogFindPaddleResource($resource, $kind, $filter, $key, $prefix, $settings, $request, $version);
         if ($id === null) {
-            throw new InputError("Paddle Sandbox $kind creation is unresolved. Check the Paddle catalog and retry this same draft.", 503);
+            throw new InputError("Paddle Sandbox $kind creation is still pending. Retry the same draft to check for the tagged resource.", 503);
         }
-    } else {
-        query("UPDATE commerce_sandbox_sync SET $column=TRUE WHERE version_id=?", [$version]);
-        $body['custom_data'] = ['quotes_catalog_sync' => $key];
-        [$status, $payload] = $request($resource, $settings, $body, 8000);
-        $id = $payload['data']['id'] ?? null;
-        if (in_array($status, [400, 401, 403, 404, 422], true)) {
-            query("UPDATE commerce_sandbox_sync SET $column=FALSE WHERE version_id=?", [$version]);
-            throw adminCatalogPaddleError($status, $payload, "$kind.write");
-        }
-        if ($status !== 201 || !paddleSandboxId($id, $prefix)
-            || ($payload['data']['custom_data']['quotes_catalog_sync'] ?? null) !== $key) {
-            throw new InputError("Paddle Sandbox $kind creation is unresolved. Retry the same draft to check for the tagged resource.", 503);
-        }
+        return $id;
     }
-    query("UPDATE commerce_sandbox_sync SET $idColumn=? WHERE version_id=?", [$id, $version]);
+
+    // Persist the attempt before sending. A crash or a lost response leaves a lookup-only retry.
+    query("UPDATE commerce_sandbox_sync SET $attempted=TRUE WHERE version_id=?", [$version]);
+    $body['custom_data'] = ['quotes_catalog_sync' => $key];
+    $response = $request($resource, $settings, $body, 8000);
+    [$status, $payload] = $response;
+    $id = $payload['data']['id'] ?? null;
+    if (adminCatalogCreateRejected($response)) {
+        // Record the authoritative rejection and make this stage retryable in one write.
+        query("UPDATE commerce_sandbox_sync SET $attempted=FALSE,
+            provider_diagnostics=JSON_SET(COALESCE(provider_diagnostics,JSON_OBJECT()),?,CAST(? AS JSON))
+            WHERE version_id=?", ["\$.{$kind}_create", jsonValue(adminCatalogDiagnostic('rejected', $response)), $version]);
+        throw adminCatalogPaddleError($status, $payload, "$kind.write");
+    }
+    $confirmed = $status === 201 && paddleSandboxId($id, $prefix)
+        && ($payload['data']['custom_data']['quotes_catalog_sync'] ?? null) === $key;
+    adminCatalogRecordDiagnostic($version, $kind, 'create', $confirmed ? 'received' : 'uncertain', $response);
+    if (!$confirmed) {
+        throw new InputError("Paddle Sandbox $kind creation is unresolved. Retry the same draft to check for the tagged resource.", 503);
+    }
     return $id;
 }
 
+function adminCatalogCreateRejected(array $response): bool
+{
+    [$status, $payload] = $response;
+    $detail = adminCatalogDiagnostic('rejected', $response);
+    $definitive = [
+        400 => ['bad_request', 'invalid_field', 'invalid_json', 'request_error'],
+        401 => ['authentication_malformed', 'authentication_missing', 'invalid_access_token', 'invalid_token'],
+        403 => ['forbidden', 'not_available_in_sandbox', 'product_tax_category_not_approved'],
+        404 => ['not_found', 'entity_not_found'],
+        422 => ['invalid_field', 'validation_error'],
+    ];
+    return !isset($payload['data']) && $detail['request_id'] !== null
+        && ($payload['error']['type'] ?? null) === 'request_error'
+        && in_array($detail['error_code'], $definitive[$status] ?? [], true);
+}
+
+function adminCatalogDiagnostic(string $outcome, array $response): array
+{
+    [$status, $payload] = $response;
+    $requestId = $payload['meta']['request_id'] ?? null;
+    $code = $payload['error']['code'] ?? null;
+    $transport = $response[2] ?? null;
+    return [
+        'outcome' => $outcome,
+        'http_status' => $status,
+        'request_id' => is_string($requestId) && preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/iD', $requestId)
+            ? $requestId : null,
+        'error_code' => is_string($code) && preg_match('/\A[a-z][a-z0-9_]{0,63}\z/D', $code)
+            && !str_starts_with($code, 'pdl_') ? $code : null,
+        'transport_code' => is_int($transport) && $transport > 0 && $transport < 1000 ? $transport : null,
+    ];
+}
+
+function adminCatalogRecordDiagnostic(?int $version, string $kind, string $operation, string $outcome, array $response): void
+{
+    if ($version !== null) {
+        query('UPDATE commerce_sandbox_sync
+            SET provider_diagnostics=JSON_SET(COALESCE(provider_diagnostics,JSON_OBJECT()),?,CAST(? AS JSON))
+            WHERE version_id=?', ["\$.{$kind}_$operation", jsonValue(adminCatalogDiagnostic($outcome, $response)), $version]);
+    }
+}
+
 function adminCatalogFindPaddleResource(string $resource, string $kind, array $filter, string $key,
-    string $prefix, array $settings, callable $request): ?string
+    string $prefix, array $settings, callable $request, ?int $version = null): ?string
 {
     $matches = [];
+    $cursors = [];
     $cursor = null;
     for ($page = 0; $page < 25; $page++) {
         $params = $filter + ['status' => 'active,archived', 'per_page' => 100];
         if ($cursor !== null) {
             $params['after'] = $cursor;
         }
-        [$status, $payload] = $request($resource . '?' . http_build_query($params), $settings, null, 5000);
-        if ($status !== 200 || !is_array($payload['data'] ?? null)) {
+        $response = $request($resource . '?' . http_build_query($params), $settings, null, 5000);
+        [$status, $payload] = $response;
+        if ($status !== 200) {
+            adminCatalogRecordDiagnostic($version, $kind, 'lookup', 'incomplete', $response);
             throw adminCatalogPaddleError($status, $payload, "$kind.read");
         }
-        foreach ($payload['data'] as $row) {
-            if (($row['custom_data']['quotes_catalog_sync'] ?? null) === $key && paddleSandboxId($row['id'] ?? null, $prefix)) {
-                $matches[] = $row['id'];
-            }
-        }
-        if (($payload['meta']['pagination']['has_more'] ?? false) === false) {
-            if (count($matches) > 1) {
-                throw new InputError("Multiple tagged Paddle Sandbox $kind resources were found. Review them before retrying.", 503);
-            }
-            return $matches[0] ?? null;
-        }
-        parse_str((string) parse_url($payload['meta']['pagination']['next'] ?? '', PHP_URL_QUERY), $next);
-        if (!paddleSandboxId($next['after'] ?? null, $prefix) || ($next['after'] ?? null) === $cursor) {
+        $rows = $payload['data'] ?? null;
+        $pagination = $payload['meta']['pagination'] ?? null;
+        if (!is_array($rows) || !array_is_list($rows) || !is_bool($pagination['has_more'] ?? null)) {
             break;
         }
-        $cursor = $next['after'];
+        foreach ($rows as $row) {
+            if (!is_array($row) || !paddleSandboxId($row['id'] ?? null, $prefix)) {
+                break 2;
+            }
+            if (($row['custom_data']['quotes_catalog_sync'] ?? null) === $key) {
+                $matches[$row['id']] = true;
+            }
+        }
+        if (count($matches) > 1) {
+            adminCatalogRecordDiagnostic($version, $kind, 'lookup', 'conflicting', $response);
+            throw new InputError("Multiple tagged Paddle Sandbox $kind resources were found. Review them before retrying.", 503);
+        }
+        if (!$pagination['has_more']) {
+            adminCatalogRecordDiagnostic($version, $kind, 'lookup', $matches ? 'matched' : 'absent', $response);
+            return array_key_first($matches);
+        }
+        $nextUrl = $pagination['next'] ?? null;
+        if (!is_string($nextUrl)) {
+            break;
+        }
+        parse_str((string) parse_url($nextUrl, PHP_URL_QUERY), $next);
+        $cursor = $next['after'] ?? null;
+        if (!paddleSandboxId($cursor, $prefix) || isset($cursors[$cursor])) {
+            break;
+        }
+        $cursors[$cursor] = true;
     }
+    adminCatalogRecordDiagnostic($version, $kind, 'lookup', 'incomplete', $response);
     throw new InputError("Paddle Sandbox $kind reconciliation did not finish. Retry the same draft.", 503);
 }
 
-function adminCatalogPaddleRead(string $path, string $permission, array $settings, callable $request): array
+function adminCatalogPaddleRead(string $path, string $permission, array $settings, callable $request, ?int $version = null): array
 {
-    [$status, $payload] = $request($path, $settings, null, 5000);
-    if ($status !== 200 || !is_array($payload['data'] ?? null)) {
+    $response = $request($path, $settings, null, 5000);
+    [$status, $payload] = $response;
+    $kind = explode('.', $permission, 2)[0];
+    $received = $status === 200 && is_array($payload['data'] ?? null);
+    adminCatalogRecordDiagnostic($version, $kind, 'read', $received ? 'received' : 'unavailable', $response);
+    if (!$received) {
         throw adminCatalogPaddleError($status, $payload, $permission);
     }
     return $payload['data'];
 }
 
+
 function adminCatalogPaddleError(int $status, array $payload, string $permission): InputError
 {
-    $code = $payload['error']['code'] ?? '';
-    $reason = is_string($code) && preg_match('/\A[a-z0-9_]{1,64}\z/D', $code) ? " ($code)" : '';
+    $code = adminCatalogDiagnostic('error', [$status, $payload])['error_code'];
+    $reason = $code === null ? '' : " ($code)";
     if ($status === 401 || $status === 403) {
         return new InputError("Paddle Sandbox returned HTTP $status$reason. Check the Sandbox key and $permission permission.", 503);
     }

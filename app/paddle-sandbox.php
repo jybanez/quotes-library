@@ -271,7 +271,7 @@ function paddleCommerceRequest(string $environment, string $path, array $setting
     }
     $body = curl_exec($curl);
     $payload = is_string($body) ? json_decode($body, true) : null;
-    return [(int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE), is_array($payload) ? $payload : []];
+    return [(int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE), is_array($payload) ? $payload : [], curl_errno($curl)];
 }
 
 function paddleSandboxRead(string $kind, string $id, array $settings, int $timeout = 1800): array
