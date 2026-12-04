@@ -261,8 +261,6 @@ if ($canonical !== null) {
         'authors' => 'Browse the authors in the Quotes Library and explore their quotes by source work.',
         'api-manual' => 'Learn how to create API keys and use the Quotes Library API to retrieve and verify catalog releases.',
         'pricing' => 'Compare Free, Plus, and Pro plans for Quotes Library.',
-        'member-profile' => 'Browse published quote collections by ' . $title . '.',
-        'public-collections' => 'Discover published quote collections from Quotes Library members.',
         'pricing-detail' => 'Explore what comes with ' . $title . ' on Quotes Library.',
         'about' => 'Learn about Quotes Library and its place in The Lyken Initiative.',
         'privacy' => 'Learn how Quotes Library handles account information, Google sign-in data, and privacy requests.',
