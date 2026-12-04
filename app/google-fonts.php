@@ -92,13 +92,18 @@ function googleFontFamilies(?string $family = null): array
     return $families;
 }
 
-function googleFontCatalog(): array
+function googleFontCatalog(int $userId): array
 {
-    return array_values(array_map(static fn(array $font): array => [
-        'family' => $font['family'],
-        'version' => $font['version'],
-        'styles' => array_map('strval', array_keys($font['styles'])),
-    ], googleFontFamilies()));
+    $imported = customerImportedGoogleFontStyles($userId);
+    $catalog = [];
+    foreach (googleFontFamilies() as $font) {
+        $styles = array_map('strval', array_keys($font['styles']));
+        $available = array_values(array_diff($styles, $imported[$font['family']] ?? []));
+        if ($available !== []) {
+            $catalog[] = ['family' => $font['family'], 'version' => $font['version'], 'styles' => $available];
+        }
+    }
+    return $catalog;
 }
 
 function googleFontSelection(array $selection): array

@@ -274,7 +274,7 @@ function dispatch(string $action, ?array $user): never
             'customer-font-file' => serveCustomerFont($customerId, positiveId($_GET['id'] ?? null)),
             'customer-font-add' => reply(addCustomerFont($customerId), 201),
             'customer-font-delete' => reply(deleteCustomerFont($customerId, positiveId($_POST['id'] ?? null))),
-            'customer-font-google-catalog' => reply(['families' => googleFontCatalog()]),
+            'customer-font-google-catalog' => reply(['families' => googleFontCatalog($customerId)]),
             'customer-font-google-preview' => serveGoogleFontPreview($_GET),
             'customer-font-google-import' => reply(importGoogleFont($customerId, $_POST), 201),
         };
