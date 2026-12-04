@@ -224,9 +224,13 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
     updateEmpty();
     upload.disabled = library.storage.limitBytes === 0;
     upload.addEventListener('click', () => picker.click());
-    picker.addEventListener('change', async () => {
+    picker.addEventListener('change', () => {
         const files = Array.from(picker.files);
         picker.value = '';
+        void uploadFiles(files);
+    });
+
+    async function uploadFiles(files) {
         if (!files.length) return;
         upload.disabled = true;
         status.textContent = '';
@@ -271,7 +275,9 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
             gallery.removeAttribute('aria-busy');
             upload.disabled = false;
         }
-    });
+    }
+
+    return { uploadFiles };
 }
 
 export async function openSavedImages() {
