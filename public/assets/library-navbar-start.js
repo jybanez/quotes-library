@@ -2,7 +2,7 @@ import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=registratio
 import { mountQuoteEngagement } from './quote-engagement.js?v=13';
 import { updateQuotationLockup } from './quotation-brand.js?v=835.3';
 import { openQuoteCollectionPicker } from './quote-collections.js?v=5';
-import { mountQuoteImageIcon, openQuoteImageEditor } from './quote-image-editor.js?v=24';
+import { mountQuoteImageIcon, openQuoteImageEditor } from './quote-image-editor.js?v=25';
 
 const navbar = document.querySelector('[data-library-navbar]');
 const feedback = document.querySelector('#auth-feedback');
@@ -62,7 +62,9 @@ try {
                 mountQuoteEngagement(main);
             }
             if (currentPricing) {
-                pricing.querySelector('.pricing-comparison').open = currentPricing.querySelector('.pricing-comparison').open;
+                const comparison = pricing.querySelector('.pricing-comparison');
+                const previousComparison = currentPricing.querySelector('.pricing-comparison');
+                if (comparison && previousComparison) comparison.open = previousComparison.open;
                 currentPricing.replaceWith(pricing);
                 if (trigger?.dataset.pricingBilling) {
                     return () => { location.assign(trigger.dataset.pricingBilling); };

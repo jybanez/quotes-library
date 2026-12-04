@@ -2,7 +2,8 @@ import { prepareHelpers } from './helpers-ui.js?v=535.2';
 import { quoteImageRegions, renderQuoteImage } from './quote-image-canvas.js?v=5';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
-import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary } from './customer-image-library.js?v=5';
+import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary } from './customer-image-library.js?v=8';
+import { imageSourceButtons, mountDriveImagePicker } from './drive-image-picker.js?v=1';
 
 let opening = false;
 const shareLabel = 'Share PNG';
@@ -29,7 +30,7 @@ function editorContent(createIcon) {
         <form class="quote-image-settings" aria-label="Image settings">
             <fieldset data-background-settings>
                 <legend>Background</legend>
-                ${imagePickerFields('Upload backgrounds')}
+                ${imagePickerFields('Upload')}
                 <label>Horizontal crop <input type="range" name="cropX" min="0" max="100" value="50"></label>
                 <label>Vertical crop <input type="range" name="cropY" min="0" max="100" value="50"></label>
                 <label>Background shade <input type="range" name="shade" min="0" max="85" value="59"></label>
@@ -92,7 +93,7 @@ function editorContent(createIcon) {
             </fieldset>
             <fieldset data-branding-settings class="quote-image-icon-options">
                 <legend>Branding</legend>
-                ${imagePickerFields('Upload icons')}
+                ${imagePickerFields('Upload')}
                 <label>Domain or brand
                     <input class="ui-input" type="text" name="brand" maxlength="120">
                 </label>
@@ -409,10 +410,19 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert)
         preview.update();
     }
 
-    mountImagePicker(form.querySelector('[data-background-settings]'), library, 'background',
+    const backgroundFields = form.querySelector('[data-background-settings]');
+    const brandingFields = form.querySelector('[data-branding-settings]');
+    const backgroundSource = imageSourceButtons(backgroundFields, createIcon, 'background images');
+    const brandingSource = imageSourceButtons(brandingFields, createIcon, 'branding icons');
+    backgroundSource.imagePicker = mountImagePicker(backgroundFields, library, 'background',
         [[quote.scene, 'Category scene']], categoryImage, image => { background = image; redraw(); });
-    mountImagePicker(form.querySelector('[data-branding-settings]'), library, 'icon',
+    brandingSource.imagePicker = mountImagePicker(brandingFields, library, 'icon',
         [[quotationIcon, 'App icon'], [null, 'No icon']], appIcon, image => { brandIcon = image; redraw(); });
+    const shell = document.createElement('div');
+    shell.className = 'quote-image-editor-shell';
+    shell.append(content);
+    mountDriveImagePicker(shell, content, library, quote.driveImageImport === true,
+        [backgroundSource, brandingSource], 'Back to quote card');
     redraw();
     form.addEventListener('submit', event => event.preventDefault());
     form.addEventListener('input', event => {
@@ -420,7 +430,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert)
     });
 
     return {
-        content,
+        content: shell,
         bindExportButtons(download, share, copy) {
             downloadButton = download;
             shareButton = share;

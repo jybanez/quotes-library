@@ -217,7 +217,7 @@ function quotesGoogleReturn(mixed $value): string
         return '/';
     }
     $path = explode('?', $value, 2)[0];
-    return in_array($path, ['/', '/pricing/', '/api-manual/', '/privacy/', '/terms/', '/dashboard/'], true)
+    return in_array($path, ['/', '/pricing/', '/pricing/free/', '/pricing/plus/', '/pricing/pro/', '/api-manual/', '/privacy/', '/terms/', '/dashboard/'], true)
         || preg_match('#\A/library(?:/|/[a-zA-Z0-9/_-]+)?\z#D', $path) ? $value : '/';
 }
 

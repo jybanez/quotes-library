@@ -268,7 +268,10 @@ function dispatch(string $action, ?array $user): never
             throw new InputError('Downloading quote images requires the Pro plan.', 403);
         }
         $id = positiveId($_GET['quote_id'] ?? null);
-        reply(transaction(static fn(): array => webQuoteImageEditor(customerActivityScope(), $id)));
+        $editor = transaction(static fn(): array => webQuoteImageEditor(customerActivityScope(), $id));
+        require_once __DIR__ . '/drive-music-import.php';
+        $editor['driveImageImport'] = driveMusicImportConfigForUser($user) !== null;
+        reply($editor);
     }
     if ($action === 'quote-collection-list' || $action === 'quote-collection-save') {
         if ($user['role'] !== 'customer') {

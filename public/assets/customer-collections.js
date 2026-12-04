@@ -1,7 +1,9 @@
 import { el } from './office-form.js';
 import { bindCollectionOrdering } from './collection-ordering.js?v=3';
 import { uploadAccountTrack } from './fullscreen-music.js?v=18';
-import { imagePickerFields, mountImagePicker, openImageLibrary } from './customer-image-library.js?v=7';
+import { imagePickerFields, mountImagePicker, openImageLibrary } from './customer-image-library.js?v=8';
+
+import { imageSourceButtons, mountDriveImagePicker } from './drive-image-picker.js?v=1';
 
 export async function mountCustomerCollections(root, uiLoader, showError) {
     const [createFormModal, createInlineText, createModal, createSearch, createEmpty, { createIcon }, createToast] = await Promise.all([
@@ -70,7 +72,9 @@ export async function mountCustomerCollections(root, uiLoader, showError) {
             const [collection, library] = await Promise.all([request({ signal: lifetime.signal }), openImageLibrary(lifetime.signal)]);
             const content = el('div', null, 'customer-collection-dialog');
             const fields = el('div');
-            fields.innerHTML = imagePickerFields('Upload backgrounds');
+            fields.innerHTML = imagePickerFields('Upload');
+            const coverSource = imageSourceButtons(fields, createIcon, 'cover images', { above: true });
+            const { upload } = coverSource;
             const usage = el('p', null, 'customer-byline');
             library.mountUsage(usage);
             const error = el('p', null, 'form-error');
@@ -78,15 +82,19 @@ export async function mountCustomerCollections(root, uiLoader, showError) {
             content.append(el('p', 'The cover appears on collection cards and pages. Anyone with a published link can see it. Slideshow quotes keep their own artwork.'),
                 fields, usage, error);
             let selectedId = collection.cover_image_id;
-            mountImagePicker(fields, library, 'background', [['', 'Default cover']], null, (_image, id) => {
+            coverSource.imagePicker = mountImagePicker(fields, library, 'background', [['', 'Default cover']], null, (_image, id) => {
                 selectedId = id ?? null;
             }, { selectedId, allowDeletion: false, loadFullImage: false });
+            const choosingDrive = mountDriveImagePicker(content, fields, library,
+                root.hasAttribute('data-drive-cover-import'), [coverSource], 'Back to covers');
 
             modal = createModal({
                 title: 'Edit collection cover', content, workspaceBridge: false, autoBusy: true,
+                className: 'customer-cover-modal',
                 actions: [
                     { id: 'cancel', label: 'Cancel' },
                     { id: 'save', label: 'Save cover', variant: 'primary', async onClick() {
+                        if (choosingDrive() || (upload.disabled && library.storage.limitBytes > 0)) return false;
                         try {
                             const result = await request({ intent: 'cover', values: { image_id: selectedId ?? '' } });
                             const cover = root.querySelector('[data-collection-cover]');

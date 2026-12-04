@@ -3,8 +3,10 @@ $collection = $collectionPage['collection'];
 $rows = $collectionPage['rows'];
 $path = customerCollectionPath($collection === null ? null : (int) $collection['id']);
 $searchPath = $path;
+require_once dirname(__DIR__) . '/drive-music-import.php';
+$driveCover = $collection !== null && driveMusicImportConfigForUser($user ?? null) !== null;
 ?>
-<section data-customer-collections data-collection-path="<?= e($path) ?>" data-page="<?= $customerPage ?>">
+<section data-customer-collections data-collection-path="<?= e($path) ?>" data-page="<?= $customerPage ?>"<?= $driveCover ? ' data-drive-cover-import' : '' ?>>
     <?php if ($collectionPage['errorMessage'] !== ''): ?><p class="form-error" role="alert"><?= e($collectionPage['errorMessage']) ?></p><?php endif ?>
     <?php if ($collection): ?>
         <a class="customer-collections-back" href="<?= e(customerCollectionPath()) ?>">‹ All collections</a>

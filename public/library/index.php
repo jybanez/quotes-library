@@ -39,9 +39,11 @@ try {
     $sitemapRequest = in_array($path, ['/sitemap.xml', '/sitemap.php'], true);
     $manualPage = defined('QUOTES_API_MANUAL_PAGE');
     $pricingPage = defined('QUOTES_PRICING_PAGE');
+    $pricingDetail = defined('QUOTES_PRICING_DETAIL') ? QUOTES_PRICING_DETAIL : null;
     $aboutPage = defined('QUOTES_ABOUT_PAGE');
     $legalPage = defined('QUOTES_LEGAL_PAGE') ? QUOTES_LEGAL_PAGE : null;
     $staticPath = match (true) {
+        $pricingDetail !== null => '/pricing/' . $pricingDetail . '/',
         $pricingPage => '/pricing/',
         $manualPage => '/api-manual/',
         $aboutPage => '/about/',
@@ -269,7 +271,17 @@ try {
     }
 
     if ($pricingPage) {
-        $section = 'pricing';
+        $section = $pricingDetail === null ? 'pricing' : 'pricing-detail';
+        $pricingCatalog = customerPublicPricingCatalog();
+        $detailPlans = commercePlanDetailProducts();
+        $title = 'Pricing';
+        if ($pricingDetail !== null) {
+            $detailId = $detailPlans[$pricingDetail] ?? null;
+            if (!isset($pricingCatalog['labels'][$detailId])) {
+                throw new InputError('Plan not found.', 404);
+            }
+            $title = $pricingCatalog['labels'][$detailId];
+        }
         $pricingSandbox = null;
         if (!$fragment && ($scope['visitor']['role'] ?? null) === 'customer'
             && customerPlan((int) $scope['visitor']['id']) === 'free') {
@@ -280,9 +292,10 @@ try {
                 header('Content-Security-Policy: ' . $libraryPolicy . paddleSandboxOverlayPolicy());
             }
         }
-        $title = 'Pricing';
         $canonicalPath = $staticPath;
         $monthlyPrices = customerApprovedMonthlyPrices();
+        $visitor = $scope['visitor'] ?? null;
+        require $root . '/app/views/pricing-data.php';
     } elseif ($manualPage) {
         require $root . '/app/customer-manual.php';
         $manualHtml = customerManual();
@@ -511,6 +524,13 @@ try {
         }
     } else {
         throw new InputError('Page not found.', 404);
+    }
+    if ($section === 'home' && $category === null && !empty($scope['website']) && !$scope['preview']) {
+        $pricingLabels = customerPublicPricingCatalog()['labels'];
+        $homePlanLabels = [];
+        foreach (commercePlanDetailProducts() as $tier => $productId) {
+            if (isset($pricingLabels[$productId])) $homePlanLabels[$tier] = $pricingLabels[$productId];
+        }
     }
     if ($staticPath === null && !$shell) {
         $categories = array_column(categoryList($libraryDb), 'label', 'id');

@@ -211,6 +211,11 @@ body[data-access="customer"] .workspace{max-width:1220px}
 .customer-collection-dialog input{width:100%;min-width:0}
 .customer-collection-dialog .form-error{color:var(--ui-danger)}
 .customer-collection-dialog .form-error:empty{display:none}
+.customer-cover-modal .image-source-toolbar{margin-bottom:10px}
+.customer-cover-modal:has(.image-drive-chooser:not([hidden])) .ui-modal-footer{display:none}
+@media(min-width:640px){
+    .customer-cover-modal:has(.image-drive-chooser:not([hidden])) .ui-modal{width:min(94vw,860px)}
+}
 .customer-playback-option{display:flex;align-items:center;gap:8px}
 .customer-playback-option input{width:auto;accent-color:#5232ab}
 .customer-playback-interval{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}

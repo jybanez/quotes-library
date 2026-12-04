@@ -101,6 +101,23 @@ function commerceDefaultPlanId(): ?string
     return $id === false ? null : $id;
 }
 
+function commercePlanDetailProducts(): array
+{
+    $plans = [];
+    $free = commerceDefaultPlanId();
+    if ($free !== null) $plans['free'] = $free;
+
+    // The first version identifies the original tier even when its catalog label is edited.
+    foreach (query("SELECT CAST(p.id AS CHAR) AS product_id, LOWER(TRIM(v.label)) AS tier
+        FROM commerce_products p JOIN commerce_product_versions v
+            ON v.id = (SELECT MIN(first_version.id) FROM commerce_product_versions first_version WHERE first_version.product_id = p.id)
+        WHERE p.kind = 'subscription' AND NOT p.is_default_free AND LOWER(TRIM(v.label)) IN ('plus', 'pro')
+        ORDER BY p.id") as $plan) {
+        $plans[$plan['tier']] ??= $plan['product_id'];
+    }
+    return $plans;
+}
+
 function commerceProductCopy(?array $record): array
 {
     return ['caption' => $record['caption'] ?? '', 'summary' => $record['summary'] ?? '', 'details' => $record['details'] ?? ''];

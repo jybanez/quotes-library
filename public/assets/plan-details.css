@@ -1,0 +1,135 @@
+.pricing-plan-details-link {
+    display: inline-block;
+    margin-block: .15rem .65rem;
+    font-weight: 650;
+}
+.plan-detail {
+    --plan-surface: #f8f3ee;
+    --plan-ink: #261a34;
+    --plan-line: #e4dbe8;
+    --plan-accent: #4f32b1;
+}
+.plan-detail-nav {
+    display: flex;
+    justify-content: flex-end;
+    padding-block: .8rem;
+    font-weight: 650;
+}
+.plan-detail-hero {
+    background: var(--plan-surface);
+    color: var(--plan-ink);
+    border-block: 1px solid var(--plan-line);
+}
+.plan-detail-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+    align-items: center;
+    gap: clamp(1.25rem, 4vw, 3.5rem);
+    padding-block: clamp(1.5rem, 4vw, 3.5rem);
+}
+.plan-detail-layout--pro {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+}
+.plan-detail-name {
+    color: var(--plan-accent);
+    font-weight: 750;
+    margin: 0 0 .6rem;
+}
+.plan-detail-intro h1 {
+    font: 500 clamp(2.1rem, 4.6vw, 4.15rem)/1.04 Georgia, serif;
+    letter-spacing: -.035em;
+    max-width: 16ch;
+    margin: 0;
+}
+.plan-detail-layout--pro h1 {
+    max-width: 26ch;
+}
+.plan-detail-lead {
+    max-width: 46ch;
+    margin: 1rem 0;
+    line-height: 1.55;
+}
+.plan-detail-layout--pro .plan-detail-lead { max-width: 66ch; }
+.plan-detail-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .6rem;
+}
+.plan-detail-actions > .pricing-price,
+.plan-detail-actions > .plan-detail-test {
+    flex-basis: 100%;
+    margin: 0;
+}
+.plan-detail-test { font-size: .875rem; }
+.plan-detail-actions .pricing-plan-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+.plan-detail-actions .pricing-plan-actions:empty { display: none; }
+.plan-detail-actions .pricing-plan-action { width: auto; }
+.plan-detail-actions .pricing-plan-state { padding-inline: .8rem; }
+.plan-detail-media figure { margin: 0; min-width: 0; }
+.plan-detail-photo { position: relative; }
+.plan-detail-media img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: .7rem;
+}
+.plan-detail-media picture { display: block; }
+.plan-detail-media figcaption { margin-block-start: .55rem; font-size: .9rem; }
+.plan-detail-media .plan-detail-example {
+    position: absolute;
+    bottom: .85rem;
+    left: .85rem;
+    right: .85rem;
+    max-width: 23rem;
+    padding: .65rem .9rem;
+    border: 1px solid var(--plan-line);
+    border-radius: .55rem;
+    background: #fff;
+    color: var(--plan-ink);
+    box-shadow: 0 8px 18px #251b3433;
+}
+.plan-detail-media .plan-detail-example--mini {
+    background: #261a39;
+    border-color: #504264;
+    color: #fff;
+}
+.plan-detail-example blockquote, .plan-detail-example p { margin: .2rem 0; }
+.plan-detail-example small { display: block; font-size: .82em; }
+.plan-detail-layout--pro .plan-detail-media {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: clamp(1rem, 3vw, 2.5rem);
+    align-items: center;
+}
+.plan-detail-features, .plan-detail-journal {
+    display: grid;
+    gap: 1rem;
+    padding-block: clamp(1.5rem, 4vw, 3rem);
+}
+.plan-detail-features { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.plan-detail-journal { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; }
+.plan-detail-features article, .plan-detail-journal ol {
+    padding: 1.15rem;
+    border: 1px solid var(--plan-line);
+    background: var(--ui-bg-soft, #fff);
+    border-radius: .7rem;
+}
+.plan-detail-journal ol { padding-inline-start: 2.3rem; }
+.plan-detail-journal li + li { margin-block-start: .55rem; }
+.plan-detail-journal p { margin-block-end: .85rem; }
+.plan-detail-features h2, .plan-detail-journal h2 { margin: 0 0 .5rem; }
+.plan-detail-features h2 { font-size: 1.12rem; }
+.plan-detail-features p { margin: 0; }
+@media (max-width: 690px) {
+    .plan-detail-layout, .plan-detail-layout--pro .plan-detail-media,
+    .plan-detail-features, .plan-detail-journal { grid-template-columns: minmax(0, 1fr); }
+    .plan-detail-intro h1 { max-width: 22ch; }
+    .plan-detail-media .plan-detail-example { position: static; max-width: none; box-shadow: none; }
+}

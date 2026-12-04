@@ -32,6 +32,8 @@
     </div>
 <?php elseif ($section === 'pricing'): ?>
     <?php require __DIR__ . '/customer-pricing.php'; ?>
+<?php elseif ($section === 'pricing-detail'): ?>
+    <?php require __DIR__ . '/pricing-detail.php'; ?>
 <?php elseif ($section === 'about'): ?>
     <div class="wrap page">
         <header class="api-manual-heading">
@@ -216,7 +218,7 @@
             <?php endforeach ?>
         </div>
     </section>
-    <?php if ($compactHome && !$scope['preview']): ?>
+    <?php if ($compactHome && !$scope['preview'] && (isset($homePlanLabels['plus']) || isset($homePlanLabels['pro']))): ?>
         <?php require __DIR__ . '/home-make-it-yours.php'; ?>
     <?php endif ?>
     <?php endif ?>
