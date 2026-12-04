@@ -10,6 +10,11 @@
     background: transparent;
     color: inherit;
 }
+.quotes-navbar .quotes-navbar-search svg.ui-icon {
+    inline-size: 28px;
+    block-size: 28px;
+    fill: none;
+}
 .quotes-navbar .quotes-navbar-search:hover { background: var(--ui-bg-soft); color: var(--ui-accent); }
 .has-library-search:not(.quotes-navbar-customer) .ui-navbar-actions { order: -1; }
 
