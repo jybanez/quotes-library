@@ -1,3 +1,16 @@
+@font-face {
+    font-family: "Quote Card Lora";
+    src: url("./quote-card-fonts/lora.ttf") format("truetype");
+    font-style: normal;
+    font-weight: 400 700;
+}
+@font-face {
+    font-family: "Quote Card Inter";
+    src: url("./quote-card-fonts/inter.ttf") format("truetype");
+    font-style: normal;
+    font-weight: 100 900;
+}
+
 .quote-controls .quote-card-create.button{
   width:46px;padding:0;background:#1a2444;color:#fff;border-color:#b9afd7
 }

@@ -325,7 +325,7 @@ if ($canonical !== null) {
         <link rel="stylesheet" href="/assets/collection-cover.css?v=1">
     <?php endif ?>
     <?php if ($navbarConfig['search']): ?><link rel="stylesheet" href="/assets/public-search.css?v=1"><?php endif ?>
-    <script type="module" src="/assets/library-navbar-start.js?v=account.75-search"></script>
+    <script type="module" src="/assets/library-navbar-start.js?v=account.77-typography"></script>
     <script type="module" src="/assets/public-library.js?v=548.53"></script>
     <?php if (isset($pricingSandbox)): ?><script defer src="/assets/paddle-sandbox.js?v=12"></script><?php endif ?>
     <?php if ($section === 'collection'): ?><script type="module" src="/assets/collection-slideshow.js?v=9"></script><?php endif ?>

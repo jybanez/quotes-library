@@ -105,12 +105,15 @@ function drawQuoteContent(context, quote, settings, width, height, imageEdge) {
     let wordsFont;
     let creditsFont;
     let wordsStep;
+    let wordsSize;
+    let creditSize;
     let creditsStep;
     let blockHeight;
     for (let size = Math.floor(imageEdge * 0.073); size >= 10; size -= 2) {
-        wordsFont = `bold ${size}px Georgia, serif`;
-        const creditSize = Math.max(12, Math.round(size * 0.40));
-        creditsFont = `500 ${creditSize}px "Segoe UI", Arial, sans-serif`;
+        wordsSize = size;
+        wordsFont = `bold ${size}px ${settings.quoteFont}`;
+        creditSize = Math.max(12, Math.round(size * 0.40));
+        creditsFont = `500 ${creditSize}px ${settings.attributionFont}`;
         wordsStep = size * 1.23;
         creditsStep = creditSize * 1.42;
         context.font = wordsFont;
@@ -127,22 +130,36 @@ function drawQuoteContent(context, quote, settings, width, height, imageEdge) {
     }
 
     const textX = { left: margin, center: width / 2, right: width - margin }[settings.align];
-    let y = { top: textTop, center: textTop + (textHeight - blockHeight) / 2, bottom: textBottom - blockHeight }[settings.position];
+    const y = { top: textTop, center: textTop + (textHeight - blockHeight) / 2, bottom: textBottom - blockHeight }[settings.position];
     context.textAlign = settings.align;
     context.textBaseline = 'top';
     context.font = wordsFont;
     context.fillStyle = '#fff';
-    for (const line of words) {
-        context.fillText(line, textX, y);
-        y += wordsStep;
-    }
-    y += gap;
+    const creditY = drawTextLines(context, words, textX, y, wordsStep, wordsSize, settings.effect);
+
     context.font = creditsFont;
     context.fillStyle = '#f1eaff';
-    for (const line of credits) {
-        context.fillText(line, textX, y);
-        y += creditsStep;
+    drawTextLines(context, credits, textX, creditY + gap, creditsStep, creditSize, settings.effect);
+}
+
+function drawTextLines(context, lines, x, y, step, size, effect) {
+    context.save();
+    if (effect === 'shadow') {
+        context.shadowColor = 'rgba(16, 21, 42, 0.9)';
+        context.shadowBlur = Math.max(2, size * 0.16);
+        context.shadowOffsetY = Math.max(1, size * 0.04);
+    } else if (effect === 'outline') {
+        context.strokeStyle = '#10152a';
+        context.lineWidth = Math.max(1.5, size * 0.08);
+        context.lineJoin = 'round';
     }
+    for (const line of lines) {
+        if (effect === 'outline') context.strokeText(line, x, y);
+        context.fillText(line, x, y);
+        y += step;
+    }
+    context.restore();
+    return y;
 }
 
 export function renderQuoteImage(canvas, quote, background, settings, regions) {
