@@ -19,7 +19,7 @@ const reportError = (message, retry) => showAuthFeedback(feedback, message, retr
 
 try {
     const config = JSON.parse(navbar.dataset.libraryNavbar);
-    const { mountLibraryNavbar } = await import('./library-navbar.js?v=835.35');
+    const { mountLibraryNavbar } = await import('./library-navbar.js?v=835.36-member-profile');
     let openAuth;
     let navbarInstance = await mountLibraryNavbar(navbar, config, (...args) => openAuth?.(...args), reportError);
     new ResizeObserver(() => {
@@ -60,6 +60,12 @@ try {
             if (currentQuote) {
                 currentQuote.replaceWith(quote);
                 mountQuoteEngagement(main);
+            }
+            const refreshedLikes = new Map([...page.querySelectorAll('[data-collection-like]')]
+                .map(control => [control.dataset.collectionLike, control]));
+            for (const control of main.querySelectorAll('[data-collection-like]')) {
+                const refreshed = refreshedLikes.get(control.dataset.collectionLike);
+                if (refreshed) control.replaceWith(refreshed.cloneNode(true));
             }
             if (currentPricing) {
                 const comparison = pricing.querySelector('.pricing-comparison');

@@ -1,6 +1,6 @@
 import { prepareHelpers } from './helpers-ui.js?v=535.2';
 import { quotationNavbarBrand } from './quotation-brand.js?v=835.3';
-import { accountMenu } from './account-menu.js?v=25';
+import { accountMenu } from './account-menu.js?v=26-member-profile';
 
 function link(label, href) {
     if (typeof href !== 'string' || !href) throw new Error('Missing Navbar route for ' + label + '.');
@@ -93,11 +93,14 @@ export async function mountLibraryNavbar(header, config, openAuth, reportError, 
     const links = new Map([
         ['discover', link('Discover', config.home)],
         ['authors', link('Authors', config.authors)],
+        ...(config.collections ? [['public-collections', link('Collections', config.collections)]] : []),
     ]);
     const authorSection = ['author', 'authors'].includes(config.section);
     const usesNavbarItems = Boolean(config.customerMenu || config.adminMenu);
-    const current = ['api-manual', 'dashboard', 'pricing'].includes(config.section) ? null : (authorSection ? 'authors' : 'discover');
-    const exactPage = ['home', 'authors'].includes(config.section);
+    const current = ['public-collections', 'collection', 'collection-player'].includes(config.section) ? 'public-collections'
+        : ['api-manual', 'dashboard', 'pricing', 'pricing-detail', 'member-profile'].includes(config.section) ? null
+        : authorSection ? 'authors' : 'discover';
+    const exactPage = ['home', 'authors', 'public-collections'].includes(config.section);
     links.get(current)?.setAttribute('aria-current', exactPage ? 'page' : 'location');
     primary.append(...links.values());
 

@@ -3,11 +3,11 @@ import { renderReport, loadBatchHistory, openReview, openManual } from './workfl
 import { startPublisherPreview } from './publisher-preview.js?v=557.2';
 import { startCustomerKeys } from './customer-keys.js?v=535';
 import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=registration.14';
-import { mountLibraryNavbar } from './library-navbar.js?v=835.34';
+import { mountLibraryNavbar } from './library-navbar.js?v=835.36-member-profile';
 import { mountReflectionReports } from './reflection-reports.js?v=1';
 import { mountNotificationTimeline } from './customer-area.js?v=5';
 import { mountMyReflections } from './quote-engagement.js?v=13';
-import { mountCustomerCollections } from './customer-collections.js?v=26';
+import { mountCustomerCollections } from './customer-collections.js?v=27-member-profile';
 import { mountAdminEditors } from './admin-area.js?v=53';
 
 const find = selector => document.querySelector(selector);
@@ -45,6 +45,7 @@ async function start() {
     const profile = access === 'guest' ? null : {
         name: accountName, email: accountEmail, dashboard: '/dashboard/', avatarVersion: accountAvatarVersion, plan: accountPlan,
         googleConnection: document.body.dataset.accountGoogleConnection,
+        memberProfile: access === 'customer',
         canUpgrade: document.body.dataset.accountCanUpgrade === '1',
         canManageSubscription: document.body.dataset.accountCanManageSubscription === '1',
         mediaQuotaBytes: accountMediaQuotaBytes === undefined ? null : Number(accountMediaQuotaBytes),
