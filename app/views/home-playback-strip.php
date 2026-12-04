@@ -15,6 +15,7 @@
                 <?php $playbackIcon = 'fullscreen'; require __DIR__ . '/quote-playback-icon.php'; ?>
                 <span>Watch fullscreen</span>
             </button>
+            <a class="ui-button" href="/pricing/free/">Explore Free</a>
         </div>
     </div>
 </section>

@@ -32,6 +32,8 @@
     </div>
 <?php elseif ($section === 'pricing'): ?>
     <?php require __DIR__ . '/customer-pricing.php'; ?>
+<?php elseif ($section === 'pricing-detail'): ?>
+    <?php require __DIR__ . '/pricing-detail.php'; ?>
 <?php elseif ($section === 'about'): ?>
     <div class="wrap page">
         <header class="api-manual-heading">

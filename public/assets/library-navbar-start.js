@@ -62,7 +62,9 @@ try {
                 mountQuoteEngagement(main);
             }
             if (currentPricing) {
-                pricing.querySelector('.pricing-comparison').open = currentPricing.querySelector('.pricing-comparison').open;
+                const comparison = pricing.querySelector('.pricing-comparison');
+                const previousComparison = currentPricing.querySelector('.pricing-comparison');
+                if (comparison && previousComparison) comparison.open = previousComparison.open;
                 currentPricing.replaceWith(pricing);
                 if (trigger?.dataset.pricingBilling) {
                     return () => { location.assign(trigger.dataset.pricingBilling); };

@@ -1,83 +1,5 @@
-<?php
-$pricingCustomerId = ($visitor['role'] ?? null) === 'customer' ? (int) $visitor['id'] : null;
-$currentPlan = $pricingCustomerId === null ? null : customerPlan($pricingCustomerId);
-$billingPath = '/dashboard/?section=billing';
-$renderCopy = static function (array $copy, string $label): void { ?>
-    <?php if ($copy['caption'] !== ''): ?><p class="pricing-plan-caption"><?= webE($copy['caption']) ?></p><?php endif ?>
-    <?php if ($copy['summary'] !== ''): ?><p class="pricing-copy-summary"><?= webE($copy['summary']) ?></p><?php endif ?>
-    <?php if ($copy['details'] !== ''): ?>
-        <details class="pricing-copy-details">
-            <summary>Details<span class="sr"> about <?= webE($label) ?></span></summary>
-            <p><?= webE($copy['details']) ?></p>
-        </details>
-    <?php endif ?>
-<?php };
-$settings = paddleSandboxSettings();
-$sandboxPricing = $settings !== null && paddleSandboxRequestOriginMatches($settings);
-$pricingCountry = $sandboxPricing ? commercePricingCountry($_GET['country'] ?? null) : '';
-$countryQuery = $pricingCountry === '' ? '' : '&country=' . rawurlencode($pricingCountry);
-$purchasePaths = $pricingCustomerId === null ? [] : customerSandboxPurchasePaths($currentPlan, $pricingCustomerId);
-$upgradeChoices = array_diff_key($purchasePaths, ['@storage' => true]);
-$upgrade = ($_GET['upgrade'] ?? null) === '1' && $pricingCustomerId !== null;
-$published = $sandboxPricing ? sandboxPublishedBillingOffers(visibleOnly: true) : [];
-$countryOptions = [];
-foreach ($published as $offer) {
-    foreach (array_keys($offer['country_prices'] ?? []) as $country) {
-        $countryOptions[$country] = Locale::getDisplayRegion('en_' . $country, 'en');
-    }
-}
-if ($pricingCountry !== '' && !isset($countryOptions[$pricingCountry])) {
-    $countryOptions[$pricingCountry] = Locale::getDisplayRegion('en_' . $pricingCountry, 'en');
-}
-asort($countryOptions, SORT_NATURAL | SORT_FLAG_CASE);
-$freePlan = commerceDefaultPlanId();
-$planLabels = $sandboxPricing
-    ? array_intersect_key(sandboxPlanLabels(), $published)
-    : array_map(static fn(array $product): string => $product['label'],
-        array_filter(currentProducts(), static fn(array $product): bool => $product['product_status'] === 'active'
-            && $product['kind'] === 'subscription'));
-$prices = $monthlyPrices;
-if ($freePlan !== null) {
-    $prices[$freePlan] = 'US$0';
-}
-$quotas = $cadences = [];
-foreach ($planLabels as $plan => $label) {
-    $offer = $published[$plan] ?? null;
-    $gb = commercePlanIncludedStorage((string) $plan, $offer);
-    $quotas[$plan] = $gb > 0 ? $gb . ' GB' : 'None';
-    $frequency = (int) ($offer['billing_frequency'] ?? 1);
-    $interval = $offer['billing_interval'] ?? 'month';
-    $cadences[$plan] = (string) $plan === $freePlan ? '' : ($frequency === 1 ? '/' . $interval : ' every ' . $frequency . ' ' . $interval . 's');
-    if ($offer !== null) {
-        $price = commerceOfferUnitPrice($offer, $pricingCountry);
-        $prices[$plan] = commerceMoneyLabel($price['currency_code'], $price['amount']);
-    }
-}
-$displayPlans = $sandboxPricing && !$upgrade ? sandboxDisplayPlanOffers(visibleOnly: true) : [];
-foreach ($displayPlans as $plan => $offer) {
-    $planLabels[$plan] = $offer['label'];
-    $prices[$plan] = 'US$' . number_format((int) $offer['amount_minor'] / 100, 2);
-    $gb = commercePlanIncludedStorage((string) $plan, $offer);
-    $quotas[$plan] = $gb > 0 ? $gb . ' GB' : '—';
-    $cadences[$plan] = '/' . $offer['billing_interval'];
-}
-$plans = array_keys($planLabels);
-$visiblePlans = $upgrade ? array_intersect_key($planLabels, $upgradeChoices) : $planLabels;
-$storagePath = $purchasePaths['@storage'] ?? null;
-$storageOptions = sandboxStoragePricingOffers($pricingCountry);
-$comparison = commercePricingFeatureGroups($plans);
-$planFeatures = [];
-foreach ($comparison as $category) {
-    foreach ($category['references'] as $reference) {
-        foreach (array_keys($reference['plans']) as $plan) $planFeatures[$plan][] = $reference['label'];
-    }
-}
-?>
 <div class="wrap page pricing-page" data-pricing-page
-    <?php if (isset($pricingSandbox)): ?>
-        data-sandbox-checkout data-client-token="<?= webE($pricingSandbox) ?>"
-        data-csrf="<?= webE($authToken) ?>" data-pricing-country="<?= webE($pricingCountry) ?>" data-checkout-on-pricing
-    <?php endif ?>>
+    <?php require __DIR__ . '/pricing-checkout-attributes.php'; ?>>
     <header class="pricing-heading">
         <div>
             <h1 class="page-title"><?= webE(match (true) {
@@ -147,28 +69,10 @@ foreach ($comparison as $category) {
                         <?php else: ?><strong><?= webE($quotas[$plan]) ?></strong> storage included
                         <?php endif ?>
                     </p>
-                    <div class="pricing-plan-actions"<?= isset($pricingSandbox, $purchasePaths[$plan]) ? ' data-checkout-action' : '' ?>>
-                        <?php if (!$visitor && isset($prices[$plan])): ?>
-                            <button class="ui-button ui-button-primary pricing-plan-action" type="button" data-auth="register"
-                                data-auth-price="<?= webE($prices[$plan] . $cadences[$plan]) ?>"<?php if ((string) $plan !== $freePlan): ?>
-                                data-auth-title="Sign up for <?= webE($label) ?>"
-                                data-pricing-billing="<?= webE($billingPath . '&plan=' . $plan . $countryQuery) ?>"<?php endif ?>>Sign up for <?= webE($label) ?></button>
-                        <?php elseif ($state !== null): ?>
-                            <div class="pricing-plan-state"><?= webE($state) ?></div>
-                        <?php elseif (isset($purchasePaths[$plan])): ?>
-                            <?php if (isset($pricingSandbox)): ?>
-                                <button class="ui-button ui-button-primary pricing-plan-action" type="button" data-checkout-plan="<?= webE((string) $plan) ?>">Upgrade to <?= webE($label) ?></button>
-                                <p class="status" role="status" data-checkout-status></p>
-                                <button class="ui-button" type="button" data-checkout-refresh hidden>Refresh Pricing</button>
-                            <?php elseif (!commerceUsesDefaultPlan($currentPlan)): ?>
-                                <button class="ui-button ui-button-primary pricing-plan-action" type="button" data-sandbox-upgrade="<?= webE((string) $plan) ?>">Upgrade to <?= webE($label) ?></button>
-                                <p class="status" role="status" data-sandbox-upgrade-status></p>
-                                <button class="ui-button" type="button" data-sandbox-upgrade-refresh hidden>Refresh Pricing</button>
-                            <?php else: ?>
-                                <a class="ui-button ui-button-primary pricing-plan-action" href="<?= webE($purchasePaths[$plan] . $countryQuery) ?>">Upgrade to <?= webE($label) ?></a>
-                            <?php endif ?>
-                        <?php endif ?>
-                    </div>
+                    <?php if (!$upgrade && isset($detailPaths[$plan])): ?>
+                        <a class="pricing-plan-details-link" href="/pricing/<?= webE($detailPaths[$plan]) ?>/<?= $pricingCountry === '' ? '' : '?country=' . webE($pricingCountry) ?>">Explore <?= webE($label) ?></a>
+                    <?php endif ?>
+                    <?php require __DIR__ . '/pricing-plan-actions.php'; ?>
                 </div>
                 <?php endif ?>
             </section>

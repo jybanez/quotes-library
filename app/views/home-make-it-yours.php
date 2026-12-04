@@ -12,7 +12,7 @@
                 </figcaption>
             </figure>
             <p class="make-it-yours-description">Create a collection, play it as a slideshow, and share it when you publish it.</p>
-            <a class="button" href="/pricing/">Explore Plus</a>
+            <a class="button" href="/pricing/plus/">Explore Plus</a>
         </article>
         <article class="make-it-yours-card">
             <p class="make-it-yours-plan">Pro · Quote cards</p>
@@ -26,7 +26,7 @@
                 </figcaption>
             </figure>
             <p class="make-it-yours-description">Add your branding and download a PNG quote card.</p>
-            <a class="button" href="/pricing/">Explore Pro</a>
+            <a class="button" href="/pricing/pro/">Explore Pro</a>
         </article>
     </div>
 </section>

@@ -258,6 +258,7 @@ if ($canonical !== null) {
         'authors' => 'Browse the authors in the Quotes Library and explore their quotes by source work.',
         'api-manual' => 'Learn how to create API keys and use the Quotes Library API to retrieve and verify catalog releases.',
         'pricing' => 'Compare Free, Plus, and Pro plans for Quotes Library.',
+        'pricing-detail' => 'Explore what comes with ' . $title . ' on Quotes Library.',
         'about' => 'Learn about Quotes Library and its place in The Lyken Initiative.',
         'privacy' => 'Learn how Quotes Library handles account information, Google sign-in data, and privacy requests.',
         'terms' => 'Read the terms for using Quotes Library, including accounts, published content and quote reuse.',
@@ -317,11 +318,12 @@ if ($canonical !== null) {
     <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.339" data-ui-bundle="ui">
     <link rel="stylesheet" href="/assets/public-library.css?v=835.56">
     <link rel="stylesheet" href="/assets/quote-player.css?v=12">
+    <?php if (in_array($section, ['pricing', 'pricing-detail'], true)): ?><link rel="stylesheet" href="/assets/plan-details.css?v=1"><?php endif ?>
     <?php require __DIR__ . '/quotation-head.php'; ?>
     <?php if (in_array($section, ['collection', 'collection-player'], true)): ?>
         <link rel="stylesheet" href="/assets/collection-cover.css?v=1">
     <?php endif ?>
-    <script type="module" src="/assets/library-navbar-start.js?v=account.72"></script>
+    <script type="module" src="/assets/library-navbar-start.js?v=account.73"></script>
     <script type="module" src="/assets/public-library.js?v=548.53"></script>
     <?php if (isset($pricingSandbox)): ?><script defer src="/assets/paddle-sandbox.js?v=12"></script><?php endif ?>
     <?php if ($section === 'collection'): ?><script type="module" src="/assets/collection-slideshow.js?v=9"></script><?php endif ?>
