@@ -111,9 +111,9 @@ function drawQuoteContent(context, quote, settings, width, height, imageEdge) {
     let blockHeight;
     for (let size = Math.floor(imageEdge * 0.073); size >= 10; size -= 2) {
         wordsSize = size;
-        wordsFont = `bold ${size}px ${settings.quoteFont}`;
+        wordsFont = `${settings.quoteWeight ?? 700} ${size}px ${settings.quoteFont}`;
         creditSize = Math.max(12, Math.round(size * 0.40));
-        creditsFont = `500 ${creditSize}px ${settings.attributionFont}`;
+        creditsFont = `${settings.attributionWeight ?? 500} ${creditSize}px ${settings.attributionFont}`;
         wordsStep = size * 1.23;
         creditsStep = creditSize * 1.42;
         context.font = wordsFont;
