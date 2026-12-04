@@ -256,16 +256,20 @@ function webQuoteOrder(string $selection, int|string|null $value, ?string $shuff
     };
 }
 
-function webPublicQuotes(array $scope, string $selection, int|string|null $value = null, int $offset = 0, ?string $topic = null, ?string $shuffle = null): array
+function webPublicQuotes(array $scope, string $selection, int|string|array|null $value = null, int $offset = 0, ?string $topic = null, ?string $shuffle = null): array
 {
     if (!empty($scope['research'])) {
         return researchLibraryQuotes($scope, $selection, $value, $offset, $topic, $shuffle);
     }
     $website = !empty($scope['website']);
+    if ($selection === 'search' && !$value) {
+        return [];
+    }
     $where = match ($selection) {
         'random' => $topic === null ? '1 = 1' : 'EXISTS (SELECT 1 FROM quote_categories tagged WHERE tagged.quote_id = q.id AND tagged.category_id = ?)',
         'featured' => '1 = 1',
         'quote' => 'q.id = ?',
+        'search' => 'q.id IN (' . implode(', ', array_fill(0, count($value), '?')) . ')',
         'author' => $website
             ? 'listed.id IN (SELECT quote_id FROM web_author_listed WHERE author_id = ?)'
             : 'listed.author_id = ?',
@@ -279,10 +283,12 @@ function webPublicQuotes(array $scope, string $selection, int|string|null $value
     if ($selection === 'random' && $topic !== null) {
         $params[] = $topic;
     }
-    if (!in_array($selection, ['random', 'featured'], true)) {
+    if ($selection === 'search') {
+        array_push($params, ...$value);
+    } elseif (!in_array($selection, ['random', 'featured'], true)) {
         $params[] = $value;
     }
-    [$order, $orderParams] = webQuoteOrder($selection, $value, $shuffle, 'w.title, w.id, q.id');
+    [$order, $orderParams] = webQuoteOrder($selection, $selection === 'search' ? null : $value, $shuffle, 'w.title, w.id, q.id');
     $limit = match ($selection) { 'random', 'featured' => 2, 'quote' => 1, default => 13 };
     $ownerFields = $website ? "coauthor.author_id AS coauthor_id, coauthor.primary_credit, coauthor.coauthor_credit,
         primary_author.name AS canonical_author_name, secondary_author.name AS canonical_coauthor_name,

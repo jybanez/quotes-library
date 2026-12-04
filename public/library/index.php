@@ -15,6 +15,7 @@ require $root . '/app/common.php';
 require $root . '/app/review.php';
 require $root . '/app/publisher.php';
 require $root . '/app/public-library.php';
+require $root . '/app/public-search.php';
 require $root . '/app/http.php';
 require $root . '/app/team-library.php';
 require $root . '/app/research-library.php';
@@ -54,6 +55,7 @@ try {
     };
     $libraryPath = webLibraryPath();
     $legacyPath = $libraryPath . '/index.php';
+    $searchRequest = $staticPath === null && $path === LIBRARY_PATH . '/search';
     $sourceClick = preg_match('#\A' . $libraryPath . '/quote/([1-9][0-9]{0,18})/source-click\z#D', $path, $sourceMatch) === 1;
     $engagementRequest = preg_match('#\A' . $libraryPath . '/quote/([1-9][0-9]{0,18})/engagement\z#D', $path, $engagementMatch) === 1;
     $write = $sourceClick || $engagementRequest;
@@ -190,7 +192,9 @@ try {
 
     if ($staticPath !== null) {
         startQuotesSession();
-        $scope = ['origin' => 'https://quotes.wizaya.com', 'preview' => false, 'visitor' => currentUser(), 'auth_token' => csrf()];
+        $visitor = currentUser();
+        $scope = ['origin' => 'https://quotes.wizaya.com', 'preview' => false, 'visitor' => $visitor, 'auth_token' => csrf(),
+            'public_search' => !researchLibraryActive($visitor, researchLibraryGeneration())];
         session_write_close();
     } else {
         $scope = publicWebScope();
@@ -200,6 +204,17 @@ try {
     }
     if ($scope['preview']) {
         header('X-Robots-Tag: noindex, nofollow');
+    }
+    if ($searchRequest) {
+        header('Cache-Control: private, no-store');
+        header('X-Robots-Tag: noindex, nofollow');
+        if (!webSearchAvailable($scope)) {
+            throw new InputError('Public search is unavailable in this view.', 404);
+        }
+        $term = input($_GET, 'q', 200, true);
+        $cursor = input($_GET, 'after', 40);
+        db()->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+        reply(transaction(static fn(): array => webSearch($scope, $term, $cursor)));
     }
     if (preg_match('#\A/scenes/([a-z]+)\.webp\z#D', $route, $match) && in_array($match[1], LIBRARY_TOPICS, true)) {
         $asset = $root . '/assets/library-scenes/' . $match[1] . '.webp';
@@ -548,7 +563,7 @@ try {
     if (isset($libraryDb) && $libraryDb->inTransaction()) {
         $libraryDb->rollBack();
     }
-    if ($engagementRequest ?? false) {
+    if (($engagementRequest ?? false) || ($searchRequest ?? false)) {
         reply(['error' => $error->getMessage()], $error->status);
     }
     http_response_code($error->status);
@@ -564,6 +579,7 @@ try {
         $libraryDb->rollBack();
     }
     $operation = match (true) {
+        $searchRequest ?? false => 'Quotes Library search',
         $sourceClick ?? false => 'Quotes source click',
         $engagementRequest ?? false => 'Quote engagement',
         $shareCardRequest ?? false => 'Quote share card',
@@ -578,6 +594,9 @@ try {
     }
     if ($engagementRequest ?? false) {
         reply(['error' => 'Quote engagement is temporarily unavailable.'], 503);
+    }
+    if ($searchRequest ?? false) {
+        reply(['error' => 'Search is temporarily unavailable. Try again.'], 503);
     }
     http_response_code(503);
     exit(($sourceClick ?? false) ? 'Source click unavailable.' : 'The library is temporarily unavailable.');

@@ -19,7 +19,7 @@ const reportError = (message, retry) => showAuthFeedback(feedback, message, retr
 
 try {
     const config = JSON.parse(navbar.dataset.libraryNavbar);
-    const { mountLibraryNavbar } = await import('./library-navbar.js?v=835.34');
+    const { mountLibraryNavbar } = await import('./library-navbar.js?v=835.35');
     let openAuth;
     let navbarInstance = await mountLibraryNavbar(navbar, config, (...args) => openAuth?.(...args), reportError);
     new ResizeObserver(() => {
