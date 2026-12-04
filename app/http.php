@@ -182,11 +182,11 @@ function dispatch(string $action, ?array $user): never
         'catalog-list', 'catalog-artifact', 'catalog-feed', 'key-list', 'website-list', 'account-avatar', 'reflection-reports',
         'quote-collection-list', 'quote-image-editor', 'customer-image-list', 'customer-image-file',
         'customer-music-list', 'customer-music-file', 'customer-media-storage', 'customer-media-files', 'account-public-profile',
-        'customer-font-file'];
+        'customer-font-file', 'customer-font-google-catalog', 'customer-font-google-preview'];
     $writeActions = ['login', 'register', 'logout', 'account-update', 'password-change', 'import-preview', 'import-commit', 'create', 'review', 'editorial', 'territory-rights',
         'catalog-create', 'catalog-revoke', 'key-create', 'key-revoke', 'website-publish', 'website-unlist', 'reflection-review', 'quote-collection-save',
         'customer-image-add', 'customer-image-delete', 'customer-music-add', 'customer-music-edit',
-        'customer-font-add', 'customer-font-delete',
+        'customer-font-add', 'customer-font-delete', 'customer-font-google-import',
         'billing-link', 'billing-invoice', 'billing-statement', 'billing-subscription'];
     if (!in_array($action, [...$readActions, ...$writeActions], true)) {
         throw new InputError('Unknown action.', 404);
@@ -256,6 +256,10 @@ function dispatch(string $action, ?array $user): never
         header('Cache-Control: private, no-store');
         session_write_close();
         require_once __DIR__ . '/customer-fonts.php';
+        if (str_starts_with($action, 'customer-font-google-')) {
+            requireCustomerFontStorage($customerId);
+            require_once __DIR__ . '/google-fonts.php';
+        }
         match ($action) {
             'customer-media-storage' => reply(customerMediaOverview($customerId)),
             'customer-media-files' => reply(customerMediaFiles($customerId, $_GET)),
@@ -270,6 +274,9 @@ function dispatch(string $action, ?array $user): never
             'customer-font-file' => serveCustomerFont($customerId, positiveId($_GET['id'] ?? null)),
             'customer-font-add' => reply(addCustomerFont($customerId), 201),
             'customer-font-delete' => reply(deleteCustomerFont($customerId, positiveId($_POST['id'] ?? null))),
+            'customer-font-google-catalog' => reply(['families' => googleFontCatalog()]),
+            'customer-font-google-preview' => serveGoogleFontPreview($_GET),
+            'customer-font-google-import' => reply(importGoogleFont($customerId, $_POST), 201),
         };
     }
     if ($action === 'quote-image-editor') {

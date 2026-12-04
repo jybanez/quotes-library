@@ -7,7 +7,7 @@ const CUSTOMER_FONT_MAX_BYTES = 5_000_000;
 
 function customerFonts(int $userId): array
 {
-    return query('SELECT id, name FROM customer_fonts WHERE user_id = ? ORDER BY name, id', [$userId])->fetchAll();
+    return query('SELECT id, name, provenance IS NOT NULL AS imported FROM customer_fonts WHERE user_id = ? ORDER BY name, id', [$userId])->fetchAll();
 }
 
 function customerFontType(string $font): string
@@ -36,29 +36,47 @@ function customerFontType(string $font): string
     throw new InputError('Choose a valid TTF, OTF, or WOFF2 font.');
 }
 
-function addCustomerFont(int $userId): array
+function requireCustomerFontStorage(int $userId): void
 {
     if (!customerHasCapability($userId, 'quote-images') || customerMediaQuotaBytes($userId) === 0) {
         throw new InputError('Custom quote card fonts require the Pro plan and media storage.', 403);
     }
+}
+
+function addCustomerFont(int $userId): array
+{
+    requireCustomerFontStorage($userId);
     $font = file_get_contents('php://input', false, null, 0, CUSTOMER_FONT_MAX_BYTES + 1);
     if ($font === false || strlen($font) > CUSTOMER_FONT_MAX_BYTES) {
         throw new InputError('Choose a font up to 5 MB.');
     }
-    $type = customerFontType($font);
     $name = rawurldecode(substr($_SERVER['HTTP_X_FONT_NAME'] ?? '', 0, 3100));
     $name = basename(str_replace('\\', '/', $name));
     $name = mb_check_encoding($name, 'UTF-8') ? trim(preg_replace('/\p{C}/u', '', $name)) : '';
-    $name = mb_substr($name ?: 'Custom font', 0, 255);
+    return saveCustomerFont($userId, $font, mb_substr($name ?: 'Custom font', 0, 255));
+}
+
+function saveCustomerFont(int $userId, string $font, string $name, ?array $provenance = null): array
+{
+    if (strlen($font) > CUSTOMER_FONT_MAX_BYTES) {
+        throw new InputError('Choose a font up to 5 MB.');
+    }
+    $type = customerFontType($font);
+    $metadata = $provenance === null ? null : json_encode($provenance, JSON_THROW_ON_ERROR);
     $size = strlen($font);
     $digest = hash('sha256', $font);
     $disk = customerMediaDisk();
     $key = null;
     try {
-        return changeCustomerMedia($userId, static function () use ($userId, $type, $name, $font, $size, $digest, $disk, &$key): array {
-            $existing = query('SELECT id, name FROM customer_fonts WHERE user_id = ? AND digest = UNHEX(?)',
+        return changeCustomerMedia($userId, static function () use ($userId, $type, $name, $font, $size, $digest, $disk, $metadata, &$key): array {
+            $existing = query('SELECT id, name, provenance IS NOT NULL AS imported FROM customer_fonts WHERE user_id = ? AND digest = UNHEX(?)',
                 [$userId, $digest])->fetch();
             if ($existing) {
+                if ($metadata !== null && !$existing['imported']) {
+                    query('UPDATE customer_fonts SET provenance = ? WHERE user_id = ? AND id = ?',
+                        [$metadata, $userId, $existing['id']]);
+                    $existing['imported'] = 1;
+                }
                 return $existing;
             }
             $storage = customerMediaStorage($userId);
@@ -66,9 +84,9 @@ function addCustomerFont(int $userId): array
                 throw new InputError('This font exceeds your media storage allowance.', 409);
             }
             $key = customerMediaPublish($disk, $font, $digest);
-            query('INSERT INTO customer_fonts (user_id, name, mime_type, byte_size, digest, storage_key)
-                VALUES (?, ?, ?, ?, UNHEX(?), ?)', [$userId, $name, $type, $size, $digest, $key]);
-            return ['id' => db()->lastInsertId(), 'name' => $name];
+            query('INSERT INTO customer_fonts (user_id, name, mime_type, byte_size, digest, storage_key, provenance)
+                VALUES (?, ?, ?, ?, UNHEX(?), ?, ?)', [$userId, $name, $type, $size, $digest, $key, $metadata]);
+            return ['id' => db()->lastInsertId(), 'name' => $name, 'imported' => $metadata !== null];
         });
     } catch (Throwable $error) {
         if ($key !== null && !query('SELECT id FROM customer_fonts WHERE user_id = ? AND storage_key = ?', [$userId, $key])->fetch()) {
