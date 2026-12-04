@@ -173,7 +173,9 @@ export function openGoogleFontBrowser(createModal, quoteText, onImport) {
                 const bytes = await response.arrayBuffer();
                 result = await decodePreview(bytes, choice);
                 if (controller.signal.aborted) return;
-                void savePreview(cache, key, bytes).then(refreshCacheIndicators);
+                await savePreview(cache, key, bytes);
+                if (controller.signal.aborted) return;
+                void refreshCacheIndicators();
             }
             loadedPreviews.set(key, result);
             applyPreview(result);
