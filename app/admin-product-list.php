@@ -127,12 +127,13 @@ function adminProductCatalogBatch(bool $sandboxEnabled, array $fixtureIds): arra
         array_pop($products);
     }
 
+    $type = $kind === 'addon' ? 'Add-on' : 'Subscription plan';
     $rows = [];
     foreach ($products as $product) {
         $id = $product['product_id'];
         $offer = $current[$id] ?? null;
         $rows[] = ['id' => $id, 'name' => $offer['label'] ?? $product['label'],
-            'type' => $product['kind'] === 'addon' ? 'Add-on' : 'Subscription plan', 'status' => ucfirst($product['product_status']),
+            'type' => $type, 'status' => ucfirst($product['product_status']),
             'price' => $offer === null ? '—' : adminProductCurrentPrice($offer)];
     }
     $last = end($products);
