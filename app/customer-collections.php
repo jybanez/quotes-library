@@ -153,7 +153,7 @@ function customerCollections(int $userId, int $page): array
 
 function customerCollection(int $userId, int $id, bool $lock = false): array
 {
-    $row = query('SELECT c.id, c.name, c.public_token, c.cover_image_id,
+    $row = query('SELECT c.id, c.name, c.description, c.public_token, c.cover_image_id,
         (SELECT COUNT(*) FROM customer_collection_quotes saved WHERE saved.collection_id = c.id) AS quote_count
         FROM customer_collections c WHERE c.id = ? AND c.user_id = ?' . ($lock ? ' FOR UPDATE' : ''),
         [$id, $userId])->fetch();
@@ -163,24 +163,27 @@ function customerCollection(int $userId, int $id, bool $lock = false): array
     return $row;
 }
 
-function publicCustomerCollection(array $scope, string $token, int $page): array
+function publicCustomerCollection(array $scope, string $token, int $page, ?int $visitorId = null): array
 {
-    return transaction(function () use ($scope, $token, $page): array {
+    return transaction(function () use ($scope, $token, $page, $visitorId): array {
         $collection = publishedCustomerCollection($token);
         $offset = ($page - 1) * 20;
         $rows = query(webListingsSql($scope) . " SELECT q.id, q.exact_text, q.author
             FROM customer_collection_quotes saved JOIN web_listed q ON q.id = saved.quote_id
             WHERE saved.collection_id = ? ORDER BY " . COLLECTION_QUOTE_ORDER . " LIMIT 21 OFFSET $offset",
             [...webListingsParams($scope), $collection['id']])->fetchAll();
-        return ['name' => $collection['name'], 'rows' => array_slice($rows, 0, 20), 'next' => count($rows) > 20,
+        return ['name' => $collection['name'], 'description' => $collection['description'],
+            'rows' => array_slice($rows, 0, 20), 'next' => count($rows) > 20,
             'cover_url' => customerCollectionCover($collection, $token),
-            'start_track' => customerCollectionStartTrack((int) $collection['id'], $token)];
+            'start_track' => customerCollectionStartTrack((int) $collection['id'], $token),
+            'like_url' => customerCollectionPublicPath($token) . '/like']
+            + publicCollectionLikeState((int) $collection['id'], $visitorId);
     });
 }
 
 function publishedCustomerCollection(string $token): array
 {
-    $collection = query('SELECT id, name, cover_image_id FROM customer_collections WHERE public_token = ?', [$token])->fetch();
+    $collection = query('SELECT id, name, description, cover_image_id FROM customer_collections WHERE public_token = ?', [$token])->fetch();
     if (!$collection) {
         throw new InputError('Collection not found.', 404);
     }
@@ -424,7 +427,7 @@ function changeCustomerCollection(array $scope, int $userId, ?int $id, string $i
     if ($intent === 'create' && $id === null) {
         return createCustomerCollection($userId);
     }
-    if ($id === null || !in_array($intent, ['rename', 'add-quote', 'remove-quote', 'undo-remove', 'publish', 'revoke', 'delete'], true)) {
+    if ($id === null || !in_array($intent, ['rename', 'description', 'add-quote', 'remove-quote', 'undo-remove', 'publish', 'revoke', 'delete'], true)) {
         throw new InputError('Choose a valid collection action.');
     }
     $removed = transaction(function () use ($scope, $userId, $id, $intent): ?array {
@@ -439,8 +442,18 @@ function changeCustomerCollection(array $scope, int $userId, ?int $id, string $i
         if ($intent === 'publish' || $intent === 'revoke') {
             $token = $intent === 'publish' ? ($collection['public_token'] ?? bin2hex(random_bytes(24))) : null;
             if ($token !== $collection['public_token']) {
-                query('UPDATE customer_collections SET public_token = ? WHERE id = ? AND user_id = ?', [$token, $id, $userId]);
+                query('UPDATE customer_collections SET public_token = ?, published_at = IF(? IS NULL, NULL, UTC_TIMESTAMP(6))
+                    WHERE id = ? AND user_id = ?', [$token, $token, $id, $userId]);
+                if ($token === null) {
+                    query('UPDATE public_member_profiles SET pinned_collection_id = NULL WHERE user_id = ? AND pinned_collection_id = ?', [$userId, $id]);
+                }
             }
+            return null;
+        }
+        if ($intent === 'description') {
+            $description = input($_POST, 'description', 500);
+            query('UPDATE customer_collections SET description = ? WHERE id = ? AND user_id = ?',
+                [$description === '' ? null : $description, $id, $userId]);
             return null;
         }
         if ($intent === 'rename') {

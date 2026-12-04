@@ -88,7 +88,9 @@ $admin->exec("GRANT SELECT, INSERT, UPDATE (status, reviewed_by, reviewed_at) ON
 $admin->exec("GRANT SELECT, INSERT, DELETE ON $database.reflection_likes TO $account");
 $admin->exec("GRANT SELECT, INSERT ON $database.reflection_replies TO $account");
 $admin->exec("GRANT SELECT, INSERT, UPDATE (read_at) ON $database.customer_notifications TO $account");
-$admin->exec("GRANT SELECT, INSERT, UPDATE (name, public_token, quote_seconds, autoplay, music_enabled), DELETE ON $database.customer_collections TO $account");
+$admin->exec("GRANT SELECT, INSERT, UPDATE (name, public_token, quote_seconds, autoplay, music_enabled, description, published_at), DELETE ON $database.customer_collections TO $account");
+$admin->exec("GRANT SELECT, INSERT, UPDATE ON $database.public_member_profiles TO $account");
+$admin->exec("GRANT SELECT, INSERT, DELETE ON $database.public_collection_likes TO $account");
 $admin->exec("GRANT SELECT, INSERT, DELETE ON $database.customer_collection_tracks TO $account");
 $admin->exec("GRANT SELECT, INSERT, UPDATE (sort_position), DELETE ON $database.customer_collection_quotes TO $account");
 $admin->exec("GRANT SELECT, INSERT, DELETE ON $database.customer_images TO $account");

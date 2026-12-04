@@ -257,6 +257,8 @@ if ($canonical !== null) {
             . (!empty($rows[0]['work']) ? ' from ' . $rows[0]['work'] : ' in the Quotes Library') . '.',
         'author' => 'Browse quotes by ' . $title . ', organized by source work.',
         'authors' => 'Browse the authors in the Quotes Library and explore their quotes by source work.',
+        'member-profile' => $memberProfile['bio'] ?? 'Browse published quote collections by ' . $title . '.',
+        'public-collections' => 'Browse published quote collections by topic, popularity, and recent publication.',
         'api-manual' => 'Learn how to create API keys and use the Quotes Library API to retrieve and verify catalog releases.',
         'pricing' => 'Compare Free, Plus, and Pro plans for Quotes Library.',
         'pricing-detail' => 'Explore what comes with ' . $title . ' on Quotes Library.',

@@ -32,6 +32,7 @@ require $root . '/app/customer-google.php';
 require $root . '/app/reflection-reports.php';
 require $root . '/app/quote-share-card.php';
 require $root . '/app/customer-collections.php';
+require $root . '/app/public-collections.php';
 require $root . '/app/customer-music.php';
 require $root . '/app/admin-area.php';
 
@@ -56,14 +57,39 @@ try {
     $libraryPath = webLibraryPath();
     $legacyPath = $libraryPath . '/index.php';
     $searchRequest = $staticPath === null && $path === LIBRARY_PATH . '/search';
+    $memberRequest = $staticPath === null && !defined('QUOTES_TEAM_LIBRARY_PAGE')
+        && preg_match('#\A/@(' . MEMBER_HANDLE_PATTERN . ')(?:/avatar/([a-f0-9]{64})\.webp|/?)\z#D', $path, $memberMatch) === 1;
+    $directoryRequest = $staticPath === null && !defined('QUOTES_TEAM_LIBRARY_PAGE')
+        && in_array($path, ['/collections', '/collections/'], true);
+    $communityRequest = $memberRequest || $directoryRequest;
+    $communityJson = $communityRequest && str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json');
+    $collectionLikeRequest = $staticPath === null && !defined('QUOTES_TEAM_LIBRARY_PAGE')
+        && preg_match('#\A/library/collection/([a-f0-9]{48})/like\z#D', $path, $collectionLikeMatch) === 1;
     $sourceClick = preg_match('#\A' . $libraryPath . '/quote/([1-9][0-9]{0,18})/source-click\z#D', $path, $sourceMatch) === 1;
     $engagementRequest = preg_match('#\A' . $libraryPath . '/quote/([1-9][0-9]{0,18})/engagement\z#D', $path, $engagementMatch) === 1;
-    $write = $sourceClick || $engagementRequest;
+    $write = $sourceClick || $engagementRequest || $collectionLikeRequest;
     $method = $_SERVER['REQUEST_METHOD'] ?? '';
     $allowedMethods = $engagementRequest ? ['GET', 'HEAD', 'POST'] : ($write ? ['POST'] : ['GET', 'HEAD']);
     if (!in_array($method, $allowedMethods, true)) {
         header('Allow: ' . implode(', ', $allowedMethods));
         throw new InputError('Method not allowed.', 405);
+    }
+    if ($collectionLikeRequest) {
+        header('Cache-Control: private, no-store');
+        if (empty(publicWebScope(useResearchSession: false)['website'])) {
+            throw new InputError('Collection not found.', 404);
+        }
+        startQuotesSession();
+        $liker = currentUser();
+        $validToken = hash_equals(csrf(), $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+        session_write_close();
+        if ($liker === null) {
+            throw new InputError('Sign in to like a collection.', 401);
+        }
+        if (!$validToken) {
+            throw new InputError('This session changed. Reload the page and try again.', 403);
+        }
+        reply(changePublicCollectionLike($collectionLikeMatch[1], (int) $liker['id'], input($_POST, 'liked', 1, true)));
     }
     if ($sitemapRequest) {
         $scope = publicWebScope(useResearchSession: false);
@@ -90,7 +116,9 @@ try {
         header('Location: ' . $staticPath . ($queryString !== '' ? '?' . $queryString : ''), true, 308);
         exit;
     }
-    if ($staticPath !== null && $path === $staticPath) {
+    if ($communityRequest) {
+        $route = $path;
+    } elseif ($staticPath !== null && $path === $staticPath) {
         $route = rtrim($staticPath, '/');
     } elseif (in_array($path, [webHomePath(), $libraryPath, $libraryPath . '/'], true)) {
         $route = '';
@@ -180,7 +208,8 @@ try {
             }
         } else {
             $page = min(1000, positiveId($_GET['page'] ?? 1));
-            $collection = publicCustomerCollection($scope, $match['token'], $page);
+            $collection = publicCustomerCollection($scope, $match['token'], $page,
+                $visitor === null ? null : (int) $visitor['id']);
             $collectionPath = customerCollectionPublicPath($match['token']);
         }
         header('Content-Type: text/html; charset=UTF-8');
@@ -190,7 +219,25 @@ try {
         exit;
     }
 
-    if ($staticPath !== null) {
+    if ($communityRequest) {
+        header('Cache-Control: private, no-store');
+        $scope = publicWebScope(useResearchSession: false);
+        if (empty($scope['website'])) {
+            throw new InputError('Page not found.', 404);
+        }
+        if ($memberRequest && isset($memberMatch[2])) {
+            servePublicMemberAvatar(strtolower($memberMatch[1]), $memberMatch[2], $method === 'HEAD');
+        }
+        if ($directoryRequest && $path === '/collections') {
+            header('Location: /collections/' . ($queryString === '' ? '' : '?' . $queryString), true, 308);
+            exit;
+        }
+        startQuotesSession();
+        $scope['visitor'] = currentUser();
+        $scope['auth_token'] = csrf();
+        session_write_close();
+        header('Cache-Control: private, no-store');
+    } elseif ($staticPath !== null) {
         startQuotesSession();
         $visitor = currentUser();
         $scope = ['origin' => 'https://quotes.wizaya.com', 'preview' => false, 'visitor' => $visitor, 'auth_token' => csrf(),
@@ -253,7 +300,7 @@ try {
         || preg_match('#\A/(?:quote/[0-9]+/copy|author/[0-9]+/portrait)\z#D', $route) === 1;
     $fragment = !$assetRequest && isset($_SERVER['HTTP_X_QUOTES_LIBRARY_FRAGMENT']);
     if (!$assetRequest) {
-        header('Vary: X-Quotes-Library-Fragment');
+        header('Vary: X-Quotes-Library-Fragment' . ($communityRequest ? ', Accept' : ''));
     }
     if ($fragment && $_SERVER['HTTP_X_QUOTES_LIBRARY_FRAGMENT'] !== $fragmentScope) {
         throw new InputError('Library access changed. Reload the page to continue.', 409);
@@ -285,7 +332,35 @@ try {
         $libraryDb->beginTransaction();
     }
 
-    if ($pricingPage) {
+    if ($communityRequest) {
+        $visitorId = $scope['visitor'] === null ? null : (int) $scope['visitor']['id'];
+        $after = input($_GET, 'after', 48);
+        if ($memberRequest) {
+            $memberProfile = publicMemberProfile($scope, strtolower($memberMatch[1]), $after, $visitorId);
+            $section = 'member-profile';
+            $title = $memberProfile['display_name'];
+            $canonicalPath = memberProfilePath($memberProfile['handle']);
+            if ($path !== $canonicalPath) {
+                header('Location: ' . $canonicalPath . ($queryString === '' ? '' : '?' . $queryString), true, 308);
+                exit;
+            }
+            $communityData = $memberProfile;
+        } else {
+            $topic = input($_GET, 'topic', 24);
+            if ($topic !== '' && !in_array($topic, LIBRARY_TOPICS, true)) {
+                throw new InputError('Collections topic not found.', 404);
+            }
+            $publicCollections = publicCollectionsDirectory($scope, $topic === '' ? null : $topic, $after, $visitorId);
+            $section = 'public-collections';
+            $title = 'Collections';
+            $canonicalPath = '/collections/';
+            $communityData = $publicCollections;
+        }
+        if ($communityJson) {
+            $libraryDb->commit();
+            reply($communityData);
+        }
+    } elseif ($pricingPage) {
         $section = $pricingDetail === null ? 'pricing' : 'pricing-detail';
         $pricingCatalog = customerPublicPricingCatalog();
         $detailPlans = commercePlanDetailProducts();
@@ -563,7 +638,8 @@ try {
     if (isset($libraryDb) && $libraryDb->inTransaction()) {
         $libraryDb->rollBack();
     }
-    if (($engagementRequest ?? false) || ($searchRequest ?? false)) {
+    if (($engagementRequest ?? false) || ($searchRequest ?? false)
+        || ($collectionLikeRequest ?? false) || ($communityJson ?? false)) {
         reply(['error' => $error->getMessage()], $error->status);
     }
     http_response_code($error->status);
@@ -579,6 +655,7 @@ try {
         $libraryDb->rollBack();
     }
     $operation = match (true) {
+        ($communityRequest ?? false) || ($collectionLikeRequest ?? false) => 'Public member profiles and collections',
         $searchRequest ?? false => 'Quotes Library search',
         $sourceClick ?? false => 'Quotes source click',
         $engagementRequest ?? false => 'Quote engagement',
@@ -597,6 +674,9 @@ try {
     }
     if ($searchRequest ?? false) {
         reply(['error' => 'Search is temporarily unavailable. Try again.'], 503);
+    }
+    if (($collectionLikeRequest ?? false) || ($communityJson ?? false)) {
+        reply(['error' => 'Collections are temporarily unavailable.'], 503);
     }
     http_response_code(503);
     exit(($sourceClick ?? false) ? 'Source click unavailable.' : 'The library is temporarily unavailable.');

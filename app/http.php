@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/customer-registration.php';
+require_once __DIR__ . '/member-profiles.php';
 
 function startQuotesSession(): void
 {
@@ -180,7 +181,7 @@ function dispatch(string $action, ?array $user): never
     $readActions = ['queue', 'candidate', 'references', 'batches', 'batch', 'publishing-options', 'publisher-preview',
         'catalog-list', 'catalog-artifact', 'catalog-feed', 'key-list', 'website-list', 'account-avatar', 'reflection-reports',
         'quote-collection-list', 'quote-image-editor', 'customer-image-list', 'customer-image-file',
-        'customer-music-list', 'customer-music-file', 'customer-media-storage', 'customer-media-files'];
+        'customer-music-list', 'customer-music-file', 'customer-media-storage', 'customer-media-files', 'account-public-profile'];
     $writeActions = ['login', 'register', 'logout', 'account-update', 'password-change', 'import-preview', 'import-commit', 'create', 'review', 'editorial', 'territory-rights',
         'catalog-create', 'catalog-revoke', 'key-create', 'key-revoke', 'website-publish', 'website-unlist', 'reflection-review', 'quote-collection-save',
         'customer-image-add', 'customer-image-delete', 'customer-music-add', 'customer-music-edit',
@@ -188,8 +189,9 @@ function dispatch(string $action, ?array $user): never
     if (!in_array($action, [...$readActions, ...$writeActions], true)) {
         throw new InputError('Unknown action.', 404);
     }
-    $read = in_array($action, $readActions, true);
+    $read = in_array($action, $readActions, true) && ($action !== 'account-public-profile' || $method === 'GET');
     $allowedMethods = match (true) {
+        $action === 'account-public-profile' => ['GET', 'POST'],
         $action === 'customer-music-file' => ['GET', 'HEAD'],
         $read => ['GET'],
         in_array($action, ['customer-image-add', 'customer-music-add'], true) => ['PUT'],
@@ -301,6 +303,12 @@ function dispatch(string $action, ?array $user): never
         }
         reviewReflectionReport((int) $user['id'], $_POST);
         reply(['ok' => true]);
+    }
+    if ($action === 'account-public-profile') {
+        if ($method === 'POST') {
+            saveMemberProfile((int) $user['id'], $_POST);
+        }
+        reply(memberProfileSettings((int) $user['id']));
     }
     if ($action === 'account-update') {
         $name = input($_POST, 'full_name', 150, true);
