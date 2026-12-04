@@ -119,7 +119,12 @@ export async function mountLibraryNavbar(header, config, openAuth, reportError, 
         { id: 'developer', label: 'Developer', menuItems: [{ id: 'api-manual', label: 'API Manual', path: '/api-manual/' }] },
         { id: 'account', label: 'Account', menuItems: [] },
     ];
-    const icons = config.account === 'signed-in' ? await loader.get('ui.icons') : null;
+    const icons = config.account === 'signed-in' || config.search ? await loader.get('ui.icons') : null;
+    const search = config.search ? {
+        id: 'library-search', label: 'Search Quotes Library', iconOnly: true, mobileCollapse: false,
+        className: 'quotes-navbar-search',
+        icon: icons.createIcon('actions.search', { size: 20, decorative: true }).outerHTML,
+    } : null;
     if (config.customerMenu) {
         const unread = new Intl.NumberFormat(document.documentElement.lang).format(config.unread);
         for (const [id, entry] of Object.entries(config.customerMenu)) {
@@ -161,7 +166,8 @@ export async function mountLibraryNavbar(header, config, openAuth, reportError, 
 
     const host = document.createElement('div');
     const navbar = createNavbar(host, {}, {
-        className: 'quotes-navbar quotation-navbar wrap' + (usesNavbarItems ? ' quotes-navbar-customer' : ''),
+        className: 'quotes-navbar quotation-navbar wrap' + (usesNavbarItems ? ' quotes-navbar-customer' : '')
+            + (search ? ' has-library-search' : ''),
         ariaLabel: 'Quotes Library',
         ...quotationNavbarBrand(header.classList.contains('quotes-office-header') || document.body.classList.contains('has-scene'), reportError),
         mobileLayout: 'collapse',
@@ -172,7 +178,8 @@ export async function mountLibraryNavbar(header, config, openAuth, reportError, 
         contentEnd: account,
         contentEndMobile: [],
         items,
-        actions: [...Array.from(controls, ([id, control]) => ({ id, label: control.textContent })), ...(menu ? [menu.action] : [])],
+        actions: [...Array.from(controls, ([id, control]) => ({ id, label: control.textContent })),
+            ...(search ? [search] : []), ...(menu ? [menu.action] : [])],
         async onItemMenuSelect(parent, item, context) {
             if (!item.locked) {
                 location.assign(item.path);
@@ -200,6 +207,15 @@ export async function mountLibraryNavbar(header, config, openAuth, reportError, 
             location.assign(id === 'brand' ? config.home : links.get(id).href);
         },
         async onAction({ id }) {
+            if (id === 'library-search') {
+                try {
+                    const { openLibrarySearch } = await import('./public-search.js?v=1');
+                    await openLibrarySearch(host.querySelector('.quotes-navbar-search'), loader);
+                } catch (error) {
+                    reportError(error.message);
+                }
+                return;
+            }
             const control = controls.get(id);
             if (control.dataset.auth) {
                 const toggle = host.querySelector('.ui-navbar-mobile-toggle');
