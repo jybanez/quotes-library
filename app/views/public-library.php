@@ -218,6 +218,7 @@ endif;
 $navbarConfig = [
     'home' => webHomePath(),
     'authors' => webLibraryPath() . '/authors',
+    'collections' => webSearchAvailable($scope) && empty($scope['preview']) ? '/collections/' : null,
     'search' => webSearchAvailable($scope),
     'section' => $section,
     'account' => $visitor ? 'signed-in' : ($authToken !== null ? 'guest' : 'fixture'),
@@ -231,6 +232,7 @@ if ($visitor) {
     if ($visitor['role'] === 'customer') {
         $customerId = (int) $visitor['id'];
         $navbarConfig['profile']['googleConnection'] = quotesGoogleConnection($visitor);
+        $navbarConfig['profile']['memberProfile'] = true;
         $navbarConfig['profile'] += customerPlanActions($customerId, $accountPlan);
         if (!commerceUsesDefaultPlan($accountPlan)) {
             $navbarConfig['profile']['mediaQuotaBytes'] = customerMediaQuotaBytes($customerId);
@@ -323,14 +325,18 @@ if ($canonical !== null) {
     <link rel="stylesheet" href="/assets/quote-player.css?v=12">
     <?php if (in_array($section, ['pricing', 'pricing-detail'], true)): ?><link rel="stylesheet" href="/assets/plan-details.css?v=1"><?php endif ?>
     <?php require __DIR__ . '/quotation-head.php'; ?>
-    <?php if (in_array($section, ['collection', 'collection-player'], true)): ?>
+    <?php if (in_array($section, ['collection', 'collection-player', 'member-profile', 'public-collections'], true)): ?>
         <link rel="stylesheet" href="/assets/collection-cover.css?v=1">
+        <link rel="stylesheet" href="/assets/public-collections.css?v=1">
     <?php endif ?>
     <?php if ($navbarConfig['search']): ?><link rel="stylesheet" href="/assets/public-search.css?v=1"><?php endif ?>
-    <script type="module" src="/assets/library-navbar-start.js?v=account.75-search"></script>
+    <script type="module" src="/assets/library-navbar-start.js?v=account.76-member-profile"></script>
     <script type="module" src="/assets/public-library.js?v=548.53"></script>
     <?php if (isset($pricingSandbox)): ?><script defer src="/assets/paddle-sandbox.js?v=12"></script><?php endif ?>
-    <?php if ($section === 'collection'): ?><script type="module" src="/assets/collection-slideshow.js?v=9"></script><?php endif ?>
+    <?php if (in_array($section, ['collection', 'member-profile', 'public-collections'], true)): ?>
+        <script type="module" src="/assets/collection-slideshow.js?v=9"></script>
+        <script type="module" src="/assets/public-collection-like.js?v=1"></script>
+    <?php endif ?>
 </head>
 <body<?= $scene !== null ? ' class="has-scene"' : '' ?><?= $research ? ' data-research-preview' : '' ?>>
 <a class="skip" href="#main">Skip to content</a>

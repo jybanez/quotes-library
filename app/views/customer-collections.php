@@ -39,6 +39,7 @@ $driveCover = $collection !== null && driveMusicImportConfigForUser($user ?? nul
             </div>
             <p class="form-error collection-play-feedback" role="status" data-collection-play-feedback></p>
         </header>
+        <p class="customer-collection-description" data-collection-description<?= ($collection['description'] ?? '') === '' ? ' hidden' : '' ?>><?= e($collection['description'] ?? '') ?></p>
         <div class="customer-collection-feedback">
             <p role="status" data-collection-status></p>
             <button class="customer-collection-quiet" type="button" data-collection-undo hidden>Undo</button>

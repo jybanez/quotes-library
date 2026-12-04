@@ -11,6 +11,10 @@
             ?>
             <p class="status collection-play-feedback" role="status" data-collection-play-feedback></p>
         </header>
+        <?php $collectionLike = $collection; require __DIR__ . '/public-collection-like.php'; ?>
+        <?php if (($collection['description'] ?? '') !== ''): ?>
+            <p class="public-collection-description"><?= webE($collection['description']) ?></p>
+        <?php endif ?>
         <?php if ($collection['rows']): ?>
             <div class="list">
                 <?php foreach ($collection['rows'] as $quote): ?>
@@ -30,6 +34,10 @@
             </nav>
         <?php endif ?>
     </div>
+<?php elseif ($section === 'member-profile'): ?>
+    <?php require __DIR__ . '/public-member-profile.php'; ?>
+<?php elseif ($section === 'public-collections'): ?>
+    <?php require __DIR__ . '/public-collections-directory.php'; ?>
 <?php elseif ($section === 'pricing'): ?>
     <?php require __DIR__ . '/customer-pricing.php'; ?>
 <?php elseif ($section === 'pricing-detail'): ?>

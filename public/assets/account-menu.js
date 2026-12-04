@@ -1,6 +1,7 @@
 import { prepareHelpers } from './helpers-ui.js?v=535.2';
 import { openSavedImages } from './customer-image-library.js?v=5';
 import { startGoogleSignIn } from './google-auth.js?v=1';
+import { mountMemberProfileSettings } from './member-profile-settings.js?v=1';
 
 function initials({ name, email }) {
     const words = (name.trim() || email.split('@')[0]).split(/\s+/u);
@@ -128,6 +129,7 @@ export function accountMenu(account, { reportError, onLogout, menuItems, createI
             const createModal = await loader.get(component);
             await new Promise(resolve => {
                 let avatarCheck;
+                let memberProfile;
                 const modal = createModal({
                     title: item.label,
                     size: 'sm',
@@ -209,7 +211,10 @@ export function accountMenu(account, { reportError, onLogout, menuItems, createI
                             return false;
                         }
                     },
-                    onClose: resolve,
+                    onClose() {
+                        memberProfile?.close();
+                        resolve();
+                    },
                 });
                 const googleFeedback = document.createElement('p');
                 googleFeedback.setAttribute('role', 'alert');
@@ -236,7 +241,11 @@ export function accountMenu(account, { reportError, onLogout, menuItems, createI
                         planRow.append(upgrade);
                     }
                 }
-                if (!modal.open()) throw new Error('The Helper account modal did not open.');
+                if (editName && account.memberProfile) memberProfile = mountMemberProfileSettings(modal.refs.form);
+                if (!modal.open()) {
+                    memberProfile?.close();
+                    throw new Error('The Helper account modal did not open.');
+                }
             });
         } catch (error) {
             reportError(error.message);

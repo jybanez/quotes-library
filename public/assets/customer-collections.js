@@ -13,6 +13,7 @@ export async function mountCustomerCollections(root, uiLoader, showError) {
     if (root.dataset.page !== '1') url.searchParams.set('page', root.dataset.page);
     const token = document.querySelector('meta[name="csrf-token"]').content;
     const title = root.querySelector('[data-collection-title]');
+    const description = root.querySelector('[data-collection-description]');
     const picker = root.querySelector('[data-collection-picker]');
     const create = root.querySelector('[data-collection-create]');
     const saved = root.querySelector('[data-collection-saved]');
@@ -30,6 +31,7 @@ export async function mountCustomerCollections(root, uiLoader, showError) {
     function collectionMenuItems() {
         return [
             { id: 'cover', label: 'Edit cover' },
+            { id: 'description', label: 'Edit description' },
             { id: 'playback', label: 'Playback settings' },
             { id: 'share', label: 'Share' },
             { id: 'visibility', label: more.dataset.visibility === 'public' ? 'Unpublish collection' : 'Publish collection' },
@@ -642,14 +644,54 @@ export async function mountCustomerCollections(root, uiLoader, showError) {
         requestAnimationFrame(() => field.input.focus());
     }
 
+    function openDescription(trigger) {
+        const field = el('textarea', null, 'ui-input');
+        field.id = 'collection-description-field';
+        field.name = 'description';
+        field.rows = 5;
+        field.maxLength = 500;
+        field.value = description.textContent;
+        const label = el('label', 'Collection description');
+        label.htmlFor = field.id;
+        const note = el('p', 'Optional. This description will be visible when the collection is published.');
+        const error = el('p', '', 'form-error');
+        error.setAttribute('role', 'alert');
+        const content = el('div', null, 'customer-collection-dialog');
+        content.append(label, field, note, error);
+        const modal = createModal({
+            title: 'Edit collection description', content, workspaceBridge: false, autoBusy: true, initialFocus: field,
+            actions: [
+                { id: 'cancel', label: 'Cancel', variant: 'ghost' },
+                { id: 'save', label: 'Save', variant: 'primary', async onClick() {
+                    error.textContent = '';
+                    try {
+                        const result = await request({ intent: 'description', values: { description: field.value } });
+                        description.textContent = result.description;
+                        description.hidden = !result.description;
+                        status.textContent = 'Collection description saved.';
+                        return true;
+                    } catch (failure) {
+                        error.textContent = failure.message;
+                        return false;
+                    }
+                } },
+            ],
+            onClose() {
+                modal.destroy();
+                trigger.focus({ preventScroll: true });
+            },
+        });
+        if (modal.open() === false) throw new Error('The description editor could not open.');
+    }
+
     function openShare(trigger, visibilityOnly = false) {
         const isPublic = trigger.dataset.visibility === 'public';
         const visibilityLabel = isPublic ? 'Unpublish collection' : 'Publish collection';
         const content = el('div', null, 'customer-collection-dialog');
         const description = el('p', isPublic
-            ? (visibilityOnly ? 'Unpublishing makes this collection private and disables its current public link.'
-                : 'Anyone with this link can see the title, cover and public quotes.')
-            : 'This collection is private. Publish it to let anyone with the link see its title, cover and public quotes.');
+            ? (visibilityOnly ? 'Unpublishing makes this collection private, removes it from the directory and public profile, and disables its current public link.'
+                : 'This collection is public and appears in the Collections directory. Anyone can view its title, description, cover and public quotes.')
+            : 'This collection is private. Publishing adds it to the Collections directory and makes its title, description, cover and public quotes visible to anyone.');
         const message = el('p');
         message.setAttribute('role', 'status');
         const error = el('p', '', 'form-error');
@@ -812,7 +854,8 @@ export async function mountCustomerCollections(root, uiLoader, showError) {
         collectionMenu = createDropdown(more, collectionMenuItems(), {
             ariaLabel: 'Collection actions', placement: 'bottom-end',
             onSelect({ id }) {
-                if (id === 'cover') void openCover(more).catch(showError);
+                if (id === 'description') openDialog(openDescription, more);
+                else if (id === 'cover') void openCover(more).catch(showError);
                 else if (id === 'playback') void openPlayback(more).catch(showError);
                 else if (id === 'delete') openDialog(openDelete, more);
                 else openDialog(trigger => openShare(trigger, id === 'visibility'), more);

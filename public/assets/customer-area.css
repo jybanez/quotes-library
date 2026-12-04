@@ -207,6 +207,7 @@ body[data-access="customer"] .workspace{max-width:1220px}
 .customer-collection-menu{min-width:44px}
 .customer-collection-menu:not([hidden]){display:grid;place-items:center}
 .customer-collection-dialog{display:grid;gap:10px;min-width:0}
+.customer-collection-dialog:has(#collection-description-field){align-content:start}
 .customer-collection-dialog p{margin:0;overflow-wrap:anywhere}
 .customer-collection-dialog input{width:100%;min-width:0}
 .customer-collection-dialog .form-error{color:var(--ui-danger)}
@@ -288,3 +289,8 @@ body[data-access="customer"] .workspace{max-width:1220px}
 .customer-billing-document section{position:relative;width:min(100%,800px)}
 .customer-billing-document canvas{display:block;width:100%;height:auto;background:#fff;box-shadow:0 2px 12px #12112233}
 .customer-billing-document-text{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+.customer-collection-description {
+    max-width: 65ch;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
