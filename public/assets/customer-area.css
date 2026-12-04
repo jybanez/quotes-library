@@ -207,6 +207,7 @@ body[data-access="customer"] .workspace{max-width:1220px}
 .customer-collection-menu{min-width:44px}
 .customer-collection-menu:not([hidden]){display:grid;place-items:center}
 .customer-collection-dialog{display:grid;gap:10px;min-width:0}
+.customer-collection-dialog:has(#collection-description-field){align-content:start}
 .customer-collection-dialog p{margin:0;overflow-wrap:anywhere}
 .customer-collection-dialog input{width:100%;min-width:0}
 .customer-collection-dialog .form-error{color:var(--ui-danger)}
