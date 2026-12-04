@@ -323,7 +323,7 @@ if ($canonical !== null) {
     <?php if (in_array($section, ['collection', 'collection-player'], true)): ?>
         <link rel="stylesheet" href="/assets/collection-cover.css?v=1">
     <?php endif ?>
-    <script type="module" src="/assets/library-navbar-start.js?v=account.73"></script>
+    <script type="module" src="/assets/library-navbar-start.js?v=account.74-plan-details"></script>
     <script type="module" src="/assets/public-library.js?v=548.53"></script>
     <?php if (isset($pricingSandbox)): ?><script defer src="/assets/paddle-sandbox.js?v=12"></script><?php endif ?>
     <?php if ($section === 'collection'): ?><script type="module" src="/assets/collection-slideshow.js?v=9"></script><?php endif ?>
