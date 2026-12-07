@@ -1,14 +1,8 @@
-<?php
-$coverUrl = $card['cover_url'];
-$playClass = 'ui-button ui-button-borderless';
-$playPath = $card['url'] . '/play';
-$playLabel = 'Play collection: ' . $card['title'];
-$playTrack = $card['start_track'];
-?>
-<li class="public-collection-card">
-    <div class="collection-cover public-collection-card-cover">
-        <?php require __DIR__ . '/collection-cover.php'; ?>
-    </div>
+<?php $coverUrl = $card['cover_url']; ?>
+<li class="public-collection-card<?= $coverUrl !== null ? ' has-cover' : '' ?>">
+    <?php if ($coverUrl !== null): ?>
+        <img class="public-collection-card-background" src="<?= webE($coverUrl) ?>" alt="" loading="lazy" decoding="async">
+    <?php endif ?>
     <div class="public-collection-card-copy">
         <h3><a href="<?= webE($card['url']) ?>"><?= webE($card['title']) ?></a></h3>
         <p class="public-collection-count"><?= webE(collectionQuoteCount((int) $card['count'])) ?></p>
@@ -20,8 +14,4 @@ $playTrack = $card['start_track'];
         <?php endif ?>
         <?php $collectionLike = $card; require __DIR__ . '/public-collection-like.php'; ?>
     </div>
-    <?php if ($card['count'] > 0): ?>
-        <?php require __DIR__ . '/collection-play-link.php'; ?>
-        <p class="status collection-play-feedback" role="status" data-collection-play-feedback></p>
-    <?php endif ?>
 </li>

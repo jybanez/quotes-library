@@ -91,10 +91,12 @@
         </article>
     </div>
 <?php elseif ($section === 'api-manual'): ?>
+    <?php $canGetApiKey = !$visitor || ($visitor['role'] === 'customer' && customerHasCapability((int) $visitor['id'], 'api-keys')); ?>
     <div class="wrap page">
         <header class="api-manual-heading">
             <h1 class="page-title">API User Manual</h1>
-            <a class="button primary" href="/dashboard/?section=api-keys" data-api-key-link<?= $visitor ? '' : ' data-auth="sign-in"' ?>>Get an API key</a>
+            <a class="button primary" href="<?= $canGetApiKey ? '/dashboard/?section=api-keys' : '/pricing/pro/' ?>"
+                data-api-key-link<?= $visitor ? '' : ' data-auth="sign-in"' ?>><?= $canGetApiKey ? 'Get an API key' : 'View Pro plan' ?></a>
         </header>
         <article class="manual-content">
             <nav class="manual-contents" aria-label="Manual sections">

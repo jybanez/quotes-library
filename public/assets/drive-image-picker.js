@@ -20,13 +20,14 @@ function driveIcon() {
     return icon;
 }
 
-export function imageSourceButtons(fields, createIcon, label, { above = false } = {}) {
+export function imageSourceButtons(fields, createIcon, label, { above = false, toolbarHost } = {}) {
     const upload = fields.querySelector('[data-add-images]');
     const toolbar = el('div', null, 'image-source-toolbar');
     upload.classList.add('image-source-button');
     upload.setAttribute('aria-label', 'Upload ' + label);
     upload.prepend(createIcon('data.upload', { size: 18, decorative: true }));
-    if (above) fields.querySelector('[data-image-options]').before(toolbar);
+    if (toolbarHost) toolbarHost.append(toolbar);
+    else if (above) fields.querySelector('[data-image-options]').before(toolbar);
     else upload.before(toolbar);
     toolbar.append(upload);
     return { upload, status: fields.querySelector('[data-image-status]'), label };

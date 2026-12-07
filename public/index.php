@@ -87,6 +87,11 @@ try {
         header('Location: /?auth=sign-in', true, 302);
         exit;
     }
+    if (defined('QUOTES_DASHBOARD_PAGE') && ($user['role'] ?? null) !== 'customer'
+        && ($_GET['section'] ?? null) === 'api-keys' && in_array($method, ['GET', 'HEAD'], true)) {
+        header('Location: /pricing/pro/', true, 302);
+        exit;
+    }
     $customerSection = 'dashboard';
     $adminSection = null;
     if (defined('QUOTES_DASHBOARD_PAGE') && ($user['role'] ?? null) === 'administrator') {

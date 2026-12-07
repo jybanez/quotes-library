@@ -2,7 +2,7 @@ import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=registratio
 import { mountQuoteEngagement } from './quote-engagement.js?v=13';
 import { updateQuotationLockup } from './quotation-brand.js?v=835.3';
 import { openQuoteCollectionPicker } from './quote-collections.js?v=5';
-import { mountQuoteImageIcon, openQuoteImageEditor } from './quote-image-editor.js?v=35-font-toolbar';
+import { mountQuoteImageIcon, openQuoteImageEditor } from './quote-image-editor.js?v=36-section-actions';
 
 const navbar = document.querySelector('[data-library-navbar]');
 const feedback = document.querySelector('#auth-feedback');
@@ -39,20 +39,21 @@ try {
             const quote = page.querySelector('[data-quote-engagement]');
             const controls = page.querySelector('.quote-controls');
             const pricing = page.querySelector('[data-pricing-page]');
+            const currentApiKeyLink = main.querySelector('[data-api-key-link]');
+            const apiKeyLink = page.querySelector('[data-api-key-link]');
             if (config?.account !== 'signed-in' || !footer || (currentQuote && !quote)
-                || (currentControls && !controls) || (currentPricing && !pricing)) {
+                || (currentControls && !controls) || (currentPricing && !pricing) || (currentApiKeyLink && !apiKeyLink)) {
                 throw new Error('The signed-in library view is incomplete.');
             }
-            if (trigger?.matches('[data-api-key-link]')) {
-                location.assign(trigger.href);
-                return;
+            if (apiKeyLink && trigger === currentApiKeyLink) {
+                return () => { location.assign(apiKeyLink.getAttribute('href')); };
             }
             const nextNavbar = await mountLibraryNavbar(navbar, config, openAuth, reportError);
             navbarInstance.destroy();
             navbarInstance = nextNavbar;
             document.querySelector('meta[name="csrf-token"]').content = csrf;
             document.querySelector('.site-footer .footer-links').replaceWith(footer);
-            main.querySelector('[data-api-key-link]')?.removeAttribute('data-auth');
+            if (currentApiKeyLink) currentApiKeyLink.replaceWith(apiKeyLink);
             if (currentControls) {
                 currentControls.replaceWith(controls);
                 mountQuoteImageIcon(main);

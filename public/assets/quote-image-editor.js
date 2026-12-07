@@ -4,7 +4,7 @@ import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
 import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary } from './customer-image-library.js?v=8';
-import { imageSourceButtons, mountDriveImagePicker } from './drive-image-picker.js?v=1';
+import { imageSourceButtons, mountDriveImagePicker } from './drive-image-picker.js?v=2';
 
 let opening = false;
 const shareLabel = 'Share PNG';
@@ -53,8 +53,10 @@ function editorContent(createIcon) {
     content.className = 'quote-image-editor';
     content.innerHTML = `
         <form class="quote-image-settings" aria-label="Image settings">
-            <fieldset data-background-settings>
-                <legend>Background</legend>
+            <fieldset data-background-settings aria-labelledby="quote-image-background-heading">
+                <div class="quote-image-section-heading">
+                    <span id="quote-image-background-heading">Background</span>
+                </div>
                 ${imagePickerFields('Upload')}
                 <label>Horizontal crop <input type="range" name="cropX" min="0" max="100" value="50"></label>
                 <label>Vertical crop <input type="range" name="cropY" min="0" max="100" value="50"></label>
@@ -116,16 +118,18 @@ function editorContent(createIcon) {
                     <label><input type="checkbox" name="showReserveGuide" checked> Show reserved space guide</label>
                 </div>
             </fieldset>
-            <fieldset>
-                <legend>Typography</legend>
-                <div class="image-source-toolbar quote-image-font-actions">
-                    <label class="ui-button image-source-button">
-                        ${createIcon('data.upload', { size: 18, decorative: true }).outerHTML} Upload
-                        <input name="fontUpload" type="file" aria-label="Upload font" accept=".ttf,.otf,.woff2,font/ttf,font/otf,font/woff2">
-                    </label>
-                    <button type="button" class="ui-button image-source-button" data-browse-fonts aria-label="Browse Google Fonts">
-                        <img src="/assets/google-sign-in.svg" alt="" width="18" height="18"> Fonts
-                    </button>
+            <fieldset aria-labelledby="quote-image-typography-heading">
+                <div class="quote-image-section-heading">
+                    <span id="quote-image-typography-heading">Typography</span>
+                    <div class="image-source-toolbar quote-image-font-actions">
+                        <label class="ui-button image-source-button">
+                            ${createIcon('data.upload', { size: 18, decorative: true }).outerHTML} Upload
+                            <input name="fontUpload" type="file" aria-label="Upload font" accept=".ttf,.otf,.woff2,font/ttf,font/otf,font/woff2">
+                        </label>
+                        <button type="button" class="ui-button image-source-button" data-browse-fonts aria-label="Browse Google Fonts">
+                            <img src="/assets/google-sign-in.svg" alt="" width="18" height="18"> Fonts
+                        </button>
+                    </div>
                 </div>
                 <p>TTF, OTF, or WOFF2 up to 5 MB. Saved fonts use your media storage.</p>
                 <label>Quote font
@@ -148,8 +152,10 @@ function editorContent(createIcon) {
                     </select>
                 </label>
             </fieldset>
-            <fieldset data-branding-settings class="quote-image-icon-options">
-                <legend>Branding</legend>
+            <fieldset data-branding-settings class="quote-image-icon-options" aria-labelledby="quote-image-branding-heading">
+                <div class="quote-image-section-heading">
+                    <span id="quote-image-branding-heading">Branding</span>
+                </div>
                 ${imagePickerFields('Upload')}
                 <label>Domain or brand
                     <input class="ui-input" type="text" name="brand" maxlength="120">
@@ -507,8 +513,12 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
 
     const backgroundFields = form.querySelector('[data-background-settings]');
     const brandingFields = form.querySelector('[data-branding-settings]');
-    const backgroundSource = imageSourceButtons(backgroundFields, createIcon, 'background images');
-    const brandingSource = imageSourceButtons(brandingFields, createIcon, 'branding icons');
+    const backgroundSource = imageSourceButtons(backgroundFields, createIcon, 'background images', {
+        toolbarHost: backgroundFields.querySelector('.quote-image-section-heading'),
+    });
+    const brandingSource = imageSourceButtons(brandingFields, createIcon, 'branding icons', {
+        toolbarHost: brandingFields.querySelector('.quote-image-section-heading'),
+    });
     backgroundSource.imagePicker = mountImagePicker(backgroundFields, library, 'background',
         [[quote.scene, 'Category scene']], categoryImage, image => { background = image; redraw(); });
     brandingSource.imagePicker = mountImagePicker(brandingFields, library, 'icon',
@@ -705,13 +715,13 @@ export async function openQuoteImageEditor(trigger) {
                 title: 'Create Quote Card', content: editor.content, size: 'full', className: 'quote-image-editor-modal',
                 draggable: false, workspaceBridge: false, autoBusy: false, initialFocus: 'select[name="size"]',
                 headerActions: [
-                    { id: 'share', label: shareLabel, className: 'quote-image-export quote-image-share',
-                        icon: shareIcon, iconOnly: true, closeOnClick: false, onClick: editor.share },
-                    { id: 'copy', label: copyLabel, className: 'quote-image-export quote-image-copy-png',
-                        icon: createIcon('actions.copy', { size: 20, decorative: true }).outerHTML, iconOnly: true,
+                    { id: 'share', label: 'Share', className: 'quote-image-export quote-image-share',
+                        icon: shareIcon, closeOnClick: false, onClick: editor.share },
+                    { id: 'copy', label: 'Copy', className: 'quote-image-export quote-image-copy-png',
+                        icon: createIcon('actions.copy', { size: 20, decorative: true }).outerHTML,
                         closeOnClick: false, onClick: editor.copy },
-                    { id: 'download', label: 'Download PNG', variant: 'primary', className: 'quote-image-export quote-image-save-png',
-                        icon: createIcon('actions.download', { size: 20, decorative: true }).outerHTML, iconOnly: true,
+                    { id: 'download', label: 'Download', variant: 'primary', className: 'quote-image-export quote-image-save-png',
+                        icon: createIcon('actions.download', { size: 20, decorative: true }).outerHTML,
                         closeOnClick: false, onClick: editor.download },
                 ],
                 onClose: close,

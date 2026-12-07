@@ -33,22 +33,32 @@
 .public-collection-topics [aria-current] { background: var(--pale); color: var(--deep); }
 .public-collection-card {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: .75rem;
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
     padding: .8rem;
     background: var(--ui-bg-soft, #fff);
     border: 1px solid var(--ui-border);
     border-radius: .75rem;
 }
-.public-collection-card-cover {
-    width: clamp(3.25rem, 12vw, 5.25rem);
-    aspect-ratio: 1;
-    overflow: hidden;
-    border-radius: .55rem;
-    background: var(--pale);
+.public-collection-card.has-cover {
+    position: relative;
+    isolation: isolate;
+    background: #181625;
+    color: #fff;
 }
-.public-collection-card-cover .collection-cover-art { object-fit: cover; object-position: center; }
+.public-collection-card-background {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    object-fit: cover;
+    opacity: .35;
+}
+.public-collection-card.has-cover .public-collection-count,
+.public-collection-card.has-cover .ui-button-borderless:not([aria-pressed="true"]) { color: inherit; }
+.public-collection-card.has-cover :focus-visible { outline-color: #fff; }
 .public-collection-card-copy { overflow-wrap: anywhere; }
 .public-collection-card-copy > * { margin: 0; }
 .public-collection-card-copy h3 { font-size: 1.05rem; }
@@ -60,9 +70,6 @@
     overflow: hidden;
     font-size: .9rem;
 }
-.public-collection-card .collection-play-feedback { grid-column: 1 / -1; margin: 0; }
-.public-collection-card .collection-play-feedback:empty { display: none; }
-.public-collection-card-cover::before { display: none; }
 .public-collection-owner { display: inline-block; font-size: .875rem; }
 .public-collection-like {
     display: flex;
