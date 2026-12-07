@@ -1,5 +1,6 @@
-.public-member-heading { display: flex; align-items: center; gap: 1rem; }
-.public-member-heading > div:last-child { min-width: 0; }
+.public-member-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.public-member-heading > div:nth-child(2) { min-width: 0; flex: 1; }
+.public-member-edit { margin-inline-start: auto; }
 .public-member-heading .page-title,
 .public-member-handle { margin: 0; overflow-wrap: anywhere; }
 .public-member-handle, .public-collection-count { color: var(--ui-muted); }

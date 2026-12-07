@@ -344,7 +344,7 @@ try {
                 header('Location: ' . $canonicalPath . ($queryString === '' ? '' : '?' . $queryString), true, 308);
                 exit;
             }
-            $communityData = $memberProfile;
+            $communityData = array_diff_key($memberProfile, ['is_owner' => true]);
         } else {
             $topic = input($_GET, 'topic', 24);
             if ($topic !== '' && !in_array($topic, LIBRARY_TOPICS, true)) {

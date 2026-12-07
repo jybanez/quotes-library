@@ -8,6 +8,12 @@ function memberProfilePath(string $handle): string
     return '/@' . $handle;
 }
 
+function enabledMemberProfilePath(int $userId): ?string
+{
+    $handle = query('SELECT handle FROM public_member_profiles WHERE user_id = ? AND profile_enabled', [$userId])->fetchColumn();
+    return is_string($handle) ? memberProfilePath($handle) : null;
+}
+
 function memberProfileSettings(int $userId): array
 {
     $profile = query('SELECT handle, profile_enabled, bio, pinned_collection_id
@@ -80,7 +86,7 @@ function publicMemberProfile(array $scope, string $handle, string $after, ?int $
         : memberProfilePath($member['handle']) . '/avatar/' . $member['avatar_version'] . '.webp';
     return ['display_name' => $member['full_name'] ?: '@' . $member['handle'], 'handle' => $member['handle'],
         'avatar_url' => $avatar, 'bio' => $member['bio'], 'pinned_collection' => $pin === null ? null : publicCollectionCard($pin),
-        'collections' => $cardPage['cards'], 'next' => $cardPage['next']];
+        'collections' => $cardPage['cards'], 'next' => $cardPage['next'], 'is_owner' => $visitorId === $ownerId];
 }
 
 function servePublicMemberAvatar(string $handle, string $version, bool $head): never

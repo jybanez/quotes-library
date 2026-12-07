@@ -1,13 +1,16 @@
+import { prepareHelpers } from './helpers-ui.js?v=535.2';
+
 function element(tag, text = '') {
     const node = document.createElement(tag);
     node.textContent = text;
     return node;
 }
 
-export function mountMemberProfileSettings(form) {
+export async function openMemberProfileSettings({ fromPublicPage = false } = {}) {
+    const loader = await prepareHelpers('ui.action.modal');
+    const createModal = await loader.get('ui.action.modal');
     const fieldset = element('fieldset');
     fieldset.className = 'quotation-member-profile';
-    const legend = element('legend', 'Public profile');
     const note = element('p', 'Your profile is private until you enable it. Published collections remain visible in the Collections directory.');
     const status = element('p');
     status.setAttribute('role', 'status');
@@ -56,13 +59,12 @@ export function mountMemberProfileSettings(form) {
     share.className = 'quotation-member-profile-share';
     share.append(linkLabel, copy);
     share.hidden = true;
-    const save = element('button', 'Save public profile');
-    save.className = 'ui-button';
-    save.type = 'button';
-    fields.append(enabledLabel, handleLabel, bioLabel, pinnedLabel, share, save);
-    fieldset.append(legend, note, status, retry, fields);
-    form.append(fieldset);
+    fields.append(enabledLabel, handleLabel, bioLabel, pinnedLabel, share);
+    fieldset.append(note, status, retry, fields);
+    fieldset.setAttribute('aria-label', 'Public profile settings');
     const lifetime = new AbortController();
+    let modal;
+    let save;
 
     function show(profile) {
         enabled.checked = profile.profile_enabled;
@@ -76,7 +78,7 @@ export function mountMemberProfileSettings(form) {
         link.value = profile.profile_url ? new URL(profile.profile_url, location.origin).href : '';
         share.hidden = !enabled.checked || !link.value;
     }
-    save.addEventListener('click', async () => {
+    async function saveProfile() {
         const draftHandle = handle.value.trim();
         if ((enabled.checked || draftHandle) && !/^[a-z0-9][a-z0-9_-]{1,28}[a-z0-9]$/i.test(draftHandle)) {
             status.textContent = 'Enter a valid public handle before saving.';
@@ -95,7 +97,8 @@ export function mountMemberProfileSettings(form) {
             pinned_collection_id: pinned.value,
         });
         fieldset.disabled = true;
-        status.textContent = 'Saving public profile…';
+        status.textContent = '';
+        modal.setBusy(true, { message: 'Saving public profile…' });
         try {
             const response = await fetch('/?action=account-public-profile', {
                 method: 'POST', headers: { Accept: 'application/json', 'X-CSRF-Token': token },
@@ -104,15 +107,26 @@ export function mountMemberProfileSettings(form) {
             const result = await response.json();
             if (!response.ok) throw Error(result.error || 'Public profile settings could not be saved.');
             if (lifetime.signal.aborted) return;
+            if (result.profile_enabled) {
+                location.assign('/@' + encodeURIComponent(result.handle));
+                return;
+            }
+            if (fromPublicPage) {
+                location.assign('/');
+                return;
+            }
             show(result);
             status.textContent = 'Public profile saved.';
         } catch (error) {
             if (!lifetime.signal.aborted) status.textContent = error.message || 'Public profile settings could not be saved.';
         } finally {
             fieldset.disabled = false;
-            if (!lifetime.signal.aborted) save.focus({ preventScroll: true });
+            if (!lifetime.signal.aborted) {
+                modal.setBusy(false);
+                save.focus({ preventScroll: true });
+            }
         }
-    });
+    }
     copy.addEventListener('click', async () => {
         try {
             await navigator.clipboard.writeText(link.value);
@@ -135,6 +149,7 @@ export function mountMemberProfileSettings(form) {
             if (lifetime.signal.aborted) return;
             show(result);
             fields.hidden = false;
+            save.disabled = false;
             status.textContent = '';
         } catch (error) {
             if (lifetime.signal.aborted) return;
@@ -143,6 +158,31 @@ export function mountMemberProfileSettings(form) {
         }
     }
     retry.addEventListener('click', () => { void load(); });
-    void load();
-    return { close() { lifetime.abort(); } };
+    return new Promise((resolve, reject) => {
+        modal = createModal({
+            title: 'Edit profile',
+            content: fieldset,
+            size: 'sm',
+            workspaceBridge: false,
+            autoBusy: false,
+            actions: [
+                { id: 'close', label: 'Close' },
+                { id: 'save', label: 'Save', variant: 'primary', className: 'quotation-member-profile-save',
+                    closeOnClick: false, onClick: saveProfile },
+            ],
+            onClose() {
+                lifetime.abort();
+                modal.destroy();
+                resolve();
+            },
+        });
+        save = modal.refs.footer.querySelector('.quotation-member-profile-save');
+        save.disabled = true;
+        if (modal.open() === false) {
+            modal.destroy();
+            reject(new Error('The profile editor did not open.'));
+            return;
+        }
+        void load();
+    });
 }

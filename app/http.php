@@ -321,6 +321,9 @@ function dispatch(string $action, ?array $user): never
         reply(['ok' => true]);
     }
     if ($action === 'account-public-profile') {
+        if ($user['role'] !== 'customer') {
+            throw new InputError('Customer access is required.', 403);
+        }
         if ($method === 'POST') {
             saveMemberProfile((int) $user['id'], $_POST);
         }

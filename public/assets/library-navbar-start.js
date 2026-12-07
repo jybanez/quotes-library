@@ -17,9 +17,25 @@ main.addEventListener('click', event => {
 
 const reportError = (message, retry) => showAuthFeedback(feedback, message, retry);
 
+main.addEventListener('click', async event => {
+    const edit = event.target.closest('[data-edit-member-profile]');
+    if (!edit || edit.disabled) return;
+    edit.disabled = true;
+    reportError('');
+    try {
+        const { openMemberProfileSettings } = await import('./member-profile-settings.js?v=2');
+        await openMemberProfileSettings({ fromPublicPage: true });
+    } catch (error) {
+        reportError(error.message);
+    } finally {
+        edit.disabled = false;
+        edit.focus();
+    }
+});
+
 try {
     const config = JSON.parse(navbar.dataset.libraryNavbar);
-    const { mountLibraryNavbar } = await import('./library-navbar.js?v=835.36-member-profile');
+    const { mountLibraryNavbar } = await import('./library-navbar.js?v=835.37-my-page');
     let openAuth;
     let navbarInstance = await mountLibraryNavbar(navbar, config, (...args) => openAuth?.(...args), reportError);
     new ResizeObserver(() => {
@@ -45,6 +61,7 @@ try {
                 || (currentControls && !controls) || (currentPricing && !pricing) || (currentApiKeyLink && !apiKeyLink)) {
                 throw new Error('The signed-in library view is incomplete.');
             }
+            if (config.section === 'member-profile') return () => location.reload();
             if (apiKeyLink && trigger === currentApiKeyLink) {
                 return () => { location.assign(apiKeyLink.getAttribute('href')); };
             }

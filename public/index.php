@@ -234,7 +234,7 @@ function e(string $value): string
         <script type="module" src="/assets/collection-slideshow.js?v=9"></script>
     <?php endif ?>
     <?php if ($customerSection === 'media-storage'): ?><link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1"><?php endif ?>
-    <script type="module" src="/assets/office.js?v=account.141-fonts"></script>
+    <script type="module" src="/assets/office.js?v=account.142-my-page"></script>
 </head>
 <body data-access="<?= !$user ? 'guest' : e($user['role']) ?>"
     <?php if ($user): ?>data-account-name="<?= e($user['full_name'] ?? '') ?>" data-account-email="<?= e($user['email']) ?>"
@@ -248,6 +248,7 @@ function e(string $value): string
             data-account-can-upgrade="<?= $planActions['canUpgrade'] ? '1' : '0' ?>"
             data-account-can-manage-subscription="<?= $planActions['canManageSubscription'] ? '1' : '0' ?>"
             data-account-google-connection="<?= e(quotesGoogleConnection($user) ?? '') ?>"
+            data-account-member-profile-path="<?= e(enabledMemberProfilePath((int) $user['id']) ?? '') ?>"
         <?php endif ?>
     <?php endif ?>
     data-rights-authority="<?= isReviewer($user) && $user['rights_authority'] ? 'yes' : 'no' ?>">
