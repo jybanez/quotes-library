@@ -1,6 +1,6 @@
 import { prepareHelpers } from './helpers-ui.js?v=535.2';
 import { quoteImageRegions, renderQuoteImage } from './quote-image-canvas.js?v=7';
-import { openGoogleFontBrowser } from './quote-google-fonts.js?v=6';
+import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
 import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary } from './customer-image-library.js?v=8';
@@ -118,11 +118,14 @@ function editorContent(createIcon) {
             </fieldset>
             <fieldset>
                 <legend>Typography</legend>
-                <div class="quote-image-font-actions">
-                    <label class="ui-button">Upload font
-                        <input name="fontUpload" type="file" accept=".ttf,.otf,.woff2,font/ttf,font/otf,font/woff2">
+                <div class="image-source-toolbar quote-image-font-actions">
+                    <label class="ui-button image-source-button">
+                        ${createIcon('data.upload', { size: 18, decorative: true }).outerHTML} Upload
+                        <input name="fontUpload" type="file" aria-label="Upload font" accept=".ttf,.otf,.woff2,font/ttf,font/otf,font/woff2">
                     </label>
-                    <button type="button" class="ui-button" data-browse-fonts>Browse Google Fonts</button>
+                    <button type="button" class="ui-button image-source-button" data-browse-fonts aria-label="Browse Google Fonts">
+                        <img src="/assets/google-sign-in.svg" alt="" width="18" height="18"> Fonts
+                    </button>
                 </div>
                 <p>TTF, OTF, or WOFF2 up to 5 MB. Saved fonts use your media storage.</p>
                 <label>Quote font

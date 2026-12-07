@@ -232,7 +232,8 @@ export function openGoogleFontBrowser(createModal, quoteText, onImport) {
     }
 
     async function loadCatalog() {
-        feedback('Loading Google Fonts…');
+        feedback();
+        modal.setBusy(true, { message: 'Loading Google Fonts…' });
         try {
             const response = await fontResponse(await fetch(googleFontRequest('catalog'), {
                 headers: { Accept: 'application/json' }, signal: catalogRequest.signal, cache: 'no-store',
@@ -240,12 +241,18 @@ export function openGoogleFontBrowser(createModal, quoteText, onImport) {
             const result = await response.json();
             if (closed) return;
             catalog = result.families;
-            search.disabled = families.disabled = false;
+            noFamilies.textContent = catalog.length === 0
+                ? 'No Google Fonts are available to import.'
+                : 'No font families match your search.';
             filterFamilies();
             void refreshCacheIndicators();
-            feedback();
         } catch (error) {
             if (!closed) feedback(error.message, loadCatalog);
+        } finally {
+            if (!closed) {
+                modal.setBusy(false);
+                search.disabled = families.disabled = catalog.length === 0;
+            }
         }
     }
 
@@ -259,8 +266,9 @@ export function openGoogleFontBrowser(createModal, quoteText, onImport) {
                 onClick: async () => {
                     if (!selection || importing) return false;
                     importing = true;
-                    importButton.disabled = search.disabled = families.disabled = styles.disabled = true;
-                    feedback('Importing font…');
+                    feedback();
+                    modal.update({ closeWhileBusy: false, escapeCloseWhileBusy: false });
+                    modal.setBusy(true, { message: 'Importing font…' });
                     try {
                         const response = await fontResponse(await fetch(googleFontRequest('import'), {
                             method: 'POST',
@@ -277,7 +285,10 @@ export function openGoogleFontBrowser(createModal, quoteText, onImport) {
                         return false;
                     } finally {
                         importing = false;
-                        if (!closed) importButton.disabled = search.disabled = families.disabled = styles.disabled = false;
+                        if (!closed) {
+                            modal.setBusy(false);
+                            modal.update({ closeWhileBusy: true, escapeCloseWhileBusy: true });
+                        }
                     }
                 } },
         ],

@@ -137,8 +137,9 @@
   .quote-image-preview-viewport:not([data-pannable]) + .quote-image-zoom [data-zoom=fit]{display:none}
 }
 
-.quote-image-font-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.quote-image-settings .quote-image-font-actions label{position:relative;display:inline-flex;align-items:center}
+.quote-image-font-actions{align-items:center}
+.quote-image-font-actions label{position:relative;box-sizing:border-box}
+.quote-image-font-actions img{width:18px;height:18px;flex:none}
 .quote-image-font-actions input[type=file]{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
 .quote-image-font-actions label:focus-within{outline:2px solid var(--ui-accent);outline-offset:2px}
 .quote-image-font-actions label:has(input:disabled){opacity:.65}

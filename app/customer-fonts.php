@@ -10,6 +10,19 @@ function customerFonts(int $userId): array
     return query('SELECT id, name, provenance IS NOT NULL AS imported FROM customer_fonts WHERE user_id = ? ORDER BY name, id', [$userId])->fetchAll();
 }
 
+function customerImportedGoogleFontStyles(int $userId): array
+{
+    $fonts = query("SELECT JSON_UNQUOTE(JSON_EXTRACT(provenance, '$.family')) AS family,
+        JSON_UNQUOTE(JSON_EXTRACT(provenance, '$.style')) AS style
+        FROM customer_fonts WHERE user_id = ?
+        AND JSON_UNQUOTE(JSON_EXTRACT(provenance, '$.source')) = 'Google Fonts'", [$userId])->fetchAll();
+    $styles = [];
+    foreach ($fonts as $font) {
+        $styles[$font['family']][] = $font['style'];
+    }
+    return $styles;
+}
+
 function customerFontType(string $font): string
 {
     $size = strlen($font);
