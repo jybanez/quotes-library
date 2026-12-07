@@ -2,7 +2,7 @@
     <link rel="icon" type="image/png" href="/assets/quotation/favicon-16.png?v=835.1" sizes="16x16">
     <link rel="icon" type="image/png" href="/assets/quotation/favicon-32.png?v=835.1" sizes="32x32">
     <link rel="apple-touch-icon" href="/assets/quotation/quotation-app-icon-180.png?v=835.1" sizes="180x180">
-    <link rel="stylesheet" href="/assets/quotation.css?v=836.41-handle-check">
+    <link rel="stylesheet" href="/assets/quotation.css?v=836.43-profile-toggle">
     <link rel="stylesheet" href="/assets/quote-image-editor.css?v=25-section-actions">
     <?php if (function_exists('quotesGoogleConfig') && quotesGoogleConfig() !== null): ?>
         <meta name="quotes-google-auth" content="enabled">

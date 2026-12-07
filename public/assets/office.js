@@ -3,7 +3,7 @@ import { renderReport, loadBatchHistory, openReview, openManual } from './workfl
 import { startPublisherPreview } from './publisher-preview.js?v=557.2';
 import { startCustomerKeys } from './customer-keys.js?v=535';
 import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=registration.14';
-import { mountLibraryNavbar } from './library-navbar.js?v=835.38-handle-check';
+import { mountLibraryNavbar } from './library-navbar.js?v=835.40-profile-toggle';
 import { mountReflectionReports } from './reflection-reports.js?v=1';
 import { mountNotificationTimeline } from './customer-area.js?v=5';
 import { mountMyReflections } from './quote-engagement.js?v=13';

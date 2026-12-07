@@ -1,6 +1,6 @@
 import { prepareHelpers } from './helpers-ui.js?v=535.2';
 import { quotationNavbarBrand } from './quotation-brand.js?v=835.3';
-import { accountMenu } from './account-menu.js?v=28-handle-check';
+import { accountMenu } from './account-menu.js?v=30-profile-toggle';
 
 function link(label, href) {
     if (typeof href !== 'string' || !href) throw new Error('Missing Navbar route for ' + label + '.');

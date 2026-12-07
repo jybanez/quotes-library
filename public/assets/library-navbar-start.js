@@ -23,7 +23,7 @@ main.addEventListener('click', async event => {
     edit.disabled = true;
     reportError('');
     try {
-        const { openMemberProfileSettings } = await import('./member-profile-settings.js?v=3');
+        const { openMemberProfileSettings } = await import('./member-profile-settings.js?v=5');
         await openMemberProfileSettings({ fromPublicPage: true });
     } catch (error) {
         reportError(error.message);
@@ -35,7 +35,7 @@ main.addEventListener('click', async event => {
 
 try {
     const config = JSON.parse(navbar.dataset.libraryNavbar);
-    const { mountLibraryNavbar } = await import('./library-navbar.js?v=835.38-handle-check');
+    const { mountLibraryNavbar } = await import('./library-navbar.js?v=835.40-profile-toggle');
     let openAuth;
     let navbarInstance = await mountLibraryNavbar(navbar, config, (...args) => openAuth?.(...args), reportError);
     new ResizeObserver(() => {

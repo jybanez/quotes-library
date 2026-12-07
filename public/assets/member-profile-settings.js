@@ -11,10 +11,12 @@ function element(tag, text = '') {
 
 export async function openMemberProfileSettings({ fromPublicPage = false } = {}) {
     const loader = await prepareHelpers('ui.action.modal');
-    const createModal = await loader.get('ui.action.modal');
+    const [createModal, { createIcon }, createToggle] = await Promise.all([
+        loader.get('ui.action.modal'), loader.get('ui.icons'), loader.get('ui.toggle.button'),
+    ]);
     const fieldset = element('fieldset');
     fieldset.className = 'quotation-member-profile';
-    const note = element('p', 'Your profile is private until you enable it. Published collections remain visible in the Collections directory.');
+    const note = element('p', 'Set your profile page to Public to make it visible to everyone. Published collections remain visible in the Collections directory.');
     const status = element('p');
     status.setAttribute('role', 'status');
     const retry = element('button', 'Retry');
@@ -25,18 +27,36 @@ export async function openMemberProfileSettings({ fromPublicPage = false } = {})
     fields.className = 'quotation-member-profile-fields';
     fields.hidden = true;
 
-    const enabled = element('input');
-    enabled.type = 'checkbox';
-    const enabledLabel = element('label');
-    enabledLabel.className = 'quotation-member-profile-checkbox';
-    enabledLabel.append(enabled, element('span', 'Show my public profile'));
+    const visibility = element('div');
+    visibility.className = 'quotation-member-profile-visibility';
+    const visibilityControl = element('span');
+    visibility.append(element('span', 'Public Profile Page'), visibilityControl);
+    const visibilityToggle = createToggle(visibilityControl, {
+        label: 'Private', ariaLabel: 'Public Profile Page', size: 'sm', leadingDot: true,
+        onChange({ pressed }) {
+            renderVisibility(pressed);
+        },
+    });
+    const visibilityLabel = visibilityControl.querySelector('.ui-toggle-button__label');
     const handle = element('input');
     handle.className = 'ui-input';
     handle.autocomplete = 'off';
     handle.spellcheck = false;
     const handleLabel = element('label');
     const handleTitle = element('span', 'Public handle');
-    handleLabel.append(handleTitle, handle);
+    const handleField = element('span');
+    handleField.className = 'quotation-member-handle-field';
+    const indicator = element('span');
+    indicator.className = 'quotation-member-handle-indicator';
+    indicator.setAttribute('aria-hidden', 'true');
+    indicator.hidden = true;
+    const checkIcon = createIcon('actions.check', { size: 18, decorative: true });
+    const warningIcon = createIcon('status.warning', { size: 18, decorative: true });
+    const spinner = element('span');
+    spinner.className = 'quotation-member-handle-spinner';
+    const indicatorIcons = { available: checkIcon, checking: spinner, invalid: warningIcon, error: warningIcon };
+    handleField.append(handle, indicator);
+    handleLabel.append(handleTitle, handleField);
     const hint = element('small', 'Use 3–30 letters, digits, hyphens or underscores. Begin and end with a letter or digit.');
     const fieldId = `member-handle-${++nextHandleFieldId}`;
     handleTitle.id = `${fieldId}-title`;
@@ -75,7 +95,7 @@ export async function openMemberProfileSettings({ fromPublicPage = false } = {})
     share.className = 'quotation-member-profile-share';
     share.append(linkLabel, copy);
     share.hidden = true;
-    fields.append(enabledLabel, handleLabel, bioLabel, pinnedLabel, share);
+    fields.append(visibility, handleLabel, bioLabel, pinnedLabel, share);
     fieldset.append(note, status, retry, fields);
     fieldset.setAttribute('aria-label', 'Public profile settings');
     const lifetime = new AbortController();
@@ -85,10 +105,20 @@ export async function openMemberProfileSettings({ fromPublicPage = false } = {})
     let checkTimer;
     let handleCheck;
 
-    function setHandleStatus(message, { invalid = false, pending = false } = {}) {
+    function renderVisibility(isPublic) {
+        visibilityToggle.setPressed(isPublic);
+        visibilityLabel.textContent = isPublic ? 'Public' : 'Private';
+        updateHandle();
+    }
+
+    function setHandleStatus(state, message = '') {
         handleStatus.textContent = message;
-        handle.setAttribute('aria-invalid', String(invalid));
-        save.disabled = invalid || pending;
+        indicator.dataset.state = state;
+        indicator.hidden = state === '';
+        indicator.title = message;
+        indicator.replaceChildren(indicatorIcons[state] ?? '');
+        handle.setAttribute('aria-invalid', String(state === 'invalid'));
+        save.disabled = state === 'invalid' || state === 'checking';
     }
 
     function cancelHandleCheck() {
@@ -98,31 +128,31 @@ export async function openMemberProfileSettings({ fromPublicPage = false } = {})
 
     function updateHandle() {
         cancelHandleCheck();
+        const isPublic = visibilityToggle.getPressed();
         const raw = handle.value.trim();
         const candidate = raw.replace(/^@/, '');
         const valid = handlePattern.test(candidate);
         const draft = candidate.toLowerCase();
         handlePreview.hidden = !valid;
         handlePreview.textContent = valid ? new URL(`/@${draft}`, location.origin).href : '';
-        share.hidden = !enabled.checked || !link.value || draft !== savedHandle;
+        share.hidden = !isPublic || !link.value || draft !== savedHandle;
 
         if (!valid) {
-            if (!raw && !enabled.checked) {
+            if (!raw && !isPublic) {
                 setHandleStatus('');
             } else {
-                setHandleStatus(raw ? 'Enter a handle that follows the format above.' : 'Enter a handle to enable your profile.',
-                    { invalid: true });
+                setHandleStatus('invalid', raw ? 'Enter a handle that follows the format below.' : 'Enter a handle to make your profile public.');
             }
             return;
         }
         if (draft === savedHandle) {
-            setHandleStatus('This is your current handle.');
+            setHandleStatus('available', 'This is your current handle.');
             return;
         }
 
         const request = new AbortController();
         handleCheck = request;
-        setHandleStatus('Checking availability…', { pending: true });
+        setHandleStatus('checking', 'Checking availability…');
         checkTimer = setTimeout(async () => {
             try {
                 const response = await fetch(`/?action=account-public-handle-check&handle=${encodeURIComponent(draft)}`, {
@@ -132,23 +162,21 @@ export async function openMemberProfileSettings({ fromPublicPage = false } = {})
                 const result = await response.json();
                 if (request.signal.aborted) return;
                 if (result.available === true) {
-                    setHandleStatus('Handle is available.');
+                    setHandleStatus('available', 'Handle is available.');
                 } else if (result.available === false) {
-                    setHandleStatus('That handle is already in use.', { invalid: true });
+                    setHandleStatus('invalid', 'That handle is already in use.');
                 } else {
                     throw new Error('Handle availability check returned an invalid response.');
                 }
             } catch {
-                if (!request.signal.aborted) setHandleStatus('Could not check availability. Saving will check it again.');
+                if (!request.signal.aborted) setHandleStatus('error', 'Could not check availability. Saving will check it again.');
             }
         }, 300);
     }
 
     handle.addEventListener('input', updateHandle);
-    enabled.addEventListener('change', updateHandle);
 
     function show(profile) {
-        enabled.checked = profile.profile_enabled;
         savedHandle = profile.handle ?? '';
         handle.value = savedHandle;
         bio.value = profile.bio ?? '';
@@ -158,7 +186,7 @@ export async function openMemberProfileSettings({ fromPublicPage = false } = {})
         }
         pinned.value = String(profile.pinned_collection_id ?? '');
         link.value = profile.profile_url ? new URL(profile.profile_url, location.origin).href : '';
-        updateHandle();
+        renderVisibility(profile.profile_enabled);
     }
     async function saveProfile() {
         if (save.disabled) return;
@@ -168,7 +196,7 @@ export async function openMemberProfileSettings({ fromPublicPage = false } = {})
             return;
         }
         const body = new URLSearchParams({
-            profile_enabled: enabled.checked ? '1' : '0',
+            profile_enabled: visibilityToggle.getPressed() ? '1' : '0',
             handle: handle.value.trim(),
             bio: bio.value.trim(),
             pinned_collection_id: pinned.value,
@@ -183,7 +211,7 @@ export async function openMemberProfileSettings({ fromPublicPage = false } = {})
             });
             const result = await response.json();
             if (response.status === 409 && !lifetime.signal.aborted) {
-                setHandleStatus(result.error || 'That handle is already in use.', { invalid: true });
+                setHandleStatus('invalid', result.error || 'That handle is already in use.');
                 return;
             }
             if (!response.ok) throw Error(result.error || 'Public profile settings could not be saved.');
@@ -253,6 +281,7 @@ export async function openMemberProfileSettings({ fromPublicPage = false } = {})
             onClose() {
                 lifetime.abort();
                 cancelHandleCheck();
+                visibilityToggle.destroy();
                 modal.destroy();
                 resolve();
             },
@@ -260,6 +289,7 @@ export async function openMemberProfileSettings({ fromPublicPage = false } = {})
         save = modal.refs.footer.querySelector('.quotation-member-profile-save');
         save.disabled = true;
         if (modal.open() === false) {
+            visibilityToggle.destroy();
             modal.destroy();
             reject(new Error('The profile editor did not open.'));
             return;
