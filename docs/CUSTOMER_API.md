@@ -6,7 +6,9 @@ Syndicatum task 517 delivers the API-key portal and the read-only production cat
 
 ## Key lifecycle
 
-Sign in with an active Pro customer account, then open **API Keys** in the customer navigation. Choose Create API key and enter a label of up to 100 characters. The expiry date is optional and must be today or later in UTC. The portal shows the complete key once. Save it in the calling server’s secret store before closing the confirmation. The table shows only your keys, with each key’s label, prefix, status, dates and per-minute limit.
+Sign in with an active Pro customer account that includes API access. Choose Get an API key at the top of this manual or open API Keys from the Developer menu. If your signed-in account lacks API access, the manual shows View Pro plan.
+
+In API Keys, choose Create API key and enter a label of up to 100 characters. The expiry date is optional and must be today or later in UTC. The portal shows the complete key once. Save it in the calling server’s secret store before closing the confirmation. The table shows only your keys, with each key’s label, prefix, status, dates and per-minute limit.
 
 For rotation, create a new key and switch the caller to it. In the portal, identify the old key by its prefix, select Revoke, then Confirm revoke. An otherwise valid old key continues to work while the account is on Pro and the key is active. Revocation takes effect on the next request. An expiry date runs through the end of that UTC day, and the key is rejected once the customer account becomes inactive.
 
