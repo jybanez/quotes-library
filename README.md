@@ -22,7 +22,7 @@ A public website release and readiness for a full Diary calendar are distinct mi
 
 Browse published collections by topic, recent publication, or likes from the past seven days. Open a collection to read the quotes or play its slideshow. [Browse Collections](https://quotes.wizaya.com/collections/)
 
-Members can enable a public profile in Manage Account, claim a personal `/@handle` URL, and add a bio. A public profile shows the member’s published collections, with an option to pin one. Unpublished collections are private. A published collection can appear in the directory while its owner’s profile is disabled.
+Members can open My Page in their avatar menu to enable a public profile, claim a personal `/@handle` URL, and add a bio. A public profile shows the member’s published collections, with an option to pin one. Unpublished collections are private. A published collection can appear in the directory while its owner’s profile is disabled.
 
 ## Editorial and publication workflow
 
