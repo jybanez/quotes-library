@@ -1,5 +1,8 @@
 import { prepareHelpers } from './helpers-ui.js?v=535.2';
 
+const handlePattern = /^[a-z0-9][a-z0-9_-]{1,28}[a-z0-9]$/i;
+let nextHandleFieldId = 0;
+
 function element(tag, text = '') {
     const node = document.createElement(tag);
     node.textContent = text;
@@ -31,11 +34,24 @@ export async function openMemberProfileSettings({ fromPublicPage = false } = {})
     handle.className = 'ui-input';
     handle.autocomplete = 'off';
     handle.spellcheck = false;
-    handle.maxLength = 30;
-    const handleLabel = element('label', 'Public handle');
-    handleLabel.append(handle);
+    const handleLabel = element('label');
+    const handleTitle = element('span', 'Public handle');
+    handleLabel.append(handleTitle, handle);
     const hint = element('small', 'Use 3–30 letters, digits, hyphens or underscores. Begin and end with a letter or digit.');
-    handleLabel.append(hint);
+    const fieldId = `member-handle-${++nextHandleFieldId}`;
+    handleTitle.id = `${fieldId}-title`;
+    hint.id = `${fieldId}-hint`;
+    const handleStatus = element('small');
+    handleStatus.id = `${fieldId}-status`;
+    handleStatus.className = 'quotation-member-handle-status';
+    handleStatus.setAttribute('role', 'status');
+    const handlePreview = element('small');
+    handlePreview.id = `${fieldId}-preview`;
+    handlePreview.hidden = true;
+    handlePreview.className = 'quotation-member-handle-preview';
+    handle.setAttribute('aria-labelledby', handleTitle.id);
+    handle.setAttribute('aria-describedby', `${hint.id} ${handlePreview.id} ${handleStatus.id}`);
+    handleLabel.append(handlePreview, hint, handleStatus);
     const bio = element('textarea');
     bio.className = 'ui-input';
     bio.rows = 3;
@@ -65,10 +81,76 @@ export async function openMemberProfileSettings({ fromPublicPage = false } = {})
     const lifetime = new AbortController();
     let modal;
     let save;
+    let savedHandle = '';
+    let checkTimer;
+    let handleCheck;
+
+    function setHandleStatus(message, { invalid = false, pending = false } = {}) {
+        handleStatus.textContent = message;
+        handle.setAttribute('aria-invalid', String(invalid));
+        save.disabled = invalid || pending;
+    }
+
+    function cancelHandleCheck() {
+        clearTimeout(checkTimer);
+        handleCheck?.abort();
+    }
+
+    function updateHandle() {
+        cancelHandleCheck();
+        const raw = handle.value.trim();
+        const candidate = raw.replace(/^@/, '');
+        const valid = handlePattern.test(candidate);
+        const draft = candidate.toLowerCase();
+        handlePreview.hidden = !valid;
+        handlePreview.textContent = valid ? new URL(`/@${draft}`, location.origin).href : '';
+        share.hidden = !enabled.checked || !link.value || draft !== savedHandle;
+
+        if (!valid) {
+            if (!raw && !enabled.checked) {
+                setHandleStatus('');
+            } else {
+                setHandleStatus(raw ? 'Enter a handle that follows the format above.' : 'Enter a handle to enable your profile.',
+                    { invalid: true });
+            }
+            return;
+        }
+        if (draft === savedHandle) {
+            setHandleStatus('This is your current handle.');
+            return;
+        }
+
+        const request = new AbortController();
+        handleCheck = request;
+        setHandleStatus('Checking availability…', { pending: true });
+        checkTimer = setTimeout(async () => {
+            try {
+                const response = await fetch(`/?action=account-public-handle-check&handle=${encodeURIComponent(draft)}`, {
+                    headers: { Accept: 'application/json' }, cache: 'no-store', signal: request.signal,
+                });
+                if (!response.ok) throw new Error('Handle availability check failed.');
+                const result = await response.json();
+                if (request.signal.aborted) return;
+                if (result.available === true) {
+                    setHandleStatus('Handle is available.');
+                } else if (result.available === false) {
+                    setHandleStatus('That handle is already in use.', { invalid: true });
+                } else {
+                    throw new Error('Handle availability check returned an invalid response.');
+                }
+            } catch {
+                if (!request.signal.aborted) setHandleStatus('Could not check availability. Saving will check it again.');
+            }
+        }, 300);
+    }
+
+    handle.addEventListener('input', updateHandle);
+    enabled.addEventListener('change', updateHandle);
 
     function show(profile) {
         enabled.checked = profile.profile_enabled;
-        handle.value = profile.handle ?? '';
+        savedHandle = profile.handle ?? '';
+        handle.value = savedHandle;
         bio.value = profile.bio ?? '';
         pinned.replaceChildren(new Option('No pinned collection', ''));
         for (const collection of profile.published_collections) {
@@ -76,15 +158,10 @@ export async function openMemberProfileSettings({ fromPublicPage = false } = {})
         }
         pinned.value = String(profile.pinned_collection_id ?? '');
         link.value = profile.profile_url ? new URL(profile.profile_url, location.origin).href : '';
-        share.hidden = !enabled.checked || !link.value;
+        updateHandle();
     }
     async function saveProfile() {
-        const draftHandle = handle.value.trim();
-        if ((enabled.checked || draftHandle) && !/^[a-z0-9][a-z0-9_-]{1,28}[a-z0-9]$/i.test(draftHandle)) {
-            status.textContent = 'Enter a valid public handle before saving.';
-            handle.focus();
-            return;
-        }
+        if (save.disabled) return;
         const token = document.querySelector('meta[name="csrf-token"]')?.content;
         if (!token) {
             status.textContent = 'Sign in again to update your public profile.';
@@ -92,7 +169,7 @@ export async function openMemberProfileSettings({ fromPublicPage = false } = {})
         }
         const body = new URLSearchParams({
             profile_enabled: enabled.checked ? '1' : '0',
-            handle: draftHandle,
+            handle: handle.value.trim(),
             bio: bio.value.trim(),
             pinned_collection_id: pinned.value,
         });
@@ -105,6 +182,10 @@ export async function openMemberProfileSettings({ fromPublicPage = false } = {})
                 body, signal: lifetime.signal,
             });
             const result = await response.json();
+            if (response.status === 409 && !lifetime.signal.aborted) {
+                setHandleStatus(result.error || 'That handle is already in use.', { invalid: true });
+                return;
+            }
             if (!response.ok) throw Error(result.error || 'Public profile settings could not be saved.');
             if (lifetime.signal.aborted) return;
             if (result.profile_enabled) {
@@ -123,7 +204,7 @@ export async function openMemberProfileSettings({ fromPublicPage = false } = {})
             fieldset.disabled = false;
             if (!lifetime.signal.aborted) {
                 modal.setBusy(false);
-                save.focus({ preventScroll: true });
+                (save.disabled ? handle : save).focus({ preventScroll: true });
             }
         }
     }
@@ -149,7 +230,6 @@ export async function openMemberProfileSettings({ fromPublicPage = false } = {})
             if (lifetime.signal.aborted) return;
             show(result);
             fields.hidden = false;
-            save.disabled = false;
             status.textContent = '';
         } catch (error) {
             if (lifetime.signal.aborted) return;
@@ -172,6 +252,7 @@ export async function openMemberProfileSettings({ fromPublicPage = false } = {})
             ],
             onClose() {
                 lifetime.abort();
+                cancelHandleCheck();
                 modal.destroy();
                 resolve();
             },

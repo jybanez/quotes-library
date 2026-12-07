@@ -330,7 +330,7 @@ if ($canonical !== null) {
         <link rel="stylesheet" href="/assets/public-collections.css?v=3-my-page">
     <?php endif ?>
     <?php if ($navbarConfig['search']): ?><link rel="stylesheet" href="/assets/public-search.css?v=3"><?php endif ?>
-    <script type="module" src="/assets/library-navbar-start.js?v=account.89-my-page"></script>
+    <script type="module" src="/assets/library-navbar-start.js?v=account.90-handle-check"></script>
     <script type="module" src="/assets/public-library.js?v=548.53"></script>
     <?php if (isset($pricingSandbox)): ?><script defer src="/assets/paddle-sandbox.js?v=12"></script><?php endif ?>
     <?php if (in_array($section, ['collection', 'member-profile', 'public-collections'], true)): ?>

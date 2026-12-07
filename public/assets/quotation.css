@@ -577,6 +577,8 @@
 .quotation-member-profile-fields,
 .quotation-member-profile-fields label { display: grid; gap: .35rem; }
 .quotation-member-profile-fields { gap: .7rem; }
+.quotation-member-handle-preview { overflow-wrap: anywhere; }
+.quotation-member-profile input[aria-invalid="true"] ~ .quotation-member-handle-status { color: var(--ui-danger); }
 .quotation-member-profile-fields textarea { resize: vertical; }
 .quotation-member-profile-fields .quotation-member-profile-checkbox {
     display: flex;

@@ -182,7 +182,7 @@ function dispatch(string $action, ?array $user): never
         'catalog-list', 'catalog-artifact', 'catalog-feed', 'key-list', 'website-list', 'account-avatar', 'reflection-reports',
         'quote-collection-list', 'quote-image-editor', 'customer-image-list', 'customer-image-file',
         'customer-music-list', 'customer-music-file', 'customer-media-storage', 'customer-media-files', 'account-public-profile',
-        'customer-font-file', 'customer-font-google-catalog', 'customer-font-google-preview'];
+        'customer-font-file', 'customer-font-google-catalog', 'customer-font-google-preview', 'account-public-handle-check'];
     $writeActions = ['login', 'register', 'logout', 'account-update', 'password-change', 'import-preview', 'import-commit', 'create', 'review', 'editorial', 'territory-rights',
         'catalog-create', 'catalog-revoke', 'key-create', 'key-revoke', 'website-publish', 'website-unlist', 'reflection-review', 'quote-collection-save',
         'customer-image-add', 'customer-image-delete', 'customer-music-add', 'customer-music-edit',
@@ -320,9 +320,14 @@ function dispatch(string $action, ?array $user): never
         reviewReflectionReport((int) $user['id'], $_POST);
         reply(['ok' => true]);
     }
-    if ($action === 'account-public-profile') {
+    if (in_array($action, ['account-public-profile', 'account-public-handle-check'], true)) {
         if ($user['role'] !== 'customer') {
             throw new InputError('Customer access is required.', 403);
+        }
+        if ($action === 'account-public-handle-check') {
+            header('Cache-Control: private, no-store');
+            $handle = normalizedMemberHandle($_GET, true);
+            reply(['available' => memberHandleAvailable((int) $user['id'], $handle)]);
         }
         if ($method === 'POST') {
             saveMemberProfile((int) $user['id'], $_POST);

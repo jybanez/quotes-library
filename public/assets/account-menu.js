@@ -1,7 +1,7 @@
 import { prepareHelpers } from './helpers-ui.js?v=535.2';
 import { openSavedImages } from './customer-image-library.js?v=5';
 import { startGoogleSignIn } from './google-auth.js?v=1';
-import { openMemberProfileSettings } from './member-profile-settings.js?v=2';
+import { openMemberProfileSettings } from './member-profile-settings.js?v=3';
 
 function initials({ name, email }) {
     const words = (name.trim() || email.split('@')[0]).split(/\s+/u);

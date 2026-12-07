@@ -8,6 +8,25 @@ function memberProfilePath(string $handle): string
     return '/@' . $handle;
 }
 
+function normalizedMemberHandle(array $data, bool $required): string
+{
+    $handle = strtolower(input($data, 'handle', 31));
+    if (str_starts_with($handle, '@')) {
+        $handle = substr($handle, 1);
+        $required = true;
+    }
+    if (($handle !== '' || $required) && !preg_match('/\A' . MEMBER_HANDLE_PATTERN . '\z/D', $handle)) {
+        throw new InputError('Use 3–30 letters, numbers, underscores or hyphens. Start and end with a letter or number.');
+    }
+    return $handle;
+}
+
+function memberHandleAvailable(int $userId, string $handle): bool
+{
+    return query('SELECT 1 FROM public_member_profiles WHERE handle = ? AND user_id <> ?',
+        [$handle, $userId])->fetchColumn() === false;
+}
+
 function enabledMemberProfilePath(int $userId): ?string
 {
     $handle = query('SELECT handle FROM public_member_profiles WHERE user_id = ? AND profile_enabled', [$userId])->fetchColumn();
@@ -35,17 +54,13 @@ function memberProfileSettings(int $userId): array
 function saveMemberProfile(int $userId, array $data): void
 {
     $enabled = input($data, 'profile_enabled', 1, true);
-    $handle = strtolower(input($data, 'handle', 30));
     $bio = input($data, 'bio', 280);
     $pin = input($data, 'pinned_collection_id', 19);
     $pin = $pin === '' ? null : positiveId($pin);
     if (!in_array($enabled, ['0', '1'], true)) {
         throw new InputError('Choose whether to enable your public profile.');
     }
-    if (($handle === '' && $enabled === '1')
-        || ($handle !== '' && !preg_match('/\A' . MEMBER_HANDLE_PATTERN . '\z/D', $handle))) {
-        throw new InputError('Use 3–30 letters, numbers, underscores or hyphens. Start and end with a letter or number.');
-    }
+    $handle = normalizedMemberHandle($data, $enabled === '1');
     try {
         transaction(static function () use ($userId, $enabled, $handle, $bio, $pin): void {
             if ($pin !== null && !query('SELECT id FROM customer_collections
