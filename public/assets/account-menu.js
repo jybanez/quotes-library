@@ -1,7 +1,7 @@
 import { prepareHelpers } from './helpers-ui.js?v=535.2';
 import { openSavedImages } from './customer-image-library.js?v=5';
 import { startGoogleSignIn } from './google-auth.js?v=1';
-import { mountMemberProfileSettings } from './member-profile-settings.js?v=1';
+import { openMemberProfileSettings } from './member-profile-settings.js?v=2';
 
 function initials({ name, email }) {
     const words = (name.trim() || email.split('@')[0]).split(/\s+/u);
@@ -56,6 +56,7 @@ const accountMenuIcons = {
     'manage-account': 'people.profile',
     'account-update': 'people.profile',
     'password-change': 'actions.lock',
+    'my-page': 'navigation.home',
     'media-storage': 'media.image',
     'saved-images': 'media.image',
     billing: 'navigation.voucher',
@@ -89,7 +90,8 @@ export function accountMenu(account, { reportError, onLogout, menuItems, createI
         menuItems: (menuItems ? [
             ...menuItems.filter(item => item.id === 'manage-account'),
             changePassword,
-            ...(mediaStorage ? [{ ...mediaStorage, className: 'quotes-account-menu-section' }] : []),
+            { id: 'my-page', label: 'My Page', path: account.memberProfilePath, className: 'quotes-account-menu-section' },
+            ...(mediaStorage ? [mediaStorage] : []),
             ...menuItems.filter(item => !['manage-account', 'media-storage'].includes(item.id)),
             { ...logout, className: 'quotes-account-menu-section' },
         ] : [
@@ -114,6 +116,10 @@ export function accountMenu(account, { reportError, onLogout, menuItems, createI
         busy = true;
         reportError('');
         try {
+            if (item.id === 'my-page') {
+                await openMemberProfileSettings();
+                return;
+            }
             if (item.id === 'saved-images') {
                 await openSavedImages();
                 return;
@@ -129,7 +135,6 @@ export function accountMenu(account, { reportError, onLogout, menuItems, createI
             const createModal = await loader.get(component);
             await new Promise(resolve => {
                 let avatarCheck;
-                let memberProfile;
                 const modal = createModal({
                     title: item.label,
                     size: 'sm',
@@ -212,7 +217,6 @@ export function accountMenu(account, { reportError, onLogout, menuItems, createI
                         }
                     },
                     onClose() {
-                        memberProfile?.close();
                         resolve();
                     },
                 });
@@ -241,9 +245,7 @@ export function accountMenu(account, { reportError, onLogout, menuItems, createI
                         planRow.append(upgrade);
                     }
                 }
-                if (editName && account.memberProfile) memberProfile = mountMemberProfileSettings(modal.refs.form);
                 if (!modal.open()) {
-                    memberProfile?.close();
                     throw new Error('The Helper account modal did not open.');
                 }
             });

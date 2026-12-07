@@ -20,6 +20,9 @@ if ($pinnedCollection !== null) {
             <h1 class="page-title"><?= webE($memberName) ?></h1>
             <p class="public-member-handle">@<?= webE($memberProfile['handle']) ?></p>
         </div>
+        <?php if ($memberProfile['is_owner'] && ($visitor['role'] ?? null) === 'customer'): ?>
+            <button class="ui-button public-member-edit" type="button" data-edit-member-profile>Edit profile</button>
+        <?php endif ?>
     </header>
     <?php if (($memberProfile['bio'] ?? '') !== ''): ?>
         <p class="public-member-bio"><?= webE($memberProfile['bio']) ?></p>

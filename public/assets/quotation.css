@@ -571,14 +571,7 @@
 .ui-dialog-footer-actions:has(> :is(.quotation-google-sign-in, .quotation-google-connection)) {
     flex: 1;
 }
-.quotation-member-profile {
-    min-width: 0;
-    margin: .5rem 0 0;
-    padding: .8rem;
-    border: 1px solid var(--ui-border);
-    border-radius: 8px;
-}
-.quotation-member-profile legend { padding-inline: .25rem; font-weight: 700; }
+.quotation-member-profile { min-width: 0; margin: 0; padding: 0; border: 0; }
 .quotation-member-profile p { margin: 0 0 .6rem; }
 .quotation-member-profile p:empty { display: none; }
 .quotation-member-profile-fields,
@@ -597,4 +590,3 @@
     align-items: end;
 }
 .quotation-member-profile [hidden] { display: none; }
-.quotation-member-profile-fields > .ui-button { justify-self: start; }
