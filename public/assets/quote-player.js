@@ -321,6 +321,9 @@ export function bindQuotePlayer(host, scope) {
         outgoing.style.top = (bounds.top - heroBounds.top + home.scrollTop) + 'px';
         outgoing.style.left = (bounds.left - heroBounds.left + home.scrollLeft) + 'px';
         outgoing.style.width = bounds.width + 'px';
+        if (home.hasAttribute('data-discover-banner') && document.fullscreenElement !== home) {
+            outgoing.style.height = bounds.height + 'px';
+        }
         replacement.append(outgoing);
 
         const duration = document.fullscreenElement === home ? 420 : 260;

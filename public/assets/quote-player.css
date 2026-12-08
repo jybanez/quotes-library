@@ -293,19 +293,25 @@
 .discovery-home[data-discover-banner]:not(:fullscreen) > .wrap,
 .discovery-home[data-discover-banner]:not(:fullscreen) .features-home,
 .discovery-home[data-discover-banner]:not(:fullscreen) .feature-copy { block-size:100%; min-block-size:0; }
-.discovery-home[data-discover-banner]:not(:fullscreen) .feature-quotation:not(.is-leaving) { flex:1 1 auto; min-block-size:0; overflow:hidden; }
-.discovery-home[data-discover-banner]:not(:fullscreen) :is(.quote-topic,.featured-byline) { flex-shrink:0; }
+.discovery-home[data-discover-banner]:not(:fullscreen) .feature-quotation {
+  flex:1 1 0; min-block-size:0; overflow:hidden; container-type:size;
+  display:grid; grid-template-rows:auto minmax(0, max-content) auto;
+  align-content:safe center; justify-items:start;
+  --banner-credit-space:5.5rem;
+}
 .discovery-home[data-discover-banner]:not(:fullscreen) .feature-quote-text {
-  display:block; flex:1 1 0; inline-size:100%; min-block-size:0; container-type:size; overflow:hidden;
+  display:block; inline-size:100%; min-block-size:0; overflow:hidden;
 }
 .discovery-scene.discovery-home[data-discover-banner]:not(:fullscreen) .features-home .feature-copy blockquote {
   width:100%; max-inline-size:100%; min-block-size:0; max-block-size:100%; margin:0;
   display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden;
-  -webkit-line-clamp:max(1, round(down, 100cqh / 1lh, 1));
+  /* Leave room for the topic and author before choosing the number of whole quote lines. */
+  -webkit-line-clamp:max(1, round(down, (100cqh - var(--banner-credit-space)) / 1lh, 1));
 }
 .discovery-home[data-discover-banner]:not(:fullscreen) .feature-copy > .actions { flex-shrink:0; }
 
 @media (max-width:690px) {
+  .discovery-home[data-discover-banner]:not(:fullscreen) .feature-quotation { --banner-credit-space:3.75rem; }
   .discovery-home[data-discover-banner]:not(:fullscreen) .featured-portrait { display:none; }
   .discovery-home[data-discover-banner]:not(:fullscreen) .quote-topic { font-size:.8125rem; line-height:1.25; }
   .discovery-home[data-discover-banner]:not(:fullscreen) .attribution { font-size:1rem; line-height:1.2; margin-block:0; }
