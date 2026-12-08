@@ -24,6 +24,34 @@
 }
 .public-collection-section { margin-block: 1.75rem; }
 .public-collection-section h2 { margin-block: 0 .75rem; }
+.public-collection-title-card.collection-cover-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: end;
+    min-block-size: clamp(11rem, 20vw, 15rem);
+    color: #fff;
+}
+.public-collection-title-card.collection-cover::before {
+    background: linear-gradient(150deg, #101529a6, #1015299c 45%, #101529ed);
+}
+.public-collection-title-card .page-title { margin: 0; color: inherit; }
+.public-collection-title-card .public-collection-like { grid-column: 1 / -1; }
+.public-collection-title-card .public-collection-like .ui-button {
+    color: #fff;
+    background: #101529b3;
+}
+.public-collection-title-card .public-collection-like .ui-button:hover { background: #101529; }
+.public-collection-title-card .public-collection-like .ui-button[aria-pressed="true"] {
+    color: #27174f;
+    background: #eee6ff;
+}
+.public-collection-title-card .public-collection-like .ui-button[aria-pressed="true"]:hover { background: #fff; }
+.public-collection-title-card :is(.ui-button, .collection-play-button):focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+.public-collection-title-card .status { color: inherit; }
+
 .public-collection-like {
     display: flex;
     flex-wrap: wrap;

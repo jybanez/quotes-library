@@ -1,6 +1,6 @@
 <?php if ($section === 'collection'): ?>
     <div class="wrap page">
-        <header class="collection-playback-heading collection-cover collection-cover-heading">
+        <header class="collection-playback-heading collection-cover collection-cover-heading public-collection-title-card">
             <?php $coverUrl = $collection['cover_url']; require __DIR__ . '/collection-cover.php'; ?>
             <h1 class="page-title collection-title"><?= webE($title) ?></h1>
             <?php
@@ -10,8 +10,8 @@
             require __DIR__ . '/collection-play-link.php';
             ?>
             <p class="status collection-play-feedback" role="status" data-collection-play-feedback></p>
+            <?php $collectionLike = $collection; $collectionDetailActions = true; require __DIR__ . '/public-collection-like.php'; ?>
         </header>
-        <?php $collectionLike = $collection; $collectionDetailActions = true; require __DIR__ . '/public-collection-like.php'; ?>
         <?php if (($collection['description'] ?? '') !== ''): ?>
             <p class="public-collection-description"><?= webE($collection['description']) ?></p>
         <?php endif ?>
