@@ -327,7 +327,7 @@ if ($canonical !== null) {
     <?php require __DIR__ . '/quotation-head.php'; ?>
     <?php if (in_array($section, ['collection', 'collection-player', 'member-profile', 'public-collections'], true)): ?>
         <link rel="stylesheet" href="/assets/collection-cover.css?v=1">
-        <link rel="stylesheet" href="/assets/public-collections.css?v=collection-bookmarks">
+        <link rel="stylesheet" href="/assets/public-collections.css?v=public-directory">
     <?php endif ?>
     <?php if ($navbarConfig['search']): ?><link rel="stylesheet" href="/assets/public-search.css?v=3"><?php endif ?>
     <script type="module" src="/assets/library-navbar-start.js?v=collection-bookmarks"></script>
@@ -335,7 +335,7 @@ if ($canonical !== null) {
     <?php if (isset($pricingSandbox)): ?><script defer src="/assets/paddle-sandbox.js?v=0.21.342-navbar"></script><?php endif ?>
     <?php if (in_array($section, ['collection', 'member-profile', 'public-collections'], true)): ?>
         <script type="module" src="/assets/collection-slideshow.js?v=0.21.342-navbar"></script>
-        <script type="module" src="/assets/public-collection-like.js?v=1"></script>
+        <script type="module" src="/assets/public-collection-like.js?v=2"></script>
         <script type="module" src="/assets/collection-bookmarks.js?v=1"></script>
     <?php endif ?>
 </head>
