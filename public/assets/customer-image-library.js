@@ -16,6 +16,10 @@ function imageUrl(action, params) {
     return '/?' + new URLSearchParams({ action: 'customer-image-' + action, ...params });
 }
 
+export function customerImageUrl(id) {
+    return imageUrl('file', { id });
+}
+
 async function request(action, params, options = {}) {
     const headers = { Accept: 'application/json', ...options.headers };
     if (options.method) headers['X-CSRF-Token'] = document.querySelector('meta[name="csrf-token"]').content;
@@ -115,7 +119,7 @@ async function confirmRemoval(title) {
 }
 
 export function mountImagePicker(fieldset, library, kind, options = [], defaultImage = null, onSelect = null,
-    { selectedId = null, allowDeletion = true, loadFullImage = true } = {}) {
+    { selectedId = null, selectedOption = 0, allowMissingSelection = false, allowDeletion = true, loadFullImage = true } = {}) {
     const gallery = fieldset.querySelector('[data-image-options]');
     const picker = fieldset.querySelector('input[type=file]');
     const upload = fieldset.querySelector('[data-add-images]');
@@ -124,27 +128,27 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
     let selected;
     let selection = 0;
 
-    function select(button, image, id = null) {
+    function select(button, image, id = null, option = null) {
         selected?.setAttribute('aria-pressed', 'false');
         selected = button;
         button.setAttribute('aria-pressed', 'true');
-        onSelect(image, id);
+        onSelect(image, id, option);
     }
 
-    async function choose(button, url, version, id) {
+    async function choose(button, url, version, id, option) {
         if (!url || !loadFullImage) {
-            if (!library.signal.aborted) select(button, null, id);
+            if (!library.signal.aborted) select(button, null, id, option);
             return;
         }
         try {
             const image = await loadImage(url);
-            if (!library.signal.aborted && version === selection && gallery.contains(button)) select(button, image, id);
+            if (!library.signal.aborted && version === selection && gallery.contains(button)) select(button, image, id, option);
         } catch {
             if (!library.signal.aborted && version === selection) status.textContent = 'That image could not be opened.';
         }
     }
 
-    function addTile(title, preview, full, id, placeholder) {
+    function addTile(title, preview, full, id, placeholder, option) {
         const tile = document.createElement('div');
         tile.className = 'quote-image-tile';
         const thumbnail = document.createElement(onSelect ? 'button' : 'div');
@@ -166,7 +170,7 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
             thumbnail.setAttribute('aria-pressed', 'false');
             thumbnail.addEventListener('click', () => {
                 status.textContent = '';
-                void choose(thumbnail, full, ++selection, id);
+                void choose(thumbnail, full, ++selection, id, option);
             });
         }
         if (placeholder) placeholder.replaceWith(tile);
@@ -190,7 +194,7 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
                 const neighbor = tile.nextElementSibling ?? tile.previousElementSibling;
                 tile.remove();
                 tiles.delete(id);
-                if (selected === thumbnail) select(defaultButton, defaultImage);
+                if (selected === thumbnail) select(defaultButtons[0], defaultImage, null, 0);
                 updateEmpty();
                 const focus = neighbor?.querySelector('button') ?? (upload.disabled ? fieldset : upload);
                 focus.focus({ preventScroll: true });
@@ -217,9 +221,10 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
         if (!onSelect) status.textContent = gallery.childElementCount ? '' : 'No saved images.';
     }
 
-    const [defaultButton] = options.map(([url, name]) => addTile(name, url, url));
+    const defaultButtons = options.map(([url, name], index) => addTile(name, url, url, undefined, undefined, index));
     library.images.filter(asset => asset.kind === kind).forEach(asset => addAsset(asset));
-    selected = tiles.get(String(selectedId)) ?? defaultButton;
+    selected = tiles.get(String(selectedId));
+    if (!selected && (selectedId === null || !allowMissingSelection)) selected = defaultButtons[selectedOption];
     selected?.setAttribute('aria-pressed', 'true');
     updateEmpty();
     upload.disabled = library.storage.limitBytes === 0;

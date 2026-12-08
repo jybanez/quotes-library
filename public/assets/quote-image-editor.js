@@ -1,10 +1,12 @@
-import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgrade.js?v=2';
+import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgrade.js?v=saved-cards';
 import { prepareHelpers } from './helpers-ui.js?v=0.21.342-navbar';
-import { quoteImageRegions, renderQuoteImage } from './quote-image-canvas.js?v=7';
+import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=1';
+import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1';
+import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
-import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary } from './customer-image-library.js?v=0.21.342-navbar';
+import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary } from './customer-image-library.js?v=saved-cards';
 import { imageSourceButtons, mountDriveImagePicker } from './drive-image-picker.js?v=2';
 
 let opening = false;
@@ -15,33 +17,8 @@ const shareIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" s
 const unlockMessage = 'Downloading quote images requires the Pro plan.';
 const minImageDimension = 256;
 const maxImageDimension = 4096;
-const quoteFontDefault = 'Georgia, serif';
-const attributionFontDefault = '"Segoe UI", Arial, sans-serif';
-const cardFonts = {
-    lora: { label: 'Lora', face: '"Quote Card Lora"', fallback: 'Georgia, serif' },
-    inter: { label: 'Inter', face: '"Quote Card Inter"', fallback: '"Segoe UI", Arial, sans-serif' },
-};
-const fontOptions = Object.entries(cardFonts)
-    .map(([value, font]) => `<option value="${value}">${font.label}</option>`).join('');
-
-function fontFamily(font, defaultFamily) {
-    return font ? `${font.face}, ${font.fallback ?? defaultFamily}` : defaultFamily;
-}
-
-async function loadCardFont(font, weight) {
-    if (!font) return;
-    try {
-        const faces = await document.fonts.load(`${weight} 16px ${font.face}`);
-        if (!faces.length || faces.some(face => face.status !== 'loaded')) {
-            throw new Error('The selected font face is unavailable.');
-        }
-    } catch (cause) {
-        throw new Error(`Could not load ${font.label}. Choose another font or reload the page to retry.`, { cause });
-    }
-}
-
 function statusFor(trigger) {
-    return trigger.closest('.quote-controls').querySelector('[data-quote-image-status]');
+    return trigger.closest('.quote-controls, [data-saved-quote-cards]')?.querySelector('[data-quote-image-status]');
 }
 
 export function mountQuoteImageIcon(root) {
@@ -54,6 +31,7 @@ function editorContent(createIcon) {
     content.className = 'quote-image-editor';
     content.innerHTML = `
         <form class="quote-image-settings" aria-label="Image settings">
+            <p class="quote-image-error quote-card-missing-media" role="status" data-card-missing-media hidden></p>
             <fieldset data-background-settings aria-labelledby="quote-image-background-heading">
                 <div class="quote-image-section-heading">
                     <span id="quote-image-background-heading">Background</span>
@@ -136,13 +114,13 @@ function editorContent(createIcon) {
                 <label>Quote font
                     <select name="quoteFont" class="ui-input">
                         <option value="default">Georgia (default)</option>
-                        ${fontOptions}
+                        ${cardFontOptions}
                     </select>
                 </label>
                 <label>Attribution font
                     <select name="attributionFont" class="ui-input">
                         <option value="default">System sans-serif (default)</option>
-                        ${fontOptions}
+                        ${cardFontOptions}
                     </select>
                 </label>
                 <label>Text effect
@@ -322,26 +300,17 @@ function bindPreview(content, canvas) {
     };
 }
 
-function createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal) {
+function createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal, { card, restored, onSaved }) {
     const content = editorContent(createIcon);
     const canvas = content.querySelector('canvas');
     const form = content.querySelector('form');
-    const fonts = new Map(Object.entries(cardFonts));
-    const fontFaces = [];
+    const missingStatus = content.querySelector('[data-card-missing-media]');
+    const fonts = quoteCardFonts([]);
     const fontSelectors = [form.elements.quoteFont, form.elements.attributionFont];
-    function appendFont({ id, name, imported }) {
-        const value = `custom-${id}`;
-        if (fonts.has(value)) {
-            if (Number(imported)) fonts.get(value).weight = 400;
-            return;
+    function appendFont(font) {
+        if (fonts.add(font)) {
+            for (const selector of fontSelectors) selector.add(new Option(font.name, `custom-${font.id}`));
         }
-        const family = `QuoteCardCustom${id}`;
-        const url = '/?' + new URLSearchParams({ action: 'customer-font-file', id });
-        const face = new FontFace(family, `url("${url}")`);
-        fontFaces.push(face);
-        document.fonts.add(face);
-        fonts.set(value, { label: name, face: `"${family}"`, weight: Number(imported) ? 400 : undefined });
-        for (const selector of fontSelectors) selector.add(new Option(name, value));
     }
     quote.fonts.forEach(appendFont);
     const renderStatus = content.querySelector('[data-render-status]');
@@ -350,14 +319,25 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     const reserveControls = form.querySelector('.quote-image-reserve-controls');
     const reserveValue = form.querySelector('[data-reserve-percent]');
     const preview = bindPreview(content, canvas);
-    let background = categoryImage;
-    let brandIcon = appIcon;
+    let background = restored ? restored.background : categoryImage;
+    let brandIcon = restored ? restored.icon : appIcon;
+    const missing = restored?.missing ?? new Set();
+    for (const field of card?.unavailableAssets ?? []) missing.add(field);
+    let backgroundId = card?.design.backgroundId ?? null;
+    let iconMode = card?.design.iconMode ?? 'app';
+    let iconId = card?.design.iconId ?? null;
+    const presets = {
+        quoteFont: card?.design.quoteFontPreset ?? 'default',
+        attributionFont: card?.design.attributionFontPreset ?? 'default',
+    };
     let disposed = false;
     let ready = false;
-    let customSizeInitialized = false;
+    let customSizeInitialized = Boolean(card);
     let downloadButton;
     let shareButton;
     let copyButton;
+    let saveButton;
+    let currentDesign;
     let pngFile;
     let pendingRender;
     let encodeTimer;
@@ -370,8 +350,25 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     const supportsCopy = typeof ClipboardItem === 'function' && typeof navigator.clipboard?.write === 'function'
         && ClipboardItem.supports?.('image/png') !== false;
     form.elements.brand.value = location.hostname;
+    if (card) {
+        const { design } = card;
+        for (const field of ['size', 'align', 'position', 'cropX', 'cropY', 'shade', 'reserveSide', 'reservePercent', 'effect', 'brand', 'brandPosition']) {
+            form.elements[field].value = design[field];
+        }
+        form.elements.customWidth.value = design.width;
+        form.elements.customHeight.value = design.height;
+        for (const field of ['showReserveGuide', 'author', 'translator', 'source', 'details']) {
+            form.elements[field].checked = design[field];
+        }
+        for (const selector of fontSelectors) {
+            const key = cardFontKey(design, selector.name);
+            if (!fonts.has(key)) selector.add(new Option('Unavailable saved font', key));
+            selector.value = key;
+        }
+    }
     const authorRequired = quote.authorRequired !== false;
     form.elements.author.disabled = authorRequired;
+    if (authorRequired) form.elements.author.checked = true;
     const authorNote = content.querySelector('#quote-image-author-note');
     if (authorRequired) {
         authorNote.textContent = 'Author attribution is required for this quote.';
@@ -383,6 +380,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     }
     const translatorControl = form.elements.translator;
     translatorControl.disabled = quote.translatorRequired !== false || !quote.translator;
+    if (translatorControl.disabled) translatorControl.checked = true;
     content.querySelector('[data-translator-option]').hidden = !quote.translator;
     if (quote.translator && translatorControl.disabled) {
         content.querySelector('#quote-image-translator-note').hidden = false;
@@ -391,11 +389,8 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     content.querySelector('[data-source-option]').hidden = !quote.source;
     content.querySelector('[data-details-option]').hidden = !quote.details;
 
-    async function createPng() {
-        const name = `quote-${quote.id}-${canvas.width}x${canvas.height}.png`;
-        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-        if (!blob) throw new Error('The PNG could not be created.');
-        return new File([blob], name, { type: 'image/png' });
+    function createPng() {
+        return quoteCardPng(canvas, quote.id);
     }
 
     function showStatus(message = '', success = false) {
@@ -404,13 +399,14 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     }
 
     function syncExportButtons() {
-        if (downloadButton) downloadButton.disabled = (!ready && !pendingRender) || downloading;
+        if (saveButton) saveButton.disabled = !ready;
+        if (downloadButton) downloadButton.disabled = missing.size > 0 || (!ready && !pendingRender) || downloading;
         if (shareButton) {
-            shareButton.disabled = !ready || (supportsShare && (preparingPng || sharing));
+            shareButton.disabled = missing.size > 0 || !ready || (supportsShare && (preparingPng || sharing));
             shareButton.title = supportsShare && preparingPng ? 'Preparing PNG…' : shareLabel;
         }
         if (copyButton) {
-            copyButton.disabled = !ready || (supportsCopy && (preparingPng || copying));
+            copyButton.disabled = missing.size > 0 || !ready || (supportsCopy && (preparingPng || copying));
             copyButton.title = supportsCopy && preparingPng ? 'Preparing PNG…' : copyLabel;
         }
     }
@@ -420,7 +416,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         const current = ++revision;
         clearTimeout(encodeTimer);
         pngFile = undefined;
-        preparingPng = ready && (supportsShare || supportsCopy);
+        preparingPng = ready && missing.size === 0 && (supportsShare || supportsCopy);
         if (preparingPng) {
             // Prepare the file before the click so sharing and clipboard writes can use that click's activation.
             encodeTimer = setTimeout(async () => {
@@ -444,7 +440,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
 
     function redraw() {
         const { size, customWidth, customHeight, align, position, cropX, cropY, shade, author, translator, source, details,
-            brand, brandPosition, reserveSide, reservePercent, quoteFont, attributionFont, effect } = form.elements;
+            brand, brandPosition, reserveSide, reservePercent, quoteFont, attributionFont, effect, showReserveGuide } = form.elements;
         const side = reserveSide.value;
         const percent = reservePercent.valueAsNumber;
         reserveControls.hidden = reservePercent.disabled = side === 'none';
@@ -473,30 +469,32 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             return;
         }
         const [width, height] = custom ? [customWidth.valueAsNumber, customHeight.valueAsNumber] : size.value.split('x').map(Number);
-        const quoteFace = fonts.get(quoteFont.value);
-        const attributionFace = fonts.get(attributionFont.value);
-        const settings = {
+        const settings = currentDesign = {
+            schemaVersion: 1, size: size.value, width, height, backgroundId, iconMode, iconId,
             align: align.value, position: position.value, cropX: Number(cropX.value), cropY: Number(cropY.value),
             shade: Number(shade.value), author: author.checked, translator: translator.checked,
-            source: source.checked, details: details.checked, reserveSide: side, effect: effect.value,
-            quoteFont: fontFamily(quoteFace, quoteFontDefault), quoteWeight: quoteFace?.weight ?? 700,
-            attributionFont: fontFamily(attributionFace, attributionFontDefault), attributionWeight: attributionFace?.weight ?? 500,
-            branding: { icon: brandIcon, text: brand.value.trim(), position: brandPosition.value },
+            source: source.checked, details: details.checked, reserveSide: side, reservePercent: percent, effect: effect.value,
+            showReserveGuide: showReserveGuide.checked, brand: brand.value.trim(), brandPosition: brandPosition.value,
+            ...cardFontFields(quoteFont.value, 'quoteFont', presets.quoteFont),
+            ...cardFontFields(attributionFont.value, 'attributionFont', presets.attributionFont),
         };
+        const quoteKey = renderFontKey(fonts, settings, 'quoteFont', missing);
+        const attributionKey = renderFontKey(fonts, settings, 'attributionFont', missing);
+        missingStatus.hidden = missing.size === 0;
+        missingStatus.textContent = missing.size
+            ? missingAssetsText([...missing]) + ' The preview uses substitutes. Replace the missing items to export.'
+            : '';
         const current = revision;
-        showStatus(quoteFace || attributionFace ? 'Loading fonts…' : '');
+        showStatus(quoteKey !== 'default' || attributionKey !== 'default' ? 'Loading fonts…' : '');
         pendingRender = renderCurrent();
         syncExportButtons();
 
         async function renderCurrent() {
             let rendered = false;
             try {
-                await Promise.all([loadCardFont(quoteFace, settings.quoteWeight), loadCardFont(attributionFace, settings.attributionWeight)]);
+                const styles = await fonts.textStyles(quoteKey, attributionKey);
                 if (disposed || current !== revision) return;
-                canvas.width = width;
-                canvas.height = height;
-                const regions = quoteImageRegions(width, height, side, percent);
-                renderQuoteImage(canvas, quote, background, settings, regions);
+                const regions = drawQuoteCard(canvas, quote, settings, background, brandIcon, styles);
                 preview.setReservedArea(regions.reserved);
                 preview.update();
                 showStatus();
@@ -521,9 +519,20 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         toolbarHost: brandingFields.querySelector('.quote-image-section-heading'),
     });
     backgroundSource.imagePicker = mountImagePicker(backgroundFields, library, 'background',
-        [[quote.scene, 'Category scene']], categoryImage, image => { background = image; redraw(); });
+        [[quote.scene, 'Category scene']], categoryImage, (image, id) => {
+            background = image;
+            backgroundId = id;
+            missing.delete('backgroundId');
+            redraw();
+        }, { selectedId: backgroundId, allowMissingSelection: true });
     brandingSource.imagePicker = mountImagePicker(brandingFields, library, 'icon',
-        [[quotationIcon, 'App icon'], [null, 'No icon']], appIcon, image => { brandIcon = image; redraw(); });
+        [[quotationIcon, 'App icon'], [null, 'No icon']], appIcon, (image, id, option) => {
+            brandIcon = image;
+            iconId = id;
+            iconMode = id ? 'custom' : option === 1 ? 'none' : 'app';
+            missing.delete('iconId');
+            redraw();
+        }, { selectedId: iconId, selectedOption: iconMode === 'none' ? 1 : 0, allowMissingSelection: true });
     const shell = document.createElement('div');
     shell.className = 'quote-image-editor-shell';
     shell.append(content);
@@ -532,6 +541,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     function selectSavedFont(saved) {
         if (disposed) return;
         appendFont(saved);
+        missing.delete('quoteFontId');
         form.elements.quoteFont.value = `custom-${saved.id}`;
         redraw();
     }
@@ -578,19 +588,46 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     redraw();
     form.addEventListener('submit', event => event.preventDefault());
     form.addEventListener('input', event => {
-        if (!event.target.matches('input[type=file], [name="showReserveGuide"]')) redraw();
+        if (event.target.matches('input[type=file], [name="showReserveGuide"]')) return;
+        if (fontSelectors.includes(event.target)) {
+            const { name, value } = event.target;
+            if (!value.startsWith('custom-')) presets[name] = value;
+            missing.delete(name + 'Id');
+        }
+        redraw();
     });
 
     return {
         content: shell,
-        bindExportButtons(download, share, copy) {
+        bindExportButtons(download, share, copy, save) {
             downloadButton = download;
             shareButton = share;
             copyButton = copy;
+            saveButton = save;
             syncExportButtons();
         },
+        async saveDesign() {
+            if (!ready || disposed) return;
+            try {
+                await cardNameDialog(createModal, {
+                    title: 'Save design', submitLabel: 'Save design', name: card?.name ?? '',
+                    returnTo: saveButton,
+                    async submit(name) {
+                        const design = { ...currentDesign, showReserveGuide: form.elements.showReserveGuide.checked };
+                        const body = card ? { intent: 'update', id: card.id, version: card.version, name, design }
+                            : { intent: 'create', quoteId: String(quote.id), name, design };
+                        const result = await savedQuoteCards.write(body, library.signal);
+                        card = result.card;
+                        onSaved?.(card);
+                        showStatus('Design saved to My Library.', true);
+                    },
+                });
+            } catch (error) {
+                if (!disposed) showStatus(error.message);
+            }
+        },
         async download() {
-            if ((!ready && !pendingRender) || downloading) return;
+            if (missing.size || (!ready && !pendingRender) || downloading) return;
             downloading = true;
             syncExportButtons();
             try {
@@ -599,11 +636,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                 showStatus();
                 const file = pngFile ?? await createPng();
                 if (disposed) return;
-                const link = document.createElement('a');
-                link.href = URL.createObjectURL(file);
-                link.download = file.name;
-                link.click();
-                setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+                downloadQuoteCard(file);
             } catch (error) {
                 if (!disposed) showStatus(error.message);
             } finally {
@@ -612,7 +645,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             }
         },
         async share() {
-            if (!ready || sharing || (supportsShare && preparingPng)) return;
+            if (missing.size || !ready || sharing || (supportsShare && preparingPng)) return;
             showStatus();
             sharing = true;
             syncExportButtons();
@@ -639,7 +672,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             }
         },
         async copy() {
-            if (!ready || copying) return;
+            if (missing.size || !ready || copying) return;
             showStatus();
             if (!supportsCopy) {
                 showStatus('This browser can’t copy PNG images to the clipboard. Use Download PNG to save the card.');
@@ -665,7 +698,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             }
         },
         destroy() {
-            for (const face of fontFaces) document.fonts.delete(face);
+            fonts.destroy();
             disposed = true;
             clearTimeout(encodeTimer);
             preview.destroy();
@@ -673,7 +706,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     };
 }
 
-export async function openQuoteImageEditor(trigger) {
+export async function openQuoteImageEditor(trigger, { card, onSaved } = {}) {
     if (!trigger || opening || trigger.hasAttribute('data-auth')) return;
     opening = true;
     trigger.setAttribute('aria-busy', 'true');
@@ -689,14 +722,14 @@ export async function openQuoteImageEditor(trigger) {
         modal?.destroy();
         background.forEach(element => { element.inert = false; });
         opening = false;
-        trigger.focus({ preventScroll: true });
+        if (trigger.isConnected) trigger.focus({ preventScroll: true });
     }
     try {
         const url = new URL('/', location.href);
-        url.search = new URLSearchParams({ action: 'quote-image-editor', quote_id: trigger.dataset.quoteImage });
+        url.search = new URLSearchParams({ action: 'quote-image-editor', quote_id: card?.quoteId ?? trigger.dataset.quoteImage });
         const [loader, response] = await Promise.all([
             prepareHelpers('ui.action.modal'),
-            fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' }),
+            fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store', signal: controller.signal }),
         ]);
         const createModal = await loader.get('ui.action.modal');
         const quote = await response.json();
@@ -712,11 +745,17 @@ export async function openQuoteImageEditor(trigger) {
                 loadImage(quote.scene), loadImage(quotationIcon), openImageLibrary(controller.signal),
                 loader.get('ui.icons'), loader.get('ui.dialog.alert'),
             ]);
-            editor = createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal);
+            const restored = card
+                ? await resolveCardImages(quote, card.design, card.unavailableAssets ?? [], { background: categoryImage, icon: appIcon })
+                : null;
+            editor = createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal, { card, restored, onSaved });
             modal = createModal({
-                title: 'Create Quote Card', content: editor.content, size: 'full', className: 'quote-image-editor-modal',
+                title: card ? 'Edit Quote Card' : 'Create Quote Card', content: editor.content, size: 'full', className: 'quote-image-editor-modal',
                 draggable: false, workspaceBridge: false, autoBusy: false, initialFocus: 'select[name="size"]',
                 headerActions: [
+                    { id: 'save-design', label: 'Save design', className: 'quote-image-export quote-image-save-design',
+                        icon: createIcon('actions.save', { size: 20, decorative: true }).outerHTML,
+                        closeOnClick: false, onClick: editor.saveDesign },
                     { id: 'share', label: 'Share', className: 'quote-image-export quote-image-share',
                         icon: shareIcon, closeOnClick: false, onClick: editor.share },
                     { id: 'copy', label: 'Copy', className: 'quote-image-export quote-image-copy-png',
@@ -730,7 +769,8 @@ export async function openQuoteImageEditor(trigger) {
             });
             const { headerActions } = modal.refs;
             editor.bindExportButtons(headerActions.querySelector('.quote-image-save-png'),
-                headerActions.querySelector('.quote-image-share'), headerActions.querySelector('.quote-image-copy-png'));
+                headerActions.querySelector('.quote-image-share'), headerActions.querySelector('.quote-image-copy-png'),
+                headerActions.querySelector('.quote-image-save-design'));
         }
         if (!modal.open()) throw new Error('The image editor could not open.');
         for (const element of document.querySelectorAll('body > :is(header, main, footer, .skip)')) {

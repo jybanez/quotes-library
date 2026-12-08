@@ -1,4 +1,4 @@
-import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgrade.js?v=2';
+import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgrade.js?v=saved-cards';
 import { prepareHelpers } from './helpers-ui.js?v=0.21.342-navbar';
 import { el } from './office-form.js';
 
