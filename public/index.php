@@ -260,7 +260,7 @@ function e(string $value): string
     data-rights-authority="<?= isReviewer($user) && $user['rights_authority'] ? 'yes' : 'no' ?>">
 <header id="navbar" class="quotes-office-header"<?php if (isset($customerMenu)): ?>
     data-customer-nav="<?= e(jsonValue(['customerMenu' => $customerNavigation, 'customerSection' => $customerSection,
-        'unread' => (int) $customerCounts['unread']])) ?>"<?php endif ?>
+        'unread' => (int) $customerCounts['unread'], 'collections' => '/collections/'])) ?>"<?php endif ?>
     <?php if ($adminSection !== null): ?>data-admin-nav="<?= e(jsonValue(['adminMenu' => adminNavigation($user),
         'adminSection' => $adminSection])) ?>"<?php endif ?>></header>
 <main class="workspace<?= match ($adminSection) {
