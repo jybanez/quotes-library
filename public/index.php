@@ -108,7 +108,7 @@ try {
     } elseif ($user && $user['role'] === 'customer') {
         $customerId = (int) $user['id'];
         $customerSection = input($_GET, 'section', 24) ?: 'dashboard';
-        if (!in_array($customerSection, ['dashboard', 'reacted', 'reflections', 'notifications', 'collections', 'api-keys', 'media-storage', 'billing'], true)) {
+        if (!in_array($customerSection, ['dashboard', 'reacted', 'reflections', 'notifications', 'collections', 'quote-cards', 'api-keys', 'media-storage', 'billing'], true)) {
             throw new InputError('Customer page not found.', 404);
         }
         $customerMenu = customerAreaMenu($customerId);
@@ -219,7 +219,7 @@ function e(string $value): string
     <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.342" data-ui-bundle="ui">
     <link rel="stylesheet" href="/assets/office.css?v=543">
     <?php require __DIR__ . '/../app/views/quotation-head.php'; ?>
-    <link rel="stylesheet" href="/assets/customer-area.css?v=54-member-profile">
+    <link rel="stylesheet" href="/assets/customer-area.css?v=saved-cards">
     <?php if (($customerSection ?? null) === 'collections'): ?>
         <link rel="stylesheet" href="/assets/collection-cover.css?v=1">
     <?php endif ?>
@@ -234,7 +234,7 @@ function e(string $value): string
         <script type="module" src="/assets/collection-slideshow.js?v=0.21.342-navbar"></script>
     <?php endif ?>
     <?php if ($customerSection === 'media-storage'): ?><link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1"><?php endif ?>
-    <script type="module" src="/assets/office.js?v=quote-action-upgrades"></script>
+    <script type="module" src="/assets/office.js?v=saved-cards"></script>
 </head>
 <body data-access="<?= !$user ? 'guest' : e($user['role']) ?>"
     <?php if ($user): ?>data-account-name="<?= e($user['full_name'] ?? '') ?>" data-account-email="<?= e($user['email']) ?>"

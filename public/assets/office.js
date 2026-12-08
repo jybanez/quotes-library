@@ -3,11 +3,11 @@ import { renderReport, loadBatchHistory, openReview, openManual } from './workfl
 import { startPublisherPreview } from './publisher-preview.js?v=557.2';
 import { startCustomerKeys } from './customer-keys.js?v=535';
 import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=0.21.342-navbar';
-import { mountLibraryNavbar } from './library-navbar.js?v=quote-action-upgrades';
+import { mountLibraryNavbar } from './library-navbar.js?v=saved-cards';
 import { mountReflectionReports } from './reflection-reports.js?v=1';
 import { mountNotificationTimeline } from './customer-area.js?v=5';
 import { mountMyReflections } from './quote-engagement.js?v=0.21.342-navbar';
-import { mountCustomerCollections } from './customer-collections.js?v=0.21.342-navbar';
+import { mountCustomerCollections } from './customer-collections.js?v=saved-cards';
 import { mountAdminEditors } from './admin-area.js?v=0.21.342-navbar';
 
 const find = selector => document.querySelector(selector);
@@ -94,6 +94,11 @@ async function start() {
         if (reflections) mountMyReflections(reflections.closest('.customer-content'));
         const collections = find('[data-customer-collections]');
         if (collections) await mountCustomerCollections(collections, uiLoader, showError);
+        const savedCards = find('[data-saved-quote-cards]');
+        if (savedCards) {
+            const { mountSavedQuoteCards } = await import('./saved-quote-cards.js?v=1');
+            mountSavedQuoteCards(savedCards, uiLoader);
+        }
         const notifications = find('[data-notification-timeline]');
         if (notifications) await mountNotificationTimeline(notifications, uiLoader);
         const mediaStorage = find('[data-customer-media]');

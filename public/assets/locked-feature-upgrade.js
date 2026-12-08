@@ -15,6 +15,7 @@ const upgrades = {
         },
     },
     'quote-cards': {
+        badge: 'Pro',
         requirement: 'Pro only',
         heading: 'Make a quote card worth sharing',
         description: 'Choose a background, style the quote and attribution, and add your branding. Download the finished card as a PNG, copy it, or share it.',

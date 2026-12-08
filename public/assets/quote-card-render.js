@@ -1,0 +1,85 @@
+import { quoteImageRegions, renderQuoteImage } from './quote-image-canvas.js?v=7';
+
+const quoteDefault = 'Georgia, serif';
+const attributionDefault = '"Segoe UI", Arial, sans-serif';
+const builtInFonts = {
+    lora: { label: 'Lora', face: '"Quote Card Lora"', fallback: quoteDefault },
+    inter: { label: 'Inter', face: '"Quote Card Inter"', fallback: attributionDefault },
+};
+export const cardFontOptions = Object.entries(builtInFonts)
+    .map(([value, font]) => `<option value="${value}">${font.label}</option>`).join('');
+
+export function quoteCardFonts(initial) {
+    const fonts = new Map(Object.entries(builtInFonts));
+    const faces = [];
+    function add({ id, name, imported }) {
+        const key = `custom-${id}`;
+        const weight = Number(imported) ? 400 : undefined;
+        if (fonts.has(key)) {
+            if (weight) fonts.get(key).weight = weight;
+            return false;
+        }
+        const family = `QuoteCardCustom${id}`;
+        const url = '/?' + new URLSearchParams({ action: 'customer-font-file', id });
+        const face = new FontFace(family, `url("${url}")`);
+        document.fonts.add(face);
+        faces.push(face);
+        fonts.set(key, { label: name, face: `"${family}"`, weight });
+        return true;
+    }
+    initial.forEach(add);
+    return {
+        add,
+        has: key => key === 'default' || fonts.has(key),
+        async textStyles(quoteKey, attributionKey) {
+            const [quote, attribution] = await Promise.all([
+                load(quoteKey, quoteDefault, 700, 'quote'),
+                load(attributionKey, attributionDefault, 500, 'attribution'),
+            ]);
+            return { quoteFont: quote.family, quoteWeight: quote.weight, attributionFont: attribution.family, attributionWeight: attribution.weight };
+        },
+        destroy() { for (const face of faces) document.fonts.delete(face); },
+    };
+    async function load(key, defaultFamily, defaultWeight, purpose) {
+        if (key === 'default') return { family: defaultFamily, weight: defaultWeight };
+        const font = fonts.get(key);
+        if (!font) throw new Error(`The saved ${purpose} font is unavailable. Choose another font to render the design.`);
+        const weight = font.weight ?? defaultWeight;
+        try {
+            const loaded = await document.fonts.load(`${weight} 16px ${font.face}`);
+            if (!loaded.length || loaded.some(face => face.status !== 'loaded')) throw new Error('Font face unavailable');
+        } catch (cause) {
+            throw new Error(`Could not load ${font.label}. Choose another font or reload the page to retry.`, { cause });
+        }
+        return { family: `${font.face}, ${font.fallback ?? defaultFamily}`, weight };
+    }
+}
+
+export function drawQuoteCard(canvas, quote, design, background, icon, styles) {
+    const { width, height, reserveSide, reservePercent, brand, brandPosition } = design;
+    canvas.width = width;
+    canvas.height = height;
+    const regions = quoteImageRegions(width, height, reserveSide, reservePercent);
+    renderQuoteImage(canvas, quote, background, {
+        ...design,
+        ...styles,
+        author: quote.authorRequired !== false || design.author,
+        translator: quote.translatorRequired !== false || design.translator,
+        branding: { icon, text: brand, position: brandPosition },
+    }, regions);
+    return regions;
+}
+
+export async function quoteCardPng(canvas, quoteId) {
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('The PNG could not be created.');
+    return new File([blob], `quote-${quoteId}-${canvas.width}x${canvas.height}.png`, { type: 'image/png' });
+}
+
+export function downloadQuoteCard(file) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(file);
+    link.download = file.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}

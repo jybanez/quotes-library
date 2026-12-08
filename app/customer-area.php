@@ -175,6 +175,7 @@ function customerAreaMenu(int $userId): array
         'reflections' => ['Reflections', 'My Library', '/dashboard/?section=reflections'],
         'favorites' => ['Favorites', 'My Library', null],
         'collections' => ['Collections', 'My Library', '/dashboard/?section=collections', 'collections'],
+        'quote-cards' => ['Quote Cards', 'My Library', '/dashboard/?section=quote-cards', 'quote-images'],
         'api-keys' => ['API Keys', 'Developer', '/dashboard/?section=api-keys', 'api-keys'],
         'billing' => ['Billing', 'Account', '/dashboard/?section=billing'],
         'manage-account' => ['Manage Account', 'Account', null],

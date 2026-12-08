@@ -32,6 +32,14 @@ $unread = (int) $customerCounts['unread'];
             <?php require __DIR__ . '/customer-billing.php'; ?>
         <?php elseif ($customerSection === 'collections'): ?>
             <?php require __DIR__ . '/customer-collections.php'; ?>
+        <?php elseif ($customerSection === 'quote-cards'): ?>
+            <section data-saved-quote-cards aria-label="Saved Quote Cards">
+                <p class="customer-byline">Your saved designs are private.</p>
+                <p role="status" data-quote-image-status></p>
+                <p class="customer-card" data-saved-card-empty hidden>No saved designs yet. <a href="/library">Find a quote to make a card</a>.</p>
+                <div class="saved-card-list" data-saved-card-list></div>
+                <button type="button" class="ui-button" data-saved-card-more hidden>Load more</button>
+            </section>
         <?php elseif ($customerSection === 'media-storage'): ?>
             <div class="customer-media-layout" data-customer-media>
             <section class="customer-card customer-media" aria-label="Media storage usage" data-media-summary>
