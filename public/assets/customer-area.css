@@ -146,8 +146,7 @@ body[data-access="customer"] .workspace{max-width:1220px}
 .customer-pagination{display:flex;gap:16px}
 .customer-collections-back{display:inline-block;margin:-6px 0 16px}
 .customer-collection-heading{align-items:start}
-.customer-collection-heading>div:first-child{min-width:0}
-.customer-collection-detail-heading>div:first-child{flex:1 1 16rem}
+.customer-collection-heading-copy{flex:1 1 22rem;min-width:0}
 .customer-collection-detail-heading .customer-collection-actions{flex:0 0 auto;max-width:100%}
 .customer-collection-meta{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;margin-top:3px}
 .customer-collection-meta p{margin:0}
@@ -171,7 +170,8 @@ body[data-access="customer"] .workspace{max-width:1220px}
 .quotes-theme .customer-collection-title .ui-inline-field>.ui-input:focus{
     outline:1px solid #896bc9;outline-offset:3px;box-shadow:none
 }
-@container (max-width:25rem){
+.customer-collection-title .ui-inline-actions>button{min-width:44px;min-height:44px}
+@container (max-width:22rem){
     .customer-collection-title .ui-inline[data-actions-placement="inline"] .ui-inline-editor{grid-template-columns:minmax(0,1fr)}
     .customer-collection-title .ui-inline[data-actions-placement="inline"] .ui-inline-actions{grid-column:1;grid-row:auto}
 }
