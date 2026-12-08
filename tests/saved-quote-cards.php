@@ -3,14 +3,17 @@ declare(strict_types=1);
 
 ini_set('zend.exception_ignore_args', '1');
 // Use an isolated migrated Quotes app at localhost. The fixture JSON supplies a
-// loopback origin, a private importedFontId owned by pro, and credentials for pro, anotherPro, and plus.
+// loopback origin, invalidMediaOrigin on the same fixture with a broken media root,
+// a private importedFontId owned by pro, and credentials for pro, anotherPro, and plus.
 $file = getenv('QUOTES_TEST_CARD_FIXTURE') ?: '';
 if (PHP_SAPI !== 'cli' || !is_file($file)) {
     throw new RuntimeException('Set QUOTES_TEST_CARD_FIXTURE to an isolated Quote Card fixture JSON file.');
 }
 $fixture = json_decode(file_get_contents($file), true, flags: JSON_THROW_ON_ERROR);
 $origin = $fixture['origin'] ?? '';
-if (!preg_match('~\Ahttp://localhost:[0-9]{4,5}\z~D', $origin)) {
+$invalidMediaOrigin = $fixture['invalidMediaOrigin'] ?? '';
+if (!preg_match('~\Ahttp://localhost:[0-9]{4,5}\z~D', $origin)
+    || !preg_match('~\Ahttp://localhost:[0-9]{4,5}\z~D', $invalidMediaOrigin) || $invalidMediaOrigin === $origin) {
     throw new RuntimeException('The Quote Card HTTP test requires a loopback-only fixture.');
 }
 
@@ -114,6 +117,16 @@ try {
     ksort($design);
     expectCard($roundTrip, $design, 'All editor settings persisted');
     expectCard($loaded['preview']['backgroundThumbnailUrl'], '/?action=customer-image-file&id=' . $imageId . '&thumbnail=1', 'Private preview link');
+
+
+    [$status, $body] = cardHttp($invalidMediaOrigin, $endpoint . '&id=' . $id, jar: $jar);
+    expectCard($status, 500, 'Broken media configuration fails load');
+    expectCard(isset(json_decode($body, true)['card']), false, 'Broken storage is not a successful missing-asset load');
+    [$status] = cardHttp($invalidMediaOrigin, $endpoint . '&quote_id=779', jar: $jar);
+    expectCard($status, 500, 'Broken media configuration fails list');
+    [$status] = cardHttp($invalidMediaOrigin, $endpoint, json_encode($create, JSON_THROW_ON_ERROR),
+        ['Content-Type: application/json', 'X-CSRF-Token: ' . $token], $jar);
+    expectCard($status, 500, 'Broken media configuration fails save');
 
     $get('anotherPro', '&id=' . $id, 404);
     expectCard($get('anotherPro', '&quote_id=779', 200)['cards'], [], 'Cross-account empty list');

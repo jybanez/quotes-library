@@ -122,11 +122,7 @@ function savedQuoteCardAssets(int $userId, array $designs): array
     if (!$ids['image'] && !$ids['font']) {
         return $assets;
     }
-    try {
-        $disk = customerMediaDisk();
-    } catch (RuntimeException) {
-        return $assets;
-    }
+    $disk = customerMediaDisk();
     foreach ($ids as $type => $references) {
         if (!$references) {
             continue;
