@@ -142,11 +142,15 @@
             <section class="features<?= $category === null ? ' features-home' : '' ?>" aria-label="<?= $collectionPlayback === null ? 'Quote discovery' : 'Collection slideshow' ?>">
                 <div class="feature-copy quote-card" data-feature data-topic="<?= webE($scene) ?>"<?= $compactHome && $rows ? ' data-feature-id="' . webE($rows[0]['id']) . '"' : '' ?>
                     <?= $collectionPlayback === null ? '' : 'data-collection-playback' ?>>
-                    <?php if ($rows): $quote = $rows[0]; ?>
+                    <?php if ($rows):
+                        $quote = $rows[0];
+                        $stanzaClass = webQuoteStanzaClass($quote['exact_text']);
+                        $shortQuote = $discoverBanner && $stanzaClass === '' && mb_strlen(trim($quote['exact_text'])) <= 100;
+                    ?>
                         <div class="feature-quotation">
                             <a class="quote-topic" href="<?= webLibraryPath() ?>/category/<?= webE($scene) ?>"><?= webE($categories[$scene] ?? '') ?></a>
                             <?php if ($discoverBanner): ?><div class="feature-quote-text"><?php endif ?>
-                            <blockquote class="<?= webQuoteStanzaClass($quote['exact_text']) ?>"><?= webQuoteDisplayText($quote['exact_text'], webQuoteText($quote)) ?></blockquote>
+                            <blockquote class="<?= $stanzaClass ?>"<?= $shortQuote ? ' data-short-quote' : '' ?>><?= webQuoteDisplayText($quote['exact_text'], webQuoteText($quote)) ?></blockquote>
                             <?php if ($discoverBanner): ?></div><?php endif ?>
                             <?php if ($category === null): ?>
                                 <div class="featured-byline">

@@ -322,7 +322,7 @@ if ($canonical !== null) {
     <link rel="modulepreload" href="/assets/helpers/helpers.ui.bundle.min.js?v=0.21.342">
     <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.342" data-ui-bundle="ui">
     <link rel="stylesheet" href="/assets/public-library.css?v=835.56">
-    <link rel="stylesheet" href="/assets/quote-player.css?v=15-discover-accent-graph">
+    <link rel="stylesheet" href="/assets/quote-player.css?v=16-discover-type">
     <?php if (in_array($section, ['pricing', 'pricing-detail'], true)): ?><link rel="stylesheet" href="/assets/plan-details.css?v=1"><?php endif ?>
     <?php require __DIR__ . '/quotation-head.php'; ?>
     <?php if (in_array($section, ['collection', 'collection-player', 'member-profile', 'public-collections'], true)): ?>
