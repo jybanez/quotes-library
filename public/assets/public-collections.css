@@ -211,6 +211,7 @@ button.public-collection-heart { padding-inline: .35rem; }
     margin: .85rem 0 0;
 }
 .collection-comment {
+    position: relative;
     padding-block: .85rem;
     border-block-start: 1px solid var(--ui-border);
     scroll-margin-block-start: 6rem;
@@ -223,6 +224,22 @@ button.public-collection-heart { padding-inline: .35rem; }
     gap: .25rem .6rem;
     overflow-wrap: anywhere;
 }
+.collection-comment:has(.collection-comment-menu:not([hidden])) .collection-comment-meta {
+    min-block-size: 2.75rem;
+    padding-inline-end: 2.75rem;
+    align-content: center;
+}
+.collection-comment-menu {
+    position: absolute;
+    inset-block-start: .85rem;
+    inset-inline-end: 0;
+    display: grid;
+    place-items: center;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding: 0;
+}
+.collection-comment-menu[hidden], .collection-comment-action-panel[hidden] { display: none; }
 .collection-comment-meta time { color: var(--ui-muted); font-size: .8rem; }
 .collection-comment-body {
     margin: .3rem 0 0;
@@ -237,9 +254,8 @@ button.public-collection-heart { padding-inline: .35rem; }
     margin-block-start: .5rem;
     font-size: .875rem;
 }
-.collection-comment-actions summary { cursor: pointer; color: var(--ui-primary); }
-.collection-comment-actions details[open] { flex-basis: 100%; }
-.collection-comment-actions details[open] summary { margin-block-end: .5rem; }
+.collection-comment-action-panel { margin-block-start: .6rem; }
+.collection-comment-action-panel p { margin: 0 0 .4rem; }
 .collection-comment-actions button[hidden] { display: none; }
 @media (max-width: 720px) {
     .public-collection-content { grid-template-columns: minmax(0, 1fr); }

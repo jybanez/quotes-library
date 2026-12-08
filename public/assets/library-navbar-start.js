@@ -87,7 +87,11 @@ try {
                 const refreshed = refreshedLikes.get(control.dataset.collectionLike);
                 if (refreshed) control.replaceWith(refreshed.cloneNode(true));
             }
-            if (currentComments) currentComments.replaceWith(comments);
+            if (currentComments) {
+                currentComments.replaceWith(comments);
+                const { mountCollectionCommentMenus } = await import('./public-collection-comments.js?v=2');
+                await mountCollectionCommentMenus(comments);
+            }
             if (trigger?.matches('[data-collection-comment-sign-in]')) {
                 return () => comments.querySelector('#collection-comment-body')?.focus();
             }

@@ -25,6 +25,10 @@
                         <strong><?= webE(trim($comment['full_name'] ?? '') ?: 'Member') ?></strong>
                         <?php $commentDate = new DateTimeImmutable($comment['created_at'], new DateTimeZone('UTC')); ?>
                         <time datetime="<?= $commentDate->format(DATE_ATOM) ?>"><?= $commentDate->format('M j, Y') ?></time>
+                        <?php if ($canComment && $comment['own']): ?>
+                            <button class="ui-button ui-button-borderless collection-comment-menu" type="button"
+                                aria-label="Comment actions" data-collection-comment-menu hidden></button>
+                        <?php endif ?>
                     </div>
                     <p class="collection-comment-body"><?= webE($comment['body']) ?></p>
                     <?php if ($canComment): ?>
@@ -34,23 +38,24 @@
                             <input type="hidden" name="comments_page" value="<?= $collectionComments['page'] ?>">
                             <input type="hidden" name="comment_id" value="<?= $commentId ?>">
                             <input type="hidden" name="revision" value="<?= (int) $comment['revision'] ?>">
-                            <div class="collection-comment-actions">
-                                <?php if ($comment['own']): ?>
-                                    <details class="collection-comment-edit">
-                                        <summary>Edit</summary>
-                                        <label class="sr" for="collection-comment-body-<?= $commentId ?>">Edit comment</label>
-                                        <textarea class="ui-input" id="collection-comment-body-<?= $commentId ?>" name="body" rows="3"
-                                            maxlength="<?= COLLECTION_COMMENT_LIMIT ?>"><?= webE($comment['body']) ?></textarea>
-                                        <button class="ui-button ui-button-primary" type="submit" name="intent" value="edit">Save comment</button>
-                                    </details>
-                                    <details class="collection-comment-delete">
-                                        <summary>Delete</summary>
-                                        <button class="ui-button" type="submit" name="intent" value="delete">Delete comment</button>
-                                    </details>
-                                <?php else: ?>
+                            <?php if ($comment['own']): ?>
+                                <div class="collection-comment-action-panel" data-comment-action="edit" hidden>
+                                    <label class="sr" for="collection-comment-body-<?= $commentId ?>">Edit comment</label>
+                                    <textarea class="ui-input" id="collection-comment-body-<?= $commentId ?>" name="body" rows="3"
+                                        maxlength="<?= COLLECTION_COMMENT_LIMIT ?>"><?= webE($comment['body']) ?></textarea>
+                                    <button class="ui-button ui-button-primary" type="submit" name="intent" value="edit">Save comment</button>
+                                    <button class="ui-button ui-button-borderless" type="button" data-comment-action-cancel>Cancel</button>
+                                </div>
+                                <div class="collection-comment-action-panel" data-comment-action="delete" hidden>
+                                    <p>Delete this comment?</p>
+                                    <button class="ui-button" type="submit" name="intent" value="delete">Delete comment</button>
+                                    <button class="ui-button ui-button-borderless" type="button" data-comment-action-cancel>Cancel</button>
+                                </div>
+                            <?php else: ?>
+                                <div class="collection-comment-actions">
                                     <button class="ui-button ui-button-borderless" type="submit" name="intent" value="report">Report</button>
-                                <?php endif ?>
-                            </div>
+                                </div>
+                            <?php endif ?>
                             <p class="status collection-comment-status" role="status"></p>
                         </form>
                     <?php endif ?>
