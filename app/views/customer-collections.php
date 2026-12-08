@@ -28,7 +28,6 @@ $driveCover = $collection !== null && driveMusicImportConfigForUser($user ?? nul
                 $playTrack = customerCollectionStartTrack((int) $collection['id']);
                 require __DIR__ . '/collection-play-link.php';
                 ?>
-                <button class="primary" type="button" data-collection-picker disabled>Add quotes</button>
                 <?php if (isset($collection['visibility'])): ?>
                     <button class="customer-collection-quiet customer-collection-menu" type="button"
                         data-collection-menu data-visibility="<?= e($collection['visibility']) ?>"
@@ -42,7 +41,10 @@ $driveCover = $collection !== null && driveMusicImportConfigForUser($user ?? nul
             <button class="customer-collection-quiet" type="button" data-collection-undo hidden>Undo</button>
         </div>
         <section class="customer-collections-section" aria-labelledby="collection-saved-heading">
-            <h2 id="collection-saved-heading">Saved quotes</h2>
+            <header class="customer-collection-saved-heading">
+                <h2 id="collection-saved-heading">Saved quotes</h2>
+                <button class="primary" type="button" data-collection-picker disabled>Add quotes</button>
+            </header>
             <div data-collection-saved><?php require __DIR__ . '/customer-collection-saved.php'; ?></div>
         </section>
     <?php else: ?>
