@@ -83,10 +83,14 @@ function savedQuoteCardDesign(mixed $value): array
     return $design;
 }
 
-function savedQuoteCardRows(int $userId, string $quoteId, ?string $after): array
+function savedQuoteCardRows(int $userId, ?string $quoteId, ?string $after): array
 {
-    $sql = 'SELECT * FROM customer_quote_cards WHERE user_id=? AND quote_id=?';
-    $params = [$userId, $quoteId];
+    $sql = 'SELECT * FROM customer_quote_cards WHERE user_id=?';
+    $params = [$userId];
+    if ($quoteId !== null) {
+        $sql .= ' AND quote_id=?';
+        $params[] = $quoteId;
+    }
     if ($after !== null) {
         $sql .= ' AND id < ?';
         $params[] = $after;
@@ -184,7 +188,7 @@ function savedQuoteCardModel(array $row, array $design, array $assets, bool $inc
     return $card;
 }
 
-function savedQuoteCardList(int $userId, string $quoteId, ?string $after): array
+function savedQuoteCardList(int $userId, ?string $quoteId, ?string $after): array
 {
     $rows = savedQuoteCardRows($userId, $quoteId, $after);
     $next = null;
@@ -290,8 +294,10 @@ function customerQuoteCardsRequest(array $user, string $method): never
             $requireQuote((int) $row['quote_id']);
             reply(savedQuoteCardRead($row));
         }
-        $quoteId = savedQuoteCardId($_GET['quote_id'] ?? null);
-        $requireQuote((int) $quoteId);
+        $quoteId = isset($_GET['quote_id']) ? savedQuoteCardId($_GET['quote_id']) : null;
+        if ($quoteId !== null) {
+            $requireQuote((int) $quoteId);
+        }
         reply(savedQuoteCardList($userId, $quoteId, isset($_GET['after']) ? savedQuoteCardId($_GET['after']) : null));
     }
     $payload = savedQuoteCardPayload();

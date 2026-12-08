@@ -7,6 +7,7 @@ CREATE TABLE customer_quote_cards (
     version INT UNSIGNED NOT NULL DEFAULT 1,
     updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     KEY customer_quote_card_list (user_id, quote_id, id),
+    KEY customer_quote_card_account_list (user_id, id),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (quote_id) REFERENCES quotes(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
