@@ -327,12 +327,12 @@ if ($canonical !== null) {
     <?php require __DIR__ . '/quotation-head.php'; ?>
     <?php if (in_array($section, ['collection', 'collection-player', 'member-profile', 'public-collections'], true)): ?>
         <link rel="stylesheet" href="/assets/collection-cover.css?v=1">
-        <link rel="stylesheet" href="/assets/public-collections.css?v=collection-comments">
+        <link rel="stylesheet" href="/assets/public-collections.css?v=collection-comment-menu">
     <?php endif ?>
     <?php if ($navbarConfig['search']): ?><link rel="stylesheet" href="/assets/public-search.css?v=3"><?php endif ?>
-    <script type="module" src="/assets/library-navbar-start.js?v=collection-comments"></script>
+    <script type="module" src="/assets/library-navbar-start.js?v=collection-comment-menu"></script>
     <script type="module" src="/assets/public-library.js?v=collection-bookmarks"></script>
-    <?php if ($section === 'collection'): ?><script type="module" src="/assets/public-collection-comments.js?v=1"></script><?php endif ?>
+    <?php if ($section === 'collection'): ?><script type="module" src="/assets/public-collection-comments.js?v=2"></script><?php endif ?>
     <?php if (isset($pricingSandbox)): ?><script defer src="/assets/paddle-sandbox.js?v=0.21.342-navbar"></script><?php endif ?>
     <?php if (in_array($section, ['collection', 'member-profile', 'public-collections'], true)): ?>
         <script type="module" src="/assets/collection-slideshow.js?v=0.21.342-navbar"></script>
