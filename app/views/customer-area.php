@@ -25,8 +25,8 @@ $unread = (int) $customerCounts['unread'];
                     </a>
                 <?php endforeach ?>
             </div>
-            <?php if (isset($customerNavigation['billing'])): ?>
-                <p><a href="<?= e($customerNavigation['billing']['path']) ?>"><?= commerceUsesDefaultPlan($accountPlan) ? 'Payment history' : 'View billing' ?></a></p>
+            <?php if (isset($customerNavigation['billing']) && commerceUsesDefaultPlan($accountPlan)): ?>
+                <p><a href="<?= e($customerNavigation['billing']['path']) ?>">Payment history</a></p>
             <?php endif ?>
         <?php elseif ($customerSection === 'billing'): ?>
             <?php require __DIR__ . '/customer-billing.php'; ?>
