@@ -1,4 +1,4 @@
-import { prepareHelpers } from './helpers-ui.js?v=535.2';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.341-navbar';
 
 const handlePattern = /^[a-z0-9][a-z0-9_-]{1,28}[a-z0-9]$/i;
 let nextHandleFieldId = 0;

@@ -1,4 +1,4 @@
-import { fetchLibraryFragment } from './library-content.js?v=535.3';
+import { fetchLibraryFragment } from './library-content.js?v=0.21.341-navbar';
 
 function updateMetadata({ title, canonical, robots }) {
     document.title = title;

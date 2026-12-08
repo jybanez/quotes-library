@@ -1,6 +1,6 @@
-import { prepareHelpers } from './helpers-ui.js?v=535.2';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.341-navbar';
 import { quotationNavbarBrand } from './quotation-brand.js?v=835.3';
-import { accountMenu } from './account-menu.js?v=30-profile-toggle';
+import { accountMenu } from './account-menu.js?v=0.21.341-navbar';
 
 function link(label, href) {
     if (typeof href !== 'string' || !href) throw new Error('Missing Navbar route for ' + label + '.');
@@ -64,7 +64,7 @@ function navbarBadge(value, description, icon) {
     return badge.outerHTML;
 }
 
-async function explainPlan(loader, { label, plan, notice, plan_path }) {
+async function explainPlan(loader, { label, plan, notice, plan_path }, returnTo) {
     const createModal = await loader.get('ui.action.modal');
     const modal = createModal({
         title: label,
@@ -74,7 +74,10 @@ async function explainPlan(loader, { label, plan, notice, plan_path }) {
             { id: 'close', label: 'Close', variant: 'ghost' },
             ...(plan_path ? [{ id: 'view-plan', label: `View ${plan}`, variant: 'primary', onClick() { location.assign(plan_path); } }] : []),
         ],
-        onClose() { modal.destroy(); },
+        onClose() {
+            modal.destroy();
+            if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
+        },
     });
     if (modal.open() === false) {
         modal.destroy();
@@ -174,6 +177,8 @@ export async function mountLibraryNavbar(header, config, openAuth, reportError, 
         ariaLabel: 'Quotes Library',
         ...quotationNavbarBrand(header.classList.contains('quotes-office-header') || document.body.classList.contains('has-scene'), reportError),
         mobileLayout: 'collapse',
+        mobileMenuTrigger: 'brand',
+        mobileMenuWidth: 'navbar',
         activeId: current ?? (config.adminSection ? 'admin' : groups.find(group =>
             group.menuItems.some(item => item.id === (config.customerSection ?? config.section)))?.id),
         contentCenter: usesNavbarItems ? null : primary,
@@ -189,11 +194,15 @@ export async function mountLibraryNavbar(header, config, openAuth, reportError, 
                 return;
             }
             try {
-                const trigger = context.source === 'mobile-menu'
-                    ? host.querySelector('.ui-navbar-mobile-toggle')
+                const mobile = context.source === 'mobile-menu';
+                const trigger = mobile ? navbar.getMobileMenuTrigger()
                     : host.querySelector('.ui-navbar-item[aria-expanded="true"]');
-                await afterMenuCloses(trigger);
-                await explainPlan(loader, item);
+                if (mobile) {
+                    if (!await navbar.closeMobileMenu({ restoreFocus: false })) return;
+                } else {
+                    await afterMenuCloses(trigger);
+                }
+                if (host.isConnected) await explainPlan(loader, item, mobile ? trigger : null);
             } catch (error) {
                 reportError(error.message);
             }
@@ -212,8 +221,10 @@ export async function mountLibraryNavbar(header, config, openAuth, reportError, 
         async onAction({ id }) {
             if (id === 'library-search') {
                 try {
+                    const trigger = host.querySelector('.quotes-navbar-search');
+                    if (!await navbar.closeMobileMenu({ restoreFocus: false })) return;
                     const { openLibrarySearch } = await import('./public-search.js?v=1');
-                    await openLibrarySearch(host.querySelector('.quotes-navbar-search'), loader);
+                    if (host.isConnected && trigger?.isConnected) await openLibrarySearch(trigger, loader);
                 } catch (error) {
                     reportError(error.message);
                 }
@@ -221,16 +232,15 @@ export async function mountLibraryNavbar(header, config, openAuth, reportError, 
             }
             const control = controls.get(id);
             if (control.dataset.auth) {
-                const toggle = host.querySelector('.ui-navbar-mobile-toggle');
-                // Prevent a late focus restore from the menu from moving focus out of the modal.
-                header.inert = true;
+                const toggle = navbar.getMobileMenuTrigger();
+                if (!await navbar.closeMobileMenu({ restoreFocus: false }) || !host.isConnected) return;
                 try {
-                    await afterMenuCloses(toggle);
-                    await openAuth(control.dataset.auth, toggle);
+                    await openAuth(control.dataset.auth, toggle ?? control);
                 } finally {
-                    header.inert = false;
-                    const currentToggle = header.querySelector('.ui-navbar-mobile-toggle');
-                    (currentToggle?.getClientRects().length ? currentToggle : control).focus({ preventScroll: true });
+                    if (host.isConnected) {
+                        const currentToggle = navbar.getMobileMenuTrigger();
+                        (currentToggle ?? control).focus({ preventScroll: true });
+                    }
                 }
             } else if (control instanceof HTMLAnchorElement) {
                 location.assign(control.href);

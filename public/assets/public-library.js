@@ -1,8 +1,8 @@
-import { mountLibraryBody } from './library-content.js?v=535.3';
-import { mountCategoryNavigation } from './category-navigation.js?v=2';
-import { mountQuoteEngagement } from './quote-engagement.js?v=13';
+import { mountLibraryBody } from './library-content.js?v=0.21.341-navbar';
+import { mountCategoryNavigation } from './category-navigation.js?v=0.21.341-navbar';
+import { mountQuoteEngagement } from './quote-engagement.js?v=0.21.341-navbar';
 
-import { bindQuotePlayer } from './quote-player.js?v=16';
+import { bindQuotePlayer } from './quote-player.js?v=0.21.341-navbar';
 
 const main = document.querySelector('#main');
 const player = bindQuotePlayer(main, main.dataset.libraryScope);

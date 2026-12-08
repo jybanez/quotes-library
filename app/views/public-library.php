@@ -319,8 +319,8 @@ if ($canonical !== null) {
         <link rel="preload" as="image" href="<?= webE(LIBRARY_PATH . '/scenes/' . $scene . '.webp') ?>"
             media="(max-width: 690px)" fetchpriority="high">
     <?php endif ?>
-    <link rel="modulepreload" href="/assets/helpers/helpers.ui.bundle.min.js?v=0.21.339">
-    <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.339" data-ui-bundle="ui">
+    <link rel="modulepreload" href="/assets/helpers/helpers.ui.bundle.min.js?v=0.21.341">
+    <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.341" data-ui-bundle="ui">
     <link rel="stylesheet" href="/assets/public-library.css?v=835.56">
     <link rel="stylesheet" href="/assets/quote-player.css?v=12">
     <?php if (in_array($section, ['pricing', 'pricing-detail'], true)): ?><link rel="stylesheet" href="/assets/plan-details.css?v=1"><?php endif ?>
@@ -330,11 +330,11 @@ if ($canonical !== null) {
         <link rel="stylesheet" href="/assets/public-collections.css?v=3-my-page">
     <?php endif ?>
     <?php if ($navbarConfig['search']): ?><link rel="stylesheet" href="/assets/public-search.css?v=3"><?php endif ?>
-    <script type="module" src="/assets/library-navbar-start.js?v=account.92-profile-toggle"></script>
-    <script type="module" src="/assets/public-library.js?v=548.53"></script>
-    <?php if (isset($pricingSandbox)): ?><script defer src="/assets/paddle-sandbox.js?v=12"></script><?php endif ?>
+    <script type="module" src="/assets/library-navbar-start.js?v=0.21.341-navbar"></script>
+    <script type="module" src="/assets/public-library.js?v=0.21.341-navbar"></script>
+    <?php if (isset($pricingSandbox)): ?><script defer src="/assets/paddle-sandbox.js?v=0.21.341-navbar"></script><?php endif ?>
     <?php if (in_array($section, ['collection', 'member-profile', 'public-collections'], true)): ?>
-        <script type="module" src="/assets/collection-slideshow.js?v=9"></script>
+        <script type="module" src="/assets/collection-slideshow.js?v=0.21.341-navbar"></script>
         <script type="module" src="/assets/public-collection-like.js?v=1"></script>
     <?php endif ?>
 </head>
