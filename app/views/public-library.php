@@ -327,7 +327,7 @@ if ($canonical !== null) {
     <?php require __DIR__ . '/quotation-head.php'; ?>
     <?php if (in_array($section, ['collection', 'collection-player', 'member-profile', 'public-collections'], true)): ?>
         <link rel="stylesheet" href="/assets/collection-cover.css?v=1">
-        <link rel="stylesheet" href="/assets/public-collections.css?v=directory-no-topics">
+        <link rel="stylesheet" href="/assets/public-collections.css?v=shared-collection-cards">
     <?php endif ?>
     <?php if ($navbarConfig['search']): ?><link rel="stylesheet" href="/assets/public-search.css?v=3"><?php endif ?>
     <script type="module" src="/assets/library-navbar-start.js?v=collection-bookmarks"></script>
