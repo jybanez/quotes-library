@@ -4,6 +4,9 @@
             <?php require __DIR__ . '/public-collection-heart.php'; ?>
             <button class="ui-button ui-button-borderless" type="button" data-share-kind="collection"
                 data-share-url="<?= webE($scope['origin'] . $collectionPath) ?>">Share</button>
+            <a class="ui-button ui-button-borderless collection-comments-link" href="#collection-comments">
+                Comments <span><?= webE(number_format($collectionLike['comments']['count'])) ?></span>
+            </a>
             <p class="status share-status" role="alert"></p>
             <?php if (!empty($collectionLike['bookmark_token'])): ?>
                 <button class="ui-button ui-button-borderless" type="button"

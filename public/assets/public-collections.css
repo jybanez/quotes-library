@@ -168,3 +168,79 @@ button.public-collection-heart { padding-inline: .35rem; }
 @media (max-width: 640px) {
     .public-directory-cards { grid-template-columns: minmax(0, 1fr); }
 }
+
+.public-collection-content {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+    align-items: start;
+    gap: clamp(1rem, 3vw, 2rem);
+}
+.public-collection-quotes > :first-child { margin-block-start: 0; }
+.public-collection-title-card .public-collection-like .collection-comments-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    min-height: 44px;
+    color: #fff;
+    background: #101529b3;
+}
+.public-collection-title-card .public-collection-like .collection-comments-link:hover { background: #101529; }
+.collection-comments {
+    min-width: 0;
+    padding: clamp(1rem, 2vw, 1.4rem);
+    border: 1px solid var(--ui-border);
+    border-radius: 14px;
+    background: var(--ui-bg-soft, #fff);
+    scroll-margin-block-start: 6rem;
+}
+.collection-comments > h2 { margin: 0 0 .85rem; font-size: 1.25rem; }
+.collection-comment-form textarea {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    margin-block-end: .5rem;
+    resize: vertical;
+    font: inherit;
+}
+.collection-comment-form .status { overflow-wrap: anywhere; }
+.collection-comment-form .status:empty { display: none; }
+.collection-comments-empty { margin: .85rem 0 0; color: var(--ui-muted); }
+.collection-comment-list {
+    list-style: none;
+    padding: 0;
+    margin: .85rem 0 0;
+}
+.collection-comment {
+    padding-block: .85rem;
+    border-block-start: 1px solid var(--ui-border);
+    scroll-margin-block-start: 6rem;
+}
+.collection-comment:last-child { padding-block-end: 0; }
+.collection-comment-meta {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: .25rem .6rem;
+    overflow-wrap: anywhere;
+}
+.collection-comment-meta time { color: var(--ui-muted); font-size: .8rem; }
+.collection-comment-body {
+    margin: .3rem 0 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.collection-comment-actions, .collection-comment-pages {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: .35rem .85rem;
+    margin-block-start: .5rem;
+    font-size: .875rem;
+}
+.collection-comment-actions summary { cursor: pointer; color: var(--ui-primary); }
+.collection-comment-actions details[open] { flex-basis: 100%; }
+.collection-comment-actions details[open] summary { margin-block-end: .5rem; }
+.collection-comment-actions button[hidden] { display: none; }
+@media (max-width: 720px) {
+    .public-collection-content { grid-template-columns: minmax(0, 1fr); }
+}

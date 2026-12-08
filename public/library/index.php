@@ -33,6 +33,7 @@ require $root . '/app/reflection-reports.php';
 require $root . '/app/quote-share-card.php';
 require $root . '/app/customer-collections.php';
 require $root . '/app/public-collections.php';
+require $root . '/app/public-collection-comments.php';
 require $root . '/app/customer-music.php';
 require $root . '/app/admin-area.php';
 
@@ -65,14 +66,46 @@ try {
     $communityJson = $communityRequest && str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json');
     $collectionLikeRequest = $staticPath === null && !defined('QUOTES_TEAM_LIBRARY_PAGE')
         && preg_match('#\A/library/collection/([a-f0-9]{48})/like\z#D', $path, $collectionLikeMatch) === 1;
+    $collectionCommentRequest = $staticPath === null && !defined('QUOTES_TEAM_LIBRARY_PAGE')
+        && preg_match('#\A/library/collection/([a-f0-9]{48})/comments\z#D', $path, $collectionCommentMatch) === 1;
     $sourceClick = preg_match('#\A' . $libraryPath . '/quote/([1-9][0-9]{0,18})/source-click\z#D', $path, $sourceMatch) === 1;
     $engagementRequest = preg_match('#\A' . $libraryPath . '/quote/([1-9][0-9]{0,18})/engagement\z#D', $path, $engagementMatch) === 1;
-    $write = $sourceClick || $engagementRequest || $collectionLikeRequest;
+    $write = $sourceClick || $engagementRequest || $collectionLikeRequest || $collectionCommentRequest;
     $method = $_SERVER['REQUEST_METHOD'] ?? '';
     $allowedMethods = $engagementRequest ? ['GET', 'HEAD', 'POST'] : ($write ? ['POST'] : ['GET', 'HEAD']);
     if (!in_array($method, $allowedMethods, true)) {
         header('Allow: ' . implode(', ', $allowedMethods));
         throw new InputError('Method not allowed.', 405);
+    }
+    if ($collectionCommentRequest) {
+        header('Cache-Control: private, no-store');
+        if (empty(publicWebScope(useResearchSession: false)['website'])) {
+            throw new InputError('Collection not found.', 404);
+        }
+        startQuotesSession();
+        $commenter = currentUser();
+        $validToken = hash_equals(csrf(), input($_POST, 'csrf', 128));
+        session_write_close();
+        if (($commenter['role'] ?? null) !== 'customer') {
+            throw new InputError('Sign in with a member account to comment.', 401);
+        }
+        if (!$validToken) {
+            throw new InputError('This session changed. Reload the page and try again.', 403);
+        }
+        $quotePage = min(1000, positiveId($_POST['page'] ?? 1));
+        $commentPage = positiveId($_POST['comments_page'] ?? 1);
+        $token = $collectionCommentMatch[1];
+        $result = changePublicCollectionComment($token, (int) $commenter['id'], $_POST);
+        $anchor = in_array($result['intent'], ['post', 'edit'], true) ? 'collection-comment-' . $result['id'] : 'collection-comments';
+        $location = customerCollectionPublicPath($token) . '?' . http_build_query([
+            'page' => $quotePage,
+            'comments_page' => $result['intent'] === 'post' ? 1 : $commentPage,
+        ]) . '#' . $anchor;
+        if (str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json')) {
+            reply(['intent' => $result['intent'], 'location' => $location]);
+        }
+        header('Location: ' . $location, true, 303);
+        exit;
     }
     if ($collectionLikeRequest) {
         header('Cache-Control: private, no-store');
@@ -209,7 +242,8 @@ try {
         } else {
             $page = min(1000, positiveId($_GET['page'] ?? 1));
             $collection = publicCustomerCollection($scope, $match['token'], $page,
-                $visitor === null ? null : (int) $visitor['id'], ($visitor['role'] ?? null) === 'customer');
+                $visitor === null ? null : (int) $visitor['id'], ($visitor['role'] ?? null) === 'customer',
+                positiveId($_GET['comments_page'] ?? 1));
             $collectionPath = customerCollectionPublicPath($match['token']);
         }
         header('Content-Type: text/html; charset=UTF-8');
@@ -639,7 +673,7 @@ try {
         $libraryDb->rollBack();
     }
     if (($engagementRequest ?? false) || ($searchRequest ?? false)
-        || ($collectionLikeRequest ?? false) || ($communityJson ?? false)) {
+        || ($collectionLikeRequest ?? false) || ($collectionCommentRequest ?? false) || ($communityJson ?? false)) {
         reply(['error' => $error->getMessage()], $error->status);
     }
     http_response_code($error->status);
@@ -655,6 +689,7 @@ try {
         $libraryDb->rollBack();
     }
     $operation = match (true) {
+        $collectionCommentRequest ?? false => 'Collection comments',
         ($communityRequest ?? false) || ($collectionLikeRequest ?? false) => 'Public member profiles and collections',
         $searchRequest ?? false => 'Quotes Library search',
         $sourceClick ?? false => 'Quotes source click',
@@ -675,7 +710,7 @@ try {
     if ($searchRequest ?? false) {
         reply(['error' => 'Search is temporarily unavailable. Try again.'], 503);
     }
-    if (($collectionLikeRequest ?? false) || ($communityJson ?? false)) {
+    if (($collectionLikeRequest ?? false) || ($collectionCommentRequest ?? false) || ($communityJson ?? false)) {
         reply(['error' => 'Collections are temporarily unavailable.'], 503);
     }
     http_response_code(503);

@@ -1,5 +1,9 @@
-export async function mountReflectionReports({ request, uiLoader }) {
-    const panel = document.querySelector('[data-reflection-reports]');
+export async function mountDiscussionReports(panel, { request, uiLoader }) {
+    const isCollection = panel.hasAttribute('data-collection-comment-reports');
+    const subject = isCollection ? 'comment' : 'reflection';
+    const reportAction = isCollection ? 'collection-comment-reports' : 'reflection-reports';
+    const reviewAction = isCollection ? 'collection-comment-review' : 'reflection-review';
+    const removalLabel = 'Remove ' + subject;
     const list = panel.querySelector('ol');
     const feedback = panel.querySelector('[data-report-feedback]');
     const refresh = panel.querySelector('[data-refresh-reports]');
@@ -16,19 +20,20 @@ export async function mountReflectionReports({ request, uiLoader }) {
         body.set('id', report.id);
         body.set('decision', decision);
         if (decision === 'remove') body.set('version', report.version);
-        await request('reflection-review', { body });
+        await request(reviewAction, { body });
     }
 
     function confirmRemoval(report) {
-        const content = element('div', 'Remove this reflection from the public quote page?');
+        const content = element('div', isCollection
+            ? 'Remove this comment from the public collection?' : 'Remove this reflection from the public quote page?');
         const error = element('p', '');
         error.setAttribute('role', 'alert');
         content.append(error);
         const dialog = createModal({
-            title: 'Remove reflection', content, autoBusy: true,
+            title: removalLabel, content, autoBusy: true,
             actions: [
                 { id: 'cancel', label: 'Cancel', variant: 'ghost' },
-                { id: 'remove', label: 'Remove reflection', variant: 'danger', async onClick() {
+                { id: 'remove', label: removalLabel, variant: 'danger', async onClick() {
                     try {
                         await review(report, 'remove');
                         void load();
@@ -49,13 +54,19 @@ export async function mountReflectionReports({ request, uiLoader }) {
 
     function reportRow(report) {
         const entry = element('li', '');
-        const link = element('a', 'Quote #' + report.quote_id);
-        link.href = '/library/quote/' + encodeURIComponent(report.quote_id);
-        entry.append(link, element('p', report.reported_body));
+        if (isCollection && !report.public_token) {
+            entry.append(element('strong', report.collection_name));
+        } else {
+            const link = element('a', isCollection ? report.collection_name : 'Quote #' + report.quote_id);
+            link.href = isCollection ? '/library/collection/' + encodeURIComponent(report.public_token) + '#collection-comments'
+                : '/library/quote/' + encodeURIComponent(report.quote_id);
+            entry.append(link);
+        }
+        entry.append(element('p', report.reported_body));
         if (report.current_body === null) {
-            entry.append(element('p', 'The reflection was already deleted.'));
+            entry.append(element('p', 'The ' + subject + ' was already deleted.'));
         } else if (report.current_body !== report.reported_body) {
-            entry.append(element('p', 'Current reflection: ' + report.current_body));
+            entry.append(element('p', 'Current ' + subject + ': ' + report.current_body));
         }
         const dismiss = element('button', 'Dismiss report');
         dismiss.type = 'button';
@@ -72,7 +83,7 @@ export async function mountReflectionReports({ request, uiLoader }) {
         });
         entry.append(dismiss);
         if (report.version) {
-            const remove = element('button', 'Remove reflection');
+            const remove = element('button', removalLabel);
             remove.type = 'button';
             remove.addEventListener('click', () => confirmRemoval(report));
             entry.append(' ', remove);
@@ -83,11 +94,11 @@ export async function mountReflectionReports({ request, uiLoader }) {
     async function load() {
         refresh.disabled = true;
         try {
-            const { reports } = await request('reflection-reports');
+            const { reports } = await request(reportAction);
             list.replaceChildren(...reports.map(reportRow));
             feedback.textContent = reports.length ? '' : 'No pending reports.';
         } catch (error) {
-            feedback.textContent = 'Could not load reflection reports. ' + error.message;
+            feedback.textContent = 'Could not load ' + subject + ' reports. ' + error.message;
         } finally {
             refresh.disabled = false;
         }

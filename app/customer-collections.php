@@ -163,9 +163,9 @@ function customerCollection(int $userId, int $id, bool $lock = false): array
     return $row;
 }
 
-function publicCustomerCollection(array $scope, string $token, int $page, ?int $visitorId = null, bool $canBookmark = false): array
+function publicCustomerCollection(array $scope, string $token, int $page, ?int $visitorId = null, bool $canBookmark = false, ?int $commentsPage = null): array
 {
-    return transaction(function () use ($scope, $token, $page, $visitorId, $canBookmark): array {
+    return transaction(function () use ($scope, $token, $page, $visitorId, $canBookmark, $commentsPage): array {
         $collection = publishedCustomerCollection($token);
         $bookmarkToken = $canBookmark && $visitorId !== (int) $collection['user_id'] ? $token : null;
         $bookmarked = $bookmarkToken !== null && (bool) query('SELECT 1 FROM customer_collection_bookmarks
@@ -181,13 +181,15 @@ function publicCustomerCollection(array $scope, string $token, int $page, ?int $
             'start_track' => customerCollectionStartTrack((int) $collection['id'], $token),
             'bookmark_token' => $bookmarkToken, 'bookmarked' => $bookmarked,
             'like_url' => customerCollectionPublicPath($token) . '/like']
-            + publicCollectionLikeState((int) $collection['id'], $visitorId);
+            + publicCollectionLikeState((int) $collection['id'], $visitorId)
+            + ($commentsPage === null ? [] : ['comments' => publicCollectionComments((int) $collection['id'], $commentsPage, $visitorId)]);
     });
 }
 
-function publishedCustomerCollection(string $token): array
+function publishedCustomerCollection(string $token, bool $lock = false): array
 {
-    $collection = query('SELECT id, user_id, name, description, cover_image_id FROM customer_collections WHERE public_token = ?', [$token])->fetch();
+    $collection = query('SELECT id, user_id, name, description, cover_image_id FROM customer_collections WHERE public_token = ?'
+        . ($lock ? ' FOR SHARE' : ''), [$token])->fetch();
     if (!$collection) {
         throw new InputError('Collection not found.', 404);
     }

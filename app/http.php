@@ -179,12 +179,12 @@ function dispatch(string $action, ?array $user): never
 {
     $method = $_SERVER['REQUEST_METHOD'];
     $readActions = ['queue', 'candidate', 'references', 'batches', 'batch', 'publishing-options', 'publisher-preview',
-        'catalog-list', 'catalog-artifact', 'catalog-feed', 'key-list', 'website-list', 'account-avatar', 'reflection-reports',
+        'catalog-list', 'catalog-artifact', 'catalog-feed', 'key-list', 'website-list', 'account-avatar', 'reflection-reports', 'collection-comment-reports',
         'quote-collection-list', 'customer-collection-bookmarks', 'quote-image-editor', 'customer-quote-cards', 'customer-image-list', 'customer-image-file',
         'customer-music-list', 'customer-music-file', 'customer-media-storage', 'customer-media-files', 'account-public-profile',
         'customer-font-file', 'customer-font-google-catalog', 'customer-font-google-preview', 'account-public-handle-check'];
     $writeActions = ['login', 'register', 'logout', 'account-update', 'password-change', 'import-preview', 'import-commit', 'create', 'review', 'editorial', 'territory-rights',
-        'catalog-create', 'catalog-revoke', 'key-create', 'key-revoke', 'website-publish', 'website-unlist', 'reflection-review', 'quote-collection-save',
+        'catalog-create', 'catalog-revoke', 'key-create', 'key-revoke', 'website-publish', 'website-unlist', 'reflection-review', 'collection-comment-review', 'quote-collection-save',
         'customer-image-add', 'customer-image-delete', 'customer-music-add', 'customer-music-edit',
         'customer-font-add', 'customer-font-delete', 'customer-font-google-import',
         'billing-link', 'billing-invoice', 'billing-statement', 'billing-subscription'];
@@ -319,14 +319,21 @@ function dispatch(string $action, ?array $user): never
         $collection = setLibraryQuoteMembership($scope, $customerId, $quoteId, $collectionId, $saved === '1');
         reply(['collection' => $collection, 'count' => quoteCollectionCount($customerId, $quoteId)]);
     }
-    if ($action === 'reflection-reports' || $action === 'reflection-review') {
+    if (in_array($action, ['reflection-reports', 'reflection-review', 'collection-comment-reports', 'collection-comment-review'], true)) {
         if (!isReviewer($user)) {
             throw new InputError('Reviewer access is required.', 403);
         }
         if ($action === 'reflection-reports') {
             reply(pendingReflectionReports());
         }
-        reviewReflectionReport((int) $user['id'], $_POST);
+        if ($action === 'collection-comment-reports') {
+            reply(pendingCollectionCommentReports());
+        }
+        if ($action === 'collection-comment-review') {
+            reviewCollectionCommentReport((int) $user['id'], $_POST);
+        } else {
+            reviewReflectionReport((int) $user['id'], $_POST);
+        }
         reply(['ok' => true]);
     }
     if (in_array($action, ['account-public-profile', 'account-public-handle-check'], true)) {

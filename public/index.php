@@ -51,6 +51,7 @@ require dirname(__DIR__) . '/app/research-library.php';
 require dirname(__DIR__) . '/app/website-publication.php';
 require dirname(__DIR__) . '/app/quote-engagement.php';
 require dirname(__DIR__) . '/app/reflection-reports.php';
+require dirname(__DIR__) . '/app/public-collection-comments.php';
 require dirname(__DIR__) . '/app/public-library.php';
 require dirname(__DIR__) . '/app/customer-area.php';
 require dirname(__DIR__) . '/app/customer-billing.php';
@@ -240,7 +241,7 @@ function e(string $value): string
         <script type="module" src="/assets/collection-slideshow.js?v=0.21.342-navbar"></script>
     <?php endif ?>
     <?php if ($customerSection === 'media-storage'): ?><link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1"><?php endif ?>
-    <script type="module" src="/assets/office.js?v=collection-editor-layout"></script>
+    <script type="module" src="/assets/office.js?v=collection-comments"></script>
 </head>
 <body data-access="<?= !$user ? 'guest' : e($user['role']) ?>"
     <?php if ($user): ?>data-account-name="<?= e($user['full_name'] ?? '') ?>" data-account-email="<?= e($user['email']) ?>"
@@ -378,6 +379,12 @@ function e(string $value): string
             <button type="button" class="primary" data-refresh-reports>Refresh reports</button>
             <p role="status" data-report-feedback></p>
             <ol id="reflection-report-list"></ol>
+        </section>
+        <section class="panel" aria-labelledby="collection-comment-reports-heading" data-collection-comment-reports>
+            <h2 id="collection-comment-reports-heading">Collection comment reports</h2>
+            <button type="button" class="primary" data-refresh-reports>Refresh reports</button>
+            <p role="status" data-report-feedback></p>
+            <ol></ol>
         </section>
         <template id="queue-panel"><div id="queue-grid"></div></template>
         <template id="import-panel">

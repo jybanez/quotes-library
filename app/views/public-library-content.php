@@ -15,24 +15,29 @@
                 <p class="public-collection-description"><?= webE($collection['description']) ?></p>
             <?php endif ?>
         </header>
-        <?php if ($collection['rows']): ?>
-            <div class="list">
-                <?php foreach ($collection['rows'] as $quote): ?>
-                    <article class="result quote-card <?= webQuoteStanzaClass($quote['exact_text']) ?>">
-                        <blockquote><a href="<?= webE(webQuotePath($quote['id'])) ?>"><?= webE(webQuoteDisplayText($quote['exact_text'])) ?></a></blockquote>
-                        <p class="attribution"><?= webE($quote['author']) ?></p>
-                    </article>
-                <?php endforeach ?>
+        <div class="public-collection-content">
+            <div class="public-collection-quotes">
+                <?php if ($collection['rows']): ?>
+                    <div class="list">
+                        <?php foreach ($collection['rows'] as $quote): ?>
+                            <article class="result quote-card <?= webQuoteStanzaClass($quote['exact_text']) ?>">
+                                <blockquote><a href="<?= webE(webQuotePath($quote['id'])) ?>"><?= webE(webQuoteDisplayText($quote['exact_text'])) ?></a></blockquote>
+                                <p class="attribution"><?= webE($quote['author']) ?></p>
+                            </article>
+                        <?php endforeach ?>
+                    </div>
+                <?php else: ?>
+                    <p>No public quotes to show.</p>
+                <?php endif ?>
+                <?php if ($page > 1 || $collection['next']): ?>
+                    <nav class="actions" aria-label="Results pages">
+                        <?php if ($page > 1): ?><a class="button" href="<?= webE($collectionPath) ?>?page=<?= $page - 1 ?>">Previous page</a><?php endif ?>
+                        <?php if ($collection['next'] && $page < 1000): ?><a class="button" href="<?= webE($collectionPath) ?>?page=<?= $page + 1 ?>">Next page</a><?php endif ?>
+                    </nav>
+                <?php endif ?>
             </div>
-        <?php else: ?>
-            <p>No public quotes to show.</p>
-        <?php endif ?>
-        <?php if ($page > 1 || $collection['next']): ?>
-            <nav class="actions" aria-label="Results pages">
-                <?php if ($page > 1): ?><a class="button" href="<?= webE($collectionPath) ?>?page=<?= $page - 1 ?>">Previous page</a><?php endif ?>
-                <?php if ($collection['next'] && $page < 1000): ?><a class="button" href="<?= webE($collectionPath) ?>?page=<?= $page + 1 ?>">Next page</a><?php endif ?>
-            </nav>
-        <?php endif ?>
+            <?php $collectionComments = $collection['comments']; require __DIR__ . '/public-collection-comments.php'; ?>
+        </div>
     </div>
 <?php elseif ($section === 'member-profile'): ?>
     <?php require __DIR__ . '/public-member-profile.php'; ?>
