@@ -4,7 +4,7 @@ import { startPublisherPreview } from './publisher-preview.js?v=557.2';
 import { startCustomerKeys } from './customer-keys.js?v=535';
 import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=0.21.342-navbar';
 import { mountLibraryNavbar } from './library-navbar.js?v=saved-cards';
-import { mountReflectionReports } from './reflection-reports.js?v=1';
+import { mountDiscussionReports } from './reflection-reports.js?v=collection-comments';
 import { mountNotificationTimeline } from './customer-area.js?v=5';
 import { mountMyReflections } from './quote-engagement.js?v=0.21.342-navbar';
 import { mountCustomerCollections } from './customer-collections.js?v=collection-editor-layout';
@@ -123,7 +123,9 @@ async function start() {
         await startPublisherPreview({ request, uiLoader, showError });
         return;
     }
-    void mountReflectionReports({ request, uiLoader }).catch(showError);
+    for (const panel of document.querySelectorAll('[data-reflection-reports], [data-collection-comment-reports]')) {
+        void mountDiscussionReports(panel, { request, uiLoader }).catch(showError);
+    }
 
     const [createTabs, createGrid, createUploader, createDrawer, createToast] = await Promise.all(
         ['ui.tabs', 'ui.grid', 'ui.file.uploader', 'ui.drawer', 'ui.toast'].map(name => uiLoader.get(name))

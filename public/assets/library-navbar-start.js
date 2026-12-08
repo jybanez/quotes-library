@@ -52,13 +52,15 @@ try {
             const currentQuote = main.querySelector('[data-quote-engagement]');
             const currentControls = main.querySelector('.quote-controls');
             const currentPricing = main.querySelector('[data-pricing-page]');
+            const currentComments = main.querySelector('[data-collection-comments]');
+            const comments = page.querySelector('[data-collection-comments]');
             const quote = page.querySelector('[data-quote-engagement]');
             const controls = page.querySelector('.quote-controls');
             const pricing = page.querySelector('[data-pricing-page]');
             const currentApiKeyLink = main.querySelector('[data-api-key-link]');
             const apiKeyLink = page.querySelector('[data-api-key-link]');
             if (config?.account !== 'signed-in' || !footer || (currentQuote && !quote)
-                || (currentControls && !controls) || (currentPricing && !pricing) || (currentApiKeyLink && !apiKeyLink)) {
+                || (currentControls && !controls) || (currentComments && !comments) || (currentPricing && !pricing) || (currentApiKeyLink && !apiKeyLink)) {
                 throw new Error('The signed-in library view is incomplete.');
             }
             if (config.section === 'member-profile') return () => location.reload();
@@ -84,6 +86,10 @@ try {
             for (const control of main.querySelectorAll('[data-collection-like]')) {
                 const refreshed = refreshedLikes.get(control.dataset.collectionLike);
                 if (refreshed) control.replaceWith(refreshed.cloneNode(true));
+            }
+            if (currentComments) currentComments.replaceWith(comments);
+            if (trigger?.matches('[data-collection-comment-sign-in]')) {
+                return () => comments.querySelector('#collection-comment-body')?.focus();
             }
             if (currentPricing) {
                 const comparison = pricing.querySelector('.pricing-comparison');

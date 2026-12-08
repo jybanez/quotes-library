@@ -92,6 +92,8 @@ $admin->exec("GRANT SELECT, INSERT, UPDATE (name, public_token, quote_seconds, a
 $admin->exec("GRANT SELECT, INSERT, UPDATE ON $database.public_member_profiles TO $account");
 $admin->exec("GRANT SELECT, INSERT, DELETE ON $database.public_collection_likes TO $account");
 $admin->exec("GRANT SELECT, INSERT, DELETE ON $database.customer_collection_bookmarks TO $account");
+$admin->exec("GRANT SELECT, INSERT, UPDATE (body, revision), DELETE ON $database.public_collection_comments TO $account");
+$admin->exec("GRANT SELECT, INSERT, UPDATE (status, reviewed_by, reviewed_at) ON $database.public_collection_comment_reports TO $account");
 $admin->exec("GRANT SELECT, INSERT, DELETE ON $database.customer_collection_tracks TO $account");
 $admin->exec("GRANT SELECT, INSERT, UPDATE (sort_position), DELETE ON $database.customer_collection_quotes TO $account");
 $admin->exec("GRANT SELECT, INSERT, DELETE ON $database.customer_images TO $account");
