@@ -12,7 +12,7 @@ $driveCover = $collection !== null && driveMusicImportConfigForUser($user ?? nul
         <a class="customer-collections-back" href="<?= e(customerCollectionPath()) ?>">‹ All collections</a>
         <header class="customer-heading customer-collection-heading customer-collection-detail-heading collection-cover collection-cover-heading">
             <?php $coverUrl = $collection['cover_url'] ?? null; require __DIR__ . '/collection-cover.php'; ?>
-            <div>
+            <div class="customer-collection-heading-copy">
                 <div class="customer-collection-title">
                     <h1 data-collection-title><?= e($collection['name']) ?></h1>
                     <div data-collection-rename></div>
