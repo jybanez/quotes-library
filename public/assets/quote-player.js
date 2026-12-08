@@ -3,81 +3,6 @@ import { prepareHelpers } from './helpers-ui.js?v=0.21.342-navbar';
 import { mountFullscreenMusic } from './fullscreen-music.js?v=0.21.342-navbar';
 import { mountFeaturedPictureInPicture } from './featured-pip.js?v=0.21.342-navbar';
 
-
-function createMobileQuoteFitter(hero, signal) {
-    const mobile = matchMedia('(max-width: 690px)');
-    let panel;
-    let detailsLabel;
-    let frame = 0;
-    const resize = new ResizeObserver(schedule);
-
-    function schedule() {
-        if (!signal.aborted && !frame) frame = requestAnimationFrame(fit);
-    }
-
-    function fit() {
-        if (frame) cancelAnimationFrame(frame);
-        frame = 0;
-        if (!hero.isConnected || signal.aborted) return;
-        const current = hero.querySelector('[data-feature] .feature-quotation:not(.is-leaving)');
-        const block = current?.querySelector('blockquote');
-        const link = current?.parentElement.querySelector('.actions a.primary');
-        if (!block || !link) return;
-        if (panel !== current) {
-            resize.disconnect();
-            resize.observe(current);
-            panel = current;
-            detailsLabel = link.textContent.trim();
-        }
-        block.removeAttribute('data-excerpt');
-        if (link.textContent !== detailsLabel) link.textContent = detailsLabel;
-        if (!mobile.matches || hero.matches(':fullscreen')) {
-            block.style.removeProperty('--fitted-quote-size');
-            block.style.removeProperty('--excerpt-lines');
-            return;
-        }
-
-        const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
-        const minimum = 1.125 * root;
-        const maximum = 2.75 * root;
-        const byline = current.querySelector('.featured-byline') ?? current.querySelector('.attribution');
-        const size = pixels => block.style.setProperty('--fitted-quote-size', (pixels / root).toFixed(4) + 'rem');
-        const available = () => Math.max(0, current.getBoundingClientRect().bottom
-            - block.getBoundingClientRect().top - (byline?.getBoundingClientRect().height ?? 0)
-            - parseFloat(getComputedStyle(block).marginBlockEnd));
-        const height = () => block.getBoundingClientRect().height;
-        size(minimum);
-        if (height() > available() + 0.5) {
-            const line = parseFloat(getComputedStyle(block).lineHeight);
-            link.textContent = 'Read full quote';
-            block.style.setProperty('--excerpt-lines', String(Math.max(1, Math.floor(available() / line))));
-            block.setAttribute('data-excerpt', '');
-            return;
-        }
-
-        block.style.removeProperty('--excerpt-lines');
-        let low = minimum;
-        let high = maximum;
-        for (let step = 0; step < 9; step++) {
-            const middle = (low + high) / 2;
-            size(middle);
-            if (height() <= available() + 0.5) low = middle;
-            else high = middle;
-        }
-        size(low);
-    }
-
-    mobile.addEventListener('change', schedule, { signal });
-    window.addEventListener('resize', schedule, { signal });
-    document.addEventListener('fullscreenchange', schedule, { signal });
-    document.fonts.ready.then(schedule);
-    signal.addEventListener('abort', () => {
-        resize.disconnect();
-        cancelAnimationFrame(frame);
-    }, { once: true });
-    return fit;
-}
-
 export function bindQuotePlayer(host, scope) {
     const lifetime = new AbortController();
     const { signal } = lifetime;
@@ -97,7 +22,6 @@ export function bindQuotePlayer(host, scope) {
     let copyToaster;
     let featuredPip;
     let featuredMusic;
-    let fitMobileQuote;
     let openingPip = false;
     let homePlaybackStrip;
     let fullscreenReturnFocus;
@@ -473,7 +397,6 @@ export function bindQuotePlayer(host, scope) {
                 if (!replacement.querySelector('[data-feature-play]')) playing = false;
                 syncFeatureControls(replacement);
             }
-            fitMobileQuote?.();
             if (home && document.fullscreenElement === home) fitFullscreenQuote(home);
             if (hero) {
                 const newHeight = hero.getBoundingClientRect().height;
@@ -604,10 +527,6 @@ export function bindQuotePlayer(host, scope) {
                 quoteDuration = (settings?.seconds ?? 15) * 1000;
                 playing = settings?.autoplay !== false && Boolean(feature.querySelector('[data-feature-play]'));
                 syncFeatureControls(feature);
-                if (hero.hasAttribute('data-adaptive-mobile')) {
-                    fitMobileQuote = createMobileQuoteFitter(hero, signal);
-                    fitMobileQuote();
-                }
                 syncClock();
                 return true;
             }
