@@ -11,10 +11,10 @@
             ?>
             <p class="status collection-play-feedback" role="status" data-collection-play-feedback></p>
             <?php $collectionLike = $collection; $collectionDetailActions = true; require __DIR__ . '/public-collection-like.php'; ?>
+            <?php if (($collection['description'] ?? '') !== ''): ?>
+                <p class="public-collection-description"><?= webE($collection['description']) ?></p>
+            <?php endif ?>
         </header>
-        <?php if (($collection['description'] ?? '') !== ''): ?>
-            <p class="public-collection-description"><?= webE($collection['description']) ?></p>
-        <?php endif ?>
         <?php if ($collection['rows']): ?>
             <div class="list">
                 <?php foreach ($collection['rows'] as $quote): ?>
