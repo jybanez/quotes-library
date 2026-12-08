@@ -1,4 +1,4 @@
-import { prepareHelpers } from './helpers-ui.js?v=0.21.341-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.342-navbar';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 import { googleSignInAvailable, startGoogleSignIn } from './google-auth.js?v=1';
 

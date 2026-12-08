@@ -1,14 +1,14 @@
-import { prepareHelpers } from './helpers-ui.js?v=0.21.341-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.342-navbar';
 import { renderReport, loadBatchHistory, openReview, openManual } from './workflow.js?v=547';
 import { startPublisherPreview } from './publisher-preview.js?v=557.2';
 import { startCustomerKeys } from './customer-keys.js?v=535';
-import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=0.21.341-navbar';
-import { mountLibraryNavbar } from './library-navbar.js?v=0.21.341-navbar';
+import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=0.21.342-navbar';
+import { mountLibraryNavbar } from './library-navbar.js?v=0.21.342-navbar';
 import { mountReflectionReports } from './reflection-reports.js?v=1';
 import { mountNotificationTimeline } from './customer-area.js?v=5';
-import { mountMyReflections } from './quote-engagement.js?v=0.21.341-navbar';
-import { mountCustomerCollections } from './customer-collections.js?v=0.21.341-navbar';
-import { mountAdminEditors } from './admin-area.js?v=0.21.341-navbar';
+import { mountMyReflections } from './quote-engagement.js?v=0.21.342-navbar';
+import { mountCustomerCollections } from './customer-collections.js?v=0.21.342-navbar';
+import { mountAdminEditors } from './admin-area.js?v=0.21.342-navbar';
 
 const find = selector => document.querySelector(selector);
 let csrf = find('meta[name="csrf-token"]').content;

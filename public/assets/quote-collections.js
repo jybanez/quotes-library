@@ -1,4 +1,4 @@
-import { prepareHelpers } from './helpers-ui.js?v=0.21.341-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.342-navbar';
 import { el } from './office-form.js';
 
 let pickerOpen = false;

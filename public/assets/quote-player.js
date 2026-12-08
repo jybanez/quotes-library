@@ -1,7 +1,7 @@
-import { fetchLibraryFragment } from './library-content.js?v=0.21.341-navbar';
-import { prepareHelpers } from './helpers-ui.js?v=0.21.341-navbar';
-import { mountFullscreenMusic } from './fullscreen-music.js?v=0.21.341-navbar';
-import { mountFeaturedPictureInPicture } from './featured-pip.js?v=0.21.341-navbar';
+import { fetchLibraryFragment } from './library-content.js?v=0.21.342-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.342-navbar';
+import { mountFullscreenMusic } from './fullscreen-music.js?v=0.21.342-navbar';
+import { mountFeaturedPictureInPicture } from './featured-pip.js?v=0.21.342-navbar';
 
 
 function createMobileQuoteFitter(hero, signal) {

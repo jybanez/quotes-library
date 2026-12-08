@@ -1,7 +1,7 @@
-import { prepareHelpers } from './helpers-ui.js?v=0.21.341-navbar';
-import { fetchLibraryFragment } from './library-content.js?v=0.21.341-navbar';
-import { bindQuotePlayer } from './quote-player.js?v=0.21.341-navbar';
-import { startCollectionMusic } from './fullscreen-music.js?v=0.21.341-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.342-navbar';
+import { fetchLibraryFragment } from './library-content.js?v=0.21.342-navbar';
+import { bindQuotePlayer } from './quote-player.js?v=0.21.342-navbar';
+import { startCollectionMusic } from './fullscreen-music.js?v=0.21.342-navbar';
 
 let opening = false;
 
