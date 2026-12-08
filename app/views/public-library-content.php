@@ -112,6 +112,7 @@
     <?php
     $collectionPlayback ??= null;
     $compactHome = $collectionPlayback !== null || ($category === null && !empty($scope['website']));
+    $discoverBanner = $compactHome && $collectionPlayback === null && !$scope['preview'];
     ?>
     <?php if ($collectionPlayback !== null): ?>
         <header class="wrap collection-player-heading collection-cover collection-cover-heading">
@@ -126,7 +127,7 @@
     $driveMusic = $collectionPlayback === null && driveMusicImportConfigForUser($visitor ?? null) !== null;
     ?>
     <div class="discovery-scene<?= $compactHome ? ' discovery-home' : '' ?>"<?= $customerMusic ? ' data-customer-music' : '' ?><?= $driveMusic ? ' data-drive-music-import' : '' ?>
-        <?php if ($compactHome && $collectionPlayback === null && !$scope['preview']): ?>data-adaptive-mobile<?php endif ?>
+        <?php if ($discoverBanner): ?>data-discover-banner<?php endif ?>
         <?php if ($collectionPlayback !== null): ?>data-collection-settings="<?= webE(jsonValue($collectionPlayback)) ?>"<?php endif ?>>
         <?php webScene($scene); ?>
         <div class="wrap">
@@ -141,10 +142,16 @@
             <section class="features<?= $category === null ? ' features-home' : '' ?>" aria-label="<?= $collectionPlayback === null ? 'Quote discovery' : 'Collection slideshow' ?>">
                 <div class="feature-copy quote-card" data-feature data-topic="<?= webE($scene) ?>"<?= $compactHome && $rows ? ' data-feature-id="' . webE($rows[0]['id']) . '"' : '' ?>
                     <?= $collectionPlayback === null ? '' : 'data-collection-playback' ?>>
-                    <?php if ($rows): $quote = $rows[0]; ?>
+                    <?php if ($rows):
+                        $quote = $rows[0];
+                        $stanzaClass = webQuoteStanzaClass($quote['exact_text']);
+                        $shortQuote = $discoverBanner && $stanzaClass === '' && mb_strlen(trim($quote['exact_text'])) <= 100;
+                    ?>
                         <div class="feature-quotation">
                             <a class="quote-topic" href="<?= webLibraryPath() ?>/category/<?= webE($scene) ?>"><?= webE($categories[$scene] ?? '') ?></a>
-                            <blockquote class="<?= webQuoteStanzaClass($quote['exact_text']) ?>"><?= webQuoteDisplayText($quote['exact_text'], webQuoteText($quote)) ?></blockquote>
+                            <?php if ($discoverBanner): ?><div class="feature-quote-text"><?php endif ?>
+                            <blockquote class="<?= $stanzaClass ?>"<?= $shortQuote ? ' data-short-quote' : '' ?>><?= webQuoteDisplayText($quote['exact_text'], webQuoteText($quote)) ?></blockquote>
+                            <?php if ($discoverBanner): ?></div><?php endif ?>
                             <?php if ($category === null): ?>
                                 <div class="featured-byline">
                                     <?php if (!empty($profile['has_portrait'])) {
@@ -154,7 +161,7 @@
                                     } ?>
                                     <div>
                                         <?php webAttribution($quote, showContext: false); ?>
-                                        <?php webQuoteSource($quoteSource, (int) $quote['id']); ?>
+                                        <?php if (!$discoverBanner) { webQuoteSource($quoteSource, (int) $quote['id']); } ?>
                                     </div>
                                 </div>
                             <?php else: ?>
