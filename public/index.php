@@ -130,8 +130,14 @@ try {
         $activityScope = customerActivityScope();
         $customerPage = min(1000, positiveId($_GET['page'] ?? 1));
         if ($customerSection === 'collections') {
-            if (!$customerPageLocked || $method === 'POST') {
+            $canCreateCollections = !$customerPageLocked;
+            if ($canCreateCollections || $method === 'POST' || isset($_GET['collection'])) {
                 $collectionPage = prepareCustomerCollections($activityScope, $customerId, $customerPage, $method);
+            } elseif (in_array($method, ['GET', 'HEAD'], true)) {
+                $customerPageLocked = false;
+                $collectionPage = ['collection' => null, 'rows' => [], 'errorMessage' => ''];
+            } else {
+                throw new InputError('Method not allowed.', 405);
             }
         } elseif ($method === 'POST') {
             $intent = $_POST['intent'] ?? null;
@@ -219,7 +225,7 @@ function e(string $value): string
     <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.342" data-ui-bundle="ui">
     <link rel="stylesheet" href="/assets/office.css?v=543">
     <?php require __DIR__ . '/../app/views/quotation-head.php'; ?>
-    <link rel="stylesheet" href="/assets/customer-area.css?v=saved-cards">
+    <link rel="stylesheet" href="/assets/customer-area.css?v=collection-bookmarks">
     <?php if (($customerSection ?? null) === 'collections'): ?>
         <link rel="stylesheet" href="/assets/collection-cover.css?v=1">
     <?php endif ?>
@@ -234,7 +240,7 @@ function e(string $value): string
         <script type="module" src="/assets/collection-slideshow.js?v=0.21.342-navbar"></script>
     <?php endif ?>
     <?php if ($customerSection === 'media-storage'): ?><link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1"><?php endif ?>
-    <script type="module" src="/assets/office.js?v=saved-cards"></script>
+    <script type="module" src="/assets/office.js?v=collection-bookmarks"></script>
 </head>
 <body data-access="<?= !$user ? 'guest' : e($user['role']) ?>"
     <?php if ($user): ?>data-account-name="<?= e($user['full_name'] ?? '') ?>" data-account-email="<?= e($user['email']) ?>"

@@ -100,6 +100,9 @@ try {
             if (trigger?.matches('[data-quote-image]')) {
                 return () => { void openQuoteImageEditor(main.querySelector('[data-quote-image]')); };
             }
+            if (trigger?.matches('[data-bookmark-sign-in]')) {
+                return () => main.querySelector('[data-collection-bookmark]')?.focus();
+            }
         },
         focusTarget(control) {
             return control?.getClientRects().length ? control

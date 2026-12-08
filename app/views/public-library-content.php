@@ -11,7 +11,7 @@
             ?>
             <p class="status collection-play-feedback" role="status" data-collection-play-feedback></p>
         </header>
-        <?php $collectionLike = $collection; require __DIR__ . '/public-collection-like.php'; ?>
+        <?php $collectionLike = $collection; $collectionDetailActions = true; require __DIR__ . '/public-collection-like.php'; ?>
         <?php if (($collection['description'] ?? '') !== ''): ?>
             <p class="public-collection-description"><?= webE($collection['description']) ?></p>
         <?php endif ?>

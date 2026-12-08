@@ -48,36 +48,61 @@ $driveCover = $collection !== null && driveMusicImportConfigForUser($user ?? nul
             <div data-collection-saved><?php require __DIR__ . '/customer-collection-saved.php'; ?></div>
         </section>
     <?php else: ?>
-        <header class="customer-heading customer-collection-heading">
-            <h1>Collections</h1>
-            <button class="primary" type="button" data-collection-create disabled>New collection</button>
-        </header>
+        <header class="customer-heading customer-collection-library-title"><h1>Collections</h1></header>
         <?php if (!empty($collectionPage['deletedNotice'])): ?>
             <p role="status" class="customer-byline">Collection deleted.</p>
         <?php endif ?>
-        <?php if ($rows): ?>
-            <ul class="customer-list">
+        <section class="customer-collection-library-section" aria-labelledby="my-collections-heading">
+            <header class="customer-collection-section-heading">
+                <h2 id="my-collections-heading">My Collections</h2>
+                <?php if ($canCreateCollections): ?>
+                    <button class="ui-button ui-button-primary" type="button" data-collection-create disabled>New collection</button>
+                <?php endif ?>
+            </header>
+            <?php if (!$canCreateCollections): ?>
+                <div class="customer-card customer-collection-create-prompt">
+                    <button type="button" class="ui-button" data-collection-create-upgrade disabled>New collection</button>
+                    <span class="customer-count">Plus / Pro</span>
+                </div>
+            <?php elseif ($rows): ?>
+            <ul class="customer-list customer-collection-grid">
                 <?php foreach (array_slice($rows, 0, 20) as $row): ?>
-                    <li class="customer-card customer-collection-list-card collection-cover">
-                        <?php $coverUrl = customerCollectionCover($row); require __DIR__ . '/collection-cover.php'; ?>
-                        <a class="customer-collection-link" href="<?= e(customerCollectionPath((int) $row['id'])) ?>">
-                            <h2><?= e($row['name']) ?></h2>
-                            <span class="customer-byline"><?= e(collectionQuoteCount((int) $row['quote_count'])) ?></span>
-                        </a>
-                        <?php
-                        $playClass = 'ui-button ui-button-borderless';
-                        $playPath = customerCollectionPlayerPath((int) $row['id']);
-                        $playLabel = 'Play collection: ' . $row['name'];
-                        $playTrack = $row['first_track'] === null ? null : customerCollectionTrackUrl((int) $row['first_track'], null);
-                        require __DIR__ . '/collection-play-link.php';
-                        ?>
+                    <?php $rowPath = customerCollectionPath((int) $row['id']); $coverUrl = customerCollectionCover($row); ?>
+                    <li class="customer-card customer-collection-library-card">
+                        <div class="customer-collection-card-cover" aria-hidden="true">
+                            <?php if ($coverUrl !== null): ?><img src="<?= e($coverUrl) ?>" alt="" loading="lazy" decoding="async"><?php endif ?>
+                        </div>
+                        <div class="customer-collection-card-body">
+                            <div class="customer-collection-card-copy">
+                                <h3><a class="customer-collection-card-link" href="<?= e($rowPath) ?>"><?= e($row['name']) ?></a></h3>
+                                <p class="customer-byline"><span><?= $row['public_token'] === null ? 'Private' : 'Published' ?></span>
+                                    <span><?= e(collectionQuoteCount((int) $row['quote_count'])) ?></span></p>
+                            </div>
+                            <div class="customer-collection-card-actions">
+                                <?php if ((int) $row['quote_count'] > 0):
+                                    $playClass = 'ui-button ui-button-primary';
+                                    $playPath = customerCollectionPlayerPath((int) $row['id']);
+                                    $playLabel = 'Play collection: ' . $row['name'];
+                                    $playTrack = $row['first_track'] === null ? null : customerCollectionTrackUrl((int) $row['first_track'], null);
+                                    require __DIR__ . '/collection-play-link.php';
+                                endif ?>
+                                <a class="ui-button customer-collection-edit" href="<?= e($rowPath . '#edit-collection') ?>"
+                                    aria-label="<?= e('Edit collection: ' . $row['name']) ?>" title="Edit collection">
+                                    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="m16 4 4 4M4 20l4-.8L20 7.2 16.8 4 4.8 16z"/>
+                                    </svg>
+                                </a>
+                            </div>
+                        </div>
                         <p class="form-error collection-play-feedback" role="status" data-collection-play-feedback></p>
                     </li>
                 <?php endforeach ?>
             </ul>
-        <?php else: ?>
-            <div data-collection-empty="list"></div>
-        <?php endif ?>
-        <?php require __DIR__ . '/customer-collection-pagination.php'; ?>
+            <?php else: ?>
+                <div data-collection-empty="list"></div>
+            <?php endif ?>
+            <?php if ($canCreateCollections) require __DIR__ . '/customer-collection-pagination.php'; ?>
+        </section>
+        <?php require __DIR__ . '/customer-collection-bookmarks.php'; ?>
     <?php endif ?>
 </section>

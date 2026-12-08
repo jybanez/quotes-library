@@ -146,7 +146,7 @@ function prepareCustomerCollections(array $scope, int $userId, int $page, string
 function customerCollections(int $userId, int $page): array
 {
     $offset = ($page - 1) * 20;
-    return query("SELECT c.id, c.name, c.cover_image_id, (SELECT COUNT(*) FROM customer_collection_quotes saved WHERE saved.collection_id = c.id) AS quote_count, "
+    return query("SELECT c.id, c.name, c.public_token, c.cover_image_id, (SELECT COUNT(*) FROM customer_collection_quotes saved WHERE saved.collection_id = c.id) AS quote_count, "
         . COLLECTION_FIRST_TRACK . " AS first_track
         FROM customer_collections c WHERE c.user_id = ? ORDER BY c.name, c.id LIMIT 21 OFFSET $offset", [$userId])->fetchAll();
 }

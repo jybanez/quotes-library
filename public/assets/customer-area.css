@@ -196,11 +196,36 @@ body[data-access="customer"] .workspace{max-width:1220px}
 :is(.customer-collection-row,.customer-playback-track)[data-order-drop]::after{content:"";position:absolute;z-index:101;inset-inline:0;height:3px;background:#6945ce;border-radius:2px;pointer-events:none}
 :is(.customer-collection-row,.customer-playback-track)[data-order-drop="before"]::after{inset-block-start:-7px}
 :is(.customer-collection-row,.customer-playback-track)[data-order-drop="after"]::after{inset-block-end:-7px}
-.customer-collection-list-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:0}
-.customer-collection-list-card:hover{border-color:#916fd9}
-.customer-collection-link{display:grid;gap:2px;min-width:0;padding:clamp(14px,3vw,21px);text-decoration:none;overflow-wrap:anywhere}
-.customer-collection-list-card .collection-play-button{margin-inline-end:clamp(8px,2vw,14px)}
-.customer-collection-list-card .collection-play-feedback{padding-inline:clamp(14px,3vw,21px)}
+.customer-collection-library-title { justify-content: center; }
+.customer-collection-library-section { display: grid; gap: 12px; margin-block: 24px; }
+.customer-collection-library-section h2 { margin: 0; }
+.customer-collection-section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.customer-collection-create-prompt { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.customer-collection-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.customer-collection-grid:empty, [data-bookmark-list-status]:empty { display: none; }
+.customer-collection-library-section > .ui-button { justify-self: start; }
+.customer-collection-library-section > [hidden] { display: none; }
+.customer-collection-library-card { position: relative; isolation: isolate; overflow: hidden; padding: 0; min-width: 0; }
+.customer-collection-library-card:has(.customer-collection-card-link:hover) { border-color: var(--ui-primary); }
+.customer-collection-card-cover { height: clamp(100px, 12vw, 160px); background: #e7deef url('/library/scenes/peace.webp') center / cover; }
+.customer-collection-card-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.customer-collection-card-cover img[hidden], .customer-collection-unavailable .customer-collection-card-cover { display: none; }
+.customer-collection-card-body { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; padding: 14px; }
+.customer-collection-card-copy { flex: 1 1 195px; min-width: 0; overflow-wrap: anywhere; }
+.customer-collection-card-copy h3 { margin: 0 0 4px; }
+.customer-collection-card-link { color: inherit; text-decoration: none; }
+.customer-collection-card-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.customer-collection-card-link:focus-visible { outline: 0; }
+.customer-collection-card-link:focus-visible::after { outline: 2px solid var(--ui-primary, #6945ce); outline-offset: -3px; }
+.customer-collection-card-copy .customer-byline { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 9px; margin: 0; }
+.customer-collection-card-copy .customer-byline span + span { border-inline-start: 1px solid var(--ui-border, #dcd3eb); padding-inline-start: 9px; }
+.customer-collection-card-actions { display: flex; position: relative; z-index: 1; margin-inline-start: auto; gap: 6px; }
+.customer-collection-card-actions .ui-button { display: inline-grid; place-items: center; width: 44px; min-height: 44px; padding: 0; }
+.customer-collection-card-actions .collection-bookmark-icon { fill: currentColor; }
+.customer-collection-library-card .collection-play-feedback { margin: 0; padding-inline: 14px; }
+@media (max-width: 660px) {
+  .customer-collection-grid { grid-template-columns: minmax(0, 1fr); }
+}
 .customer-collection-quiet{min-height:44px;padding:6px 8px;border:0;border-radius:8px;background:transparent;color:#4b309d;font:inherit;font-weight:650;cursor:pointer}
 .customer-collection-quiet:hover:not(:disabled){background:#eee8fa}
 .customer-collection-quiet:focus-visible{outline:2px solid #6945ce;outline-offset:2px}

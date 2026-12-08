@@ -207,6 +207,7 @@ function customerAreaMenu(int $userId): array
 
 function customerAreaNavigation(array $menu, ?string $plan, bool $hasBillingHistory): array
 {
+    $menu['collections']['locked'] = false;
     if (commerceUsesDefaultPlan($plan)) {
         unset($menu['media-storage']);
         if ($hasBillingHistory) {
