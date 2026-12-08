@@ -5,7 +5,8 @@ const PUBLIC_COLLECTION_PAGE_SIZE = 12;
 const PUBLIC_COLLECTION_LEGACY_DATE = '1000-01-01 00:00:00.000000';
 
 function publicCollectionCards(array $scope, ?int $visitorId, ?int $ownerId = null, ?int $collectionId = null,
-    ?string $topic = null, ?array $after = null, bool $popular = false, int $limit = PUBLIC_COLLECTION_PAGE_SIZE + 1): array
+    ?string $topic = null, ?array $after = null, bool $popular = false, int $limit = PUBLIC_COLLECTION_PAGE_SIZE + 1,
+    ?array $collectionIds = null): array
 {
     $filters = ['c.public_token IS NOT NULL'];
     $params = webListingsParams($scope);
@@ -20,6 +21,10 @@ function publicCollectionCards(array $scope, ?int $visitorId, ?int $ownerId = nu
     if ($collectionId !== null) {
         $filters[] = 'c.id = ?';
         $params[] = $collectionId;
+    }
+    if ($collectionIds !== null) {
+        $filters[] = 'c.id IN (' . implode(',', array_fill(0, count($collectionIds), '?')) . ')';
+        array_push($params, ...$collectionIds);
     }
     if ($topic !== null) {
         $filters[] = 'EXISTS (SELECT 1 FROM customer_collection_quotes saved JOIN web_listed q ON q.id = saved.quote_id
@@ -39,7 +44,8 @@ function publicCollectionCards(array $scope, ?int $visitorId, ?int $ownerId = nu
     $where = implode(' AND ', $filters);
     $weeklyCount = $popular ? 'weekly.recent_likes' : '0';
     $order = ($popular ? 'recent_likes DESC, ' : '') . 'c.published_at DESC, c.id DESC';
-    $params[] = $visitorId;
+    $bookmarkVisitorId = ($scope['visitor']['role'] ?? null) === 'customer' ? $visitorId : null;
+    array_push($params, $bookmarkVisitorId, $visitorId, $bookmarkVisitorId);
     return webQuery($scope, webListingsSql($scope) . ",
         selected_collections AS (
             SELECT c.id, c.user_id, c.name, c.description, c.public_token, c.cover_image_id, c.music_enabled,
@@ -47,10 +53,14 @@ function publicCollectionCards(array $scope, ?int $visitorId, ?int $ownerId = nu
             FROM customer_collections c $weeklyJoin WHERE $where ORDER BY $order LIMIT $limit
         )
         SELECT c.*, p.handle AS owner_handle,
+            CASE WHEN p.handle IS NOT NULL AND LOWER(TRIM(u.full_name)) <> LOWER(u.email)
+                THEN u.full_name END AS owner_name,
+            CASE WHEN c.user_id <> ? THEN c.public_token END AS bookmark_token,
             (SELECT COUNT(*) FROM customer_collection_quotes saved JOIN web_listed q ON q.id = saved.quote_id
                 WHERE saved.collection_id = c.id) AS visible_count,
             (SELECT COUNT(*) FROM public_collection_likes likes WHERE likes.collection_id = c.id) AS like_count,
             EXISTS (SELECT 1 FROM public_collection_likes likes WHERE likes.collection_id = c.id AND likes.user_id = ?) AS liked,
+            EXISTS (SELECT 1 FROM customer_collection_bookmarks b WHERE b.collection_id = c.id AND b.user_id = ?) AS bookmarked,
             " . COLLECTION_FIRST_TRACK . " AS first_track
         FROM selected_collections c
         LEFT JOIN users u ON u.id = c.user_id AND u.active
@@ -66,7 +76,9 @@ function publicCollectionCard(array $row): array
         'cover_url' => customerCollectionCover($row, $token), 'url' => $url,
         'start_track' => isset($row['first_track']) ? customerCollectionTrackUrl((int) $row['first_track'], $token) : null,
         'like_url' => $url . '/like', 'liked' => (bool) $row['liked'], 'like_count' => (int) $row['like_count'],
-        'owner_url' => $row['owner_handle'] === null ? null : memberProfilePath($row['owner_handle'])];
+        'owner_url' => $row['owner_handle'] === null ? null : memberProfilePath($row['owner_handle']),
+        'owner_name' => $row['owner_handle'] === null ? null : ($row['owner_name'] ?: '@' . $row['owner_handle']),
+        'bookmark_token' => $row['bookmark_token'], 'bookmarked' => (bool) $row['bookmarked']];
 }
 
 function publicCollectionCursor(string $after): ?array
