@@ -1,6 +1,7 @@
 import { prepareHelpers } from './helpers-ui.js?v=0.21.342-navbar';
 import { quotationNavbarBrand } from './quotation-brand.js?v=835.3';
 import { accountMenu } from './account-menu.js?v=0.21.342-navbar';
+import { lockedFeatureUpgrade, upgradePreview } from './locked-feature-upgrade.js?v=1';
 
 function link(label, href) {
     if (typeof href !== 'string' || !href) throw new Error('Missing Navbar route for ' + label + '.');
@@ -64,15 +65,33 @@ function navbarBadge(value, description, icon) {
     return badge.outerHTML;
 }
 
-async function explainPlan(loader, { label, plan, notice, plan_path }, returnTo) {
+function upgradeAction(id, link, variant, className) {
+    return {
+        id, label: link.label, variant, className, closeOnClick: false,
+        onClick() { location.assign(link.path); },
+    };
+}
+
+function focusUpgradeTitle(dialog) {
+    const title = dialog.querySelector('.ui-modal-title');
+    if (title) title.tabIndex = -1;
+    return title;
+}
+
+async function explainPlan(loader, { id, label, plan, notice, plan_path }, returnTo, icons) {
     const createModal = await loader.get('ui.action.modal');
+    const upgrade = lockedFeatureUpgrade(id);
     const modal = createModal({
         title: label,
-        content: notice,
+        content: upgrade ? upgradePreview(upgrade, icons.createIcon('actions.lock', { size: 14, decorative: true })) : notice,
         workspaceBridge: false,
+        ...(upgrade ? { size: 'lg', className: 'feature-upgrade-dialog', initialFocus: focusUpgradeTitle } : {}),
         actions: [
-            { id: 'close', label: 'Close', variant: 'ghost' },
-            ...(plan_path ? [{ id: 'view-plan', label: `View ${plan}`, variant: 'primary', onClick() { location.assign(plan_path); } }] : []),
+            { id: 'close', label: 'Close', variant: upgrade ? 'secondary' : 'ghost' },
+            ...(upgrade ? [
+                upgradeAction('upgrade-secondary', upgrade.secondary, 'ghost', 'feature-upgrade-secondary'),
+                upgradeAction('view-plan', upgrade.plan, 'primary', 'feature-upgrade-primary'),
+            ] : plan_path ? [upgradeAction('view-plan', { label: `View ${plan}`, path: plan_path }, 'primary')] : []),
         ],
         onClose() {
             modal.destroy();
@@ -136,7 +155,9 @@ export async function mountLibraryNavbar(header, config, openAuth, reportError, 
         for (const [id, entry] of Object.entries(config.customerMenu)) {
             const item = { ...entry, id };
             if (entry.locked) {
-                item.icon = navbarBadge(entry.plan, `Requires ${entry.plan}`, icons.createIcon('actions.lock', { size: 14, decorative: true }));
+                const upgrade = lockedFeatureUpgrade(id);
+                item.icon = navbarBadge(upgrade?.badge ?? entry.plan, upgrade?.requirement ?? `Requires ${entry.plan}`,
+                    icons.createIcon('actions.lock', { size: 14, decorative: true }));
             } else if (id === 'notifications' && config.unread > 0) {
                 item.icon = navbarBadge(unread, `${unread} unread`);
             }
@@ -202,7 +223,7 @@ export async function mountLibraryNavbar(header, config, openAuth, reportError, 
                 } else {
                     await afterMenuCloses(trigger);
                 }
-                if (host.isConnected) await explainPlan(loader, item, mobile ? trigger : null);
+                if (host.isConnected) await explainPlan(loader, item, trigger, icons);
             } catch (error) {
                 reportError(error.message);
             }

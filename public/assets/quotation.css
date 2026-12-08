@@ -629,3 +629,64 @@
     align-items: end;
 }
 .quotation-member-profile [hidden] { display: none; }
+/* Locked-feature previews in the shared Quotes navbar. */
+.feature-upgrade-layout {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    align-items: start;
+    gap: 24px;
+    color: var(--ui-text);
+}
+.feature-upgrade-layout :is(p, h3, h4, figure, blockquote) { margin: 0; }
+.feature-upgrade-layout .feature-upgrade-requirement { display: inline-flex; margin-bottom: 10px; color: var(--ui-accent); }
+.feature-upgrade-heading { font-size: clamp(1.28rem, 4vw, 1.55rem); line-height: 1.2; }
+.feature-upgrade-layout .feature-upgrade-description { margin-top: 6px; color: var(--ui-muted); line-height: 1.45; }
+.feature-upgrade-example {
+    padding: 14px;
+    border-radius: 12px;
+    background: var(--quotes-helper-tint);
+}
+.feature-upgrade-layout .feature-upgrade-example-label {
+    font-size: .68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--ui-accent);
+}
+.feature-upgrade-layout .feature-upgrade-example-title { margin-top: 5px; font-size: 1.35rem; line-height: 1.2; }
+.feature-upgrade-details, .feature-upgrade-credit { font-size: .75rem; color: var(--ui-muted); }
+.feature-upgrade-layout .feature-upgrade-quote {
+    display: grid;
+    gap: 5px;
+    margin-top: 10px;
+    padding: 10px;
+    border-radius: 8px;
+    background: var(--ui-surface, #fff);
+}
+.feature-upgrade-quote-text { font: 1rem/1.3 Georgia, serif; }
+.feature-upgrade-journal {
+    color: #fcf9ff;
+    background: #1a152d;
+}
+.feature-upgrade-layout .feature-upgrade-journal :is(.feature-upgrade-example-label, .feature-upgrade-credit) { color: #e2d7f2; }
+.feature-upgrade-journal .feature-upgrade-quote { background: #302747; }
+.feature-upgrade-layout .feature-upgrade-prompt { color: inherit; font-size: .82rem; font-weight: 700; }
+.feature-upgrade-dialog .ui-dialog-footer-actions { width: 100%; gap: 6px; }
+.feature-upgrade-dialog .ui-modal-footer button { min-height: 44px; }
+.feature-upgrade-dialog .feature-upgrade-secondary:not(:hover) { border-color: transparent; background: transparent; }
+.feature-upgrade-dialog .feature-upgrade-secondary { color: var(--ui-accent); }
+.feature-upgrade-dialog .feature-upgrade-primary { margin-inline-start: auto; }
+@media (max-width: 580px) {
+    .feature-upgrade-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .feature-upgrade-dialog .ui-modal-footer button { padding-inline: 8px; font-size: .875rem; }
+}
+@media (max-width: 640px) {
+    :is(.feature-upgrade-dialog.ui-modal, .feature-upgrade-dialog .ui-modal).is-size-lg {
+        width: calc(100% - 16px);
+        max-height: calc(100dvh - 16px);
+        margin: auto;
+        border: 1px solid var(--ui-border);
+        border-radius: 12px;
+    }
+    .feature-upgrade-dialog .ui-modal-footer { padding-inline: 10px; }
+}
