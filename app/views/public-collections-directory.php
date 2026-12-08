@@ -1,21 +1,8 @@
-<?php
-$activeTopic = $publicCollections['topic'];
-?>
 <div class="wrap page public-collections-page">
     <header class="public-directory-heading">
         <h1 class="page-title">Collections</h1>
         <p>Explore published quote collections from Quotes Library members.</p>
     </header>
-    <?php if ($publicCollections['topics'] !== []): ?>
-        <nav class="public-directory-filters" aria-label="Browse by topic">
-            <ul class="public-collection-topics">
-                <li><a class="ui-button" href="/collections/"<?= $activeTopic === null ? ' aria-current="page"' : '' ?>>All topics</a></li>
-                <?php foreach ($publicCollections['topics'] as $topic): ?>
-                    <li><a class="ui-button" href="<?= webE($topic['url']) ?>"<?= $activeTopic === $topic['id'] ? ' aria-current="page"' : '' ?>><?= webE($topic['label']) ?></a></li>
-                <?php endforeach ?>
-            </ul>
-        </nav>
-    <?php endif ?>
     <?php foreach (['popular' => 'Popular this week', 'recent' => 'Recently published'] as $group => $heading): ?>
         <section class="public-collection-section" aria-labelledby="<?= webE($group) ?>-collections-title">
             <h2 id="<?= webE($group) ?>-collections-title"><?= webE($heading) ?></h2>

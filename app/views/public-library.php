@@ -260,7 +260,7 @@ if ($canonical !== null) {
         'author' => 'Browse quotes by ' . $title . ', organized by source work.',
         'authors' => 'Browse the authors in the Quotes Library and explore their quotes by source work.',
         'member-profile' => $memberProfile['bio'] ?? 'Browse published quote collections by ' . $title . '.',
-        'public-collections' => 'Browse published quote collections by topic, popularity, and recent publication.',
+        'public-collections' => 'Browse popular and recently published quote collections from Quotes Library members.',
         'api-manual' => 'Learn how to create API keys and use the Quotes Library API to retrieve and verify catalog releases.',
         'pricing' => 'Compare Free, Plus, and Pro plans for Quotes Library.',
         'pricing-detail' => 'Explore what comes with ' . $title . ' on Quotes Library.',
@@ -327,7 +327,7 @@ if ($canonical !== null) {
     <?php require __DIR__ . '/quotation-head.php'; ?>
     <?php if (in_array($section, ['collection', 'collection-player', 'member-profile', 'public-collections'], true)): ?>
         <link rel="stylesheet" href="/assets/collection-cover.css?v=1">
-        <link rel="stylesheet" href="/assets/public-collections.css?v=collection-heart">
+        <link rel="stylesheet" href="/assets/public-collections.css?v=directory-no-topics">
     <?php endif ?>
     <?php if ($navbarConfig['search']): ?><link rel="stylesheet" href="/assets/public-search.css?v=3"><?php endif ?>
     <script type="module" src="/assets/library-navbar-start.js?v=collection-bookmarks"></script>
