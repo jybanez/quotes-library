@@ -17,7 +17,6 @@ export async function mountCustomerCollections(root, uiLoader, showError) {
     const picker = root.querySelector('[data-collection-picker]');
     const create = root.querySelector('[data-collection-create]');
     const saved = root.querySelector('[data-collection-saved]');
-    const count = root.querySelector('[data-collection-count]');
     const visibility = root.querySelector('[data-collection-visibility]');
     const status = root.querySelector('[data-collection-status]');
     const undo = root.querySelector('[data-collection-undo]');
@@ -480,7 +479,6 @@ export async function mountCustomerCollections(root, uiLoader, showError) {
             const result = await request({ intent, values });
             gripMenus.forEach(menu => menu.destroy());
             saved.innerHTML = result.saved_html;
-            count.textContent = result.count_label;
             undo.hidden = !result.can_undo;
             enableQuoteControls();
             renderEmpty();
