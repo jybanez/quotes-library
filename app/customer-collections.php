@@ -163,10 +163,13 @@ function customerCollection(int $userId, int $id, bool $lock = false): array
     return $row;
 }
 
-function publicCustomerCollection(array $scope, string $token, int $page, ?int $visitorId = null): array
+function publicCustomerCollection(array $scope, string $token, int $page, ?int $visitorId = null, bool $canBookmark = false): array
 {
-    return transaction(function () use ($scope, $token, $page, $visitorId): array {
+    return transaction(function () use ($scope, $token, $page, $visitorId, $canBookmark): array {
         $collection = publishedCustomerCollection($token);
+        $bookmarkToken = $canBookmark && $visitorId !== (int) $collection['user_id'] ? $token : null;
+        $bookmarked = $bookmarkToken !== null && (bool) query('SELECT 1 FROM customer_collection_bookmarks
+            WHERE user_id = ? AND collection_id = ?', [$visitorId, $collection['id']])->fetchColumn();
         $offset = ($page - 1) * 20;
         $rows = query(webListingsSql($scope) . " SELECT q.id, q.exact_text, q.author
             FROM customer_collection_quotes saved JOIN web_listed q ON q.id = saved.quote_id
@@ -176,6 +179,7 @@ function publicCustomerCollection(array $scope, string $token, int $page, ?int $
             'rows' => array_slice($rows, 0, 20), 'next' => count($rows) > 20,
             'cover_url' => customerCollectionCover($collection, $token),
             'start_track' => customerCollectionStartTrack((int) $collection['id'], $token),
+            'bookmark_token' => $bookmarkToken, 'bookmarked' => $bookmarked,
             'like_url' => customerCollectionPublicPath($token) . '/like']
             + publicCollectionLikeState((int) $collection['id'], $visitorId);
     });
@@ -183,7 +187,7 @@ function publicCustomerCollection(array $scope, string $token, int $page, ?int $
 
 function publishedCustomerCollection(string $token): array
 {
-    $collection = query('SELECT id, name, description, cover_image_id FROM customer_collections WHERE public_token = ?', [$token])->fetch();
+    $collection = query('SELECT id, user_id, name, description, cover_image_id FROM customer_collections WHERE public_token = ?', [$token])->fetch();
     if (!$collection) {
         throw new InputError('Collection not found.', 404);
     }

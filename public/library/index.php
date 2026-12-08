@@ -209,7 +209,7 @@ try {
         } else {
             $page = min(1000, positiveId($_GET['page'] ?? 1));
             $collection = publicCustomerCollection($scope, $match['token'], $page,
-                $visitor === null ? null : (int) $visitor['id']);
+                $visitor === null ? null : (int) $visitor['id'], ($visitor['role'] ?? null) === 'customer');
             $collectionPath = customerCollectionPublicPath($match['token']);
         }
         header('Content-Type: text/html; charset=UTF-8');

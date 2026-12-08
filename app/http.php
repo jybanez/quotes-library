@@ -180,7 +180,7 @@ function dispatch(string $action, ?array $user): never
     $method = $_SERVER['REQUEST_METHOD'];
     $readActions = ['queue', 'candidate', 'references', 'batches', 'batch', 'publishing-options', 'publisher-preview',
         'catalog-list', 'catalog-artifact', 'catalog-feed', 'key-list', 'website-list', 'account-avatar', 'reflection-reports',
-        'quote-collection-list', 'quote-image-editor', 'customer-quote-cards', 'customer-image-list', 'customer-image-file',
+        'quote-collection-list', 'customer-collection-bookmarks', 'quote-image-editor', 'customer-quote-cards', 'customer-image-list', 'customer-image-file',
         'customer-music-list', 'customer-music-file', 'customer-media-storage', 'customer-media-files', 'account-public-profile',
         'customer-font-file', 'customer-font-google-catalog', 'customer-font-google-preview', 'account-public-handle-check'];
     $writeActions = ['login', 'register', 'logout', 'account-update', 'password-change', 'import-preview', 'import-commit', 'create', 'review', 'editorial', 'territory-rights',
@@ -191,7 +191,7 @@ function dispatch(string $action, ?array $user): never
     if (!in_array($action, [...$readActions, ...$writeActions], true)) {
         throw new InputError('Unknown action.', 404);
     }
-    $readWrite = in_array($action, ['account-public-profile', 'customer-quote-cards'], true);
+    $readWrite = in_array($action, ['account-public-profile', 'customer-collection-bookmarks', 'customer-quote-cards'], true);
     $read = in_array($action, $readActions, true) && (!$readWrite || $method === 'GET');
     $allowedMethods = match (true) {
         $readWrite => ['GET', 'POST'],
@@ -279,6 +279,10 @@ function dispatch(string $action, ?array $user): never
             'customer-font-google-preview' => serveGoogleFontPreview($_GET),
             'customer-font-google-import' => reply(importGoogleFont($customerId, $_POST), 201),
         };
+    }
+    if ($action === 'customer-collection-bookmarks') {
+        require_once __DIR__ . '/customer-collection-bookmarks.php';
+        customerCollectionBookmarksRequest($user, $method);
     }
     if ($action === 'customer-quote-cards') {
         require_once __DIR__ . '/customer-quote-cards.php';
