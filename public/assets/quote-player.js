@@ -493,7 +493,8 @@ export function bindQuotePlayer(host, scope) {
                 await navigator.share({ title: 'Wizaya Quotes', url: button.dataset.shareUrl });
             } catch (error) {
                 if (error.name !== 'AbortError') {
-                    showInteractionError(status, 'Could not share this quote.', error);
+                    showInteractionError(status, button.dataset.shareKind === 'collection'
+                        ? 'Could not share this collection.' : 'Could not share this quote.', error);
                 }
             } finally {
                 button.removeAttribute('aria-busy');

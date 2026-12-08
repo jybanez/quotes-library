@@ -845,6 +845,10 @@ export async function mountCustomerCollections(root, uiLoader, showError) {
     const createDropdown = await uiLoader.get('ui.dropdown');
     const toaster = createToast({ position: 'top-right', max: 2, workspaceBridge: false });
     editName();
+    if (location.hash === '#edit-collection') {
+        const edit = root.querySelector('[data-collection-rename] .ui-inline-view');
+        edit?.click();
+    }
     enableQuoteControls();
     bindCollectionOrdering(saved, (grip, placement, target) => moveQuote(grip, placement, target?.dataset.savedQuote));
     picker.disabled = false;

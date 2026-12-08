@@ -7,7 +7,7 @@ import { mountLibraryNavbar } from './library-navbar.js?v=saved-cards';
 import { mountReflectionReports } from './reflection-reports.js?v=1';
 import { mountNotificationTimeline } from './customer-area.js?v=5';
 import { mountMyReflections } from './quote-engagement.js?v=0.21.342-navbar';
-import { mountCustomerCollections } from './customer-collections.js?v=saved-cards';
+import { mountCustomerCollections } from './customer-collections.js?v=collection-bookmarks';
 import { mountAdminEditors } from './admin-area.js?v=0.21.342-navbar';
 
 const find = selector => document.querySelector(selector);
@@ -15,7 +15,7 @@ let csrf = find('meta[name="csrf-token"]').content;
 const header = find('#navbar');
 
 window.addEventListener('pageshow', event => {
-    if (event.persisted && find('.customer-notification-total, [data-customer-media]')) location.reload();
+    if (event.persisted && find('.customer-notification-total, [data-customer-media], [data-customer-collection-bookmarks]')) location.reload();
 });
 
 async function request(action, { params = {}, body } = {}) {
@@ -93,7 +93,12 @@ async function start() {
         const reflections = find('[data-my-reflections]');
         if (reflections) mountMyReflections(reflections.closest('.customer-content'));
         const collections = find('[data-customer-collections]');
-        if (collections) await mountCustomerCollections(collections, uiLoader, showError);
+        const bookmarks = find('[data-customer-collection-bookmarks]');
+        if (bookmarks) {
+            const { mountCollectionBookmarks } = await import('./collection-bookmarks.js?v=1');
+            mountCollectionBookmarks(bookmarks, uiLoader, showError);
+        }
+        if (collections && !find('[data-collection-create-upgrade]')) await mountCustomerCollections(collections, uiLoader, showError);
         const savedCards = find('[data-saved-quote-cards]');
         if (savedCards) {
             const { mountSavedQuoteCards } = await import('./saved-quote-cards.js?v=1');

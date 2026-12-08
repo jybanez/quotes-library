@@ -80,4 +80,7 @@
     font-size: .875rem;
 }
 .public-collection-like [aria-pressed="true"] { color: var(--deep); background: var(--pale); }
+.public-collection-like [data-collection-bookmark][aria-pressed="true"] svg { fill: currentColor; }
+.public-collection-like button { min-height: 44px; }
+.public-collection-like .status { flex-basis: 100%; margin: 0; }
 .public-collection-like .status:empty { display: none; }
