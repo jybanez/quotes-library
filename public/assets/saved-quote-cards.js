@@ -54,7 +54,16 @@ export function mountSavedQuoteCards(root, loader) {
         thumb.hidden = true;
         thumb.setAttribute('aria-hidden', 'true');
         const previewStatus = element('p', 'Loading preview…', 'saved-card-preview-status');
-        preview.append(thumb, previewStatus);
+        previewStatus.setAttribute('role', 'status');
+        const retry = element('button', 'Retry preview', 'ui-button');
+        retry.type = 'button';
+        retry.hidden = true;
+        retry.addEventListener('click', () => {
+            if (retry.getAttribute('aria-disabled') === 'true') return;
+            if (message.textContent === previewStatus.textContent) message.textContent = '';
+            queuePreview();
+        });
+        preview.append(thumb, previewStatus, retry);
         const heading = element('h2', card.name);
         const edited = element('p', '', 'saved-card-date');
         const time = element('time');
@@ -74,6 +83,8 @@ export function mountSavedQuoteCards(root, loader) {
 
         function queuePreview() {
             const current = ++revision;
+            if (!previewStatus.hidden) previewStatus.textContent = 'Loading preview…';
+            retry.setAttribute('aria-disabled', 'true');
             thumbnailQueue = thumbnailQueue.then(async () => {
                 if (!article.isConnected || current !== revision) return;
                 try {
@@ -86,6 +97,8 @@ export function mountSavedQuoteCards(root, loader) {
                         thumb.getContext('2d').drawImage(canvas, 0, 0, thumb.width, thumb.height);
                         thumb.hidden = false;
                         previewStatus.hidden = true;
+                        if (document.activeElement === retry) edit.focus();
+                        retry.hidden = true;
                         showMissing([...missing]);
                     }
                     canvas.width = canvas.height = 1;
@@ -94,6 +107,8 @@ export function mountSavedQuoteCards(root, loader) {
                         thumb.hidden = true;
                         previewStatus.hidden = false;
                         previewStatus.textContent = error.message;
+                        retry.hidden = false;
+                        retry.removeAttribute('aria-disabled');
                     }
                 }
             });
@@ -103,6 +118,7 @@ export function mountSavedQuoteCards(root, loader) {
         function update(next) {
             card = next;
             heading.textContent = card.name;
+            retry.setAttribute('aria-label', 'Retry preview · ' + card.name);
             time.dateTime = card.updatedAt;
             const timestamp = new Date(card.updatedAt);
             time.textContent = Number.isNaN(timestamp.valueOf()) ? 'date unavailable' : date.format(timestamp);

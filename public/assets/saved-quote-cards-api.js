@@ -51,7 +51,11 @@ export async function resolveCardImages(quote, design, unavailable, defaults = {
         const id = design[field];
         if (!id) return fallback();
         if (!unavailable.includes(field)) {
-            try { return await loadImage(customerImageUrl(id)); } catch { /* Report the missing reference with the preview. */ }
+            try {
+                return await loadImage(customerImageUrl(id));
+            } catch (cause) {
+                throw new Error(`Could not load the saved ${labels[field]}. Try again.`, { cause });
+            }
         }
         missing.add(field);
         return fallback();
