@@ -1,3 +1,4 @@
+import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgrade.js?v=2';
 import { prepareHelpers } from './helpers-ui.js?v=0.21.342-navbar';
 import { quoteImageRegions, renderQuoteImage } from './quote-image-canvas.js?v=7';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
@@ -702,8 +703,9 @@ export async function openQuoteImageEditor(trigger) {
         if (!response.ok) {
             if (response.status !== 403 || quote.error !== unlockMessage) throw new Error(quote.error || 'The image editor could not open.');
             modal = createModal({
-                title: 'Create Quote Card', content: unlockMessage, workspaceBridge: false,
-                actions: [{ id: 'close', label: 'Close', autoFocus: true }], onClose: close,
+                title: 'Create Quote Card',
+                ...upgradeModalOptions(lockedFeatureUpgrade('quote-cards'), await loader.get('ui.icons')),
+                onClose: close,
             });
         } else {
             const [categoryImage, appIcon, library, { createIcon }, alert] = await Promise.all([

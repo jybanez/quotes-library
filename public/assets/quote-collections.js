@@ -1,3 +1,4 @@
+import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgrade.js?v=2';
 import { prepareHelpers } from './helpers-ui.js?v=0.21.342-navbar';
 import { el } from './office-form.js';
 
@@ -38,8 +39,9 @@ export async function openQuoteCollectionPicker(trigger) {
         const createModal = await loader.get('ui.action.modal');
         if (trigger.hasAttribute('data-collections-locked')) {
             modal = createModal({
-                title: 'Save to collection', content: 'Collections requires the Plus plan.',
-                workspaceBridge: false, actions: [{ id: 'close', label: 'Close', autoFocus: true }], onClose: close,
+                title: 'Save to collection',
+                ...upgradeModalOptions(lockedFeatureUpgrade('collections'), await loader.get('ui.icons')),
+                onClose: close,
             });
         } else {
             const quote_id = trigger.dataset.quoteSave;

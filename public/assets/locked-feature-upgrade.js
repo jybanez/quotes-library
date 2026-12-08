@@ -14,6 +14,19 @@ const upgrades = {
             credit: 'Sample quote',
         },
     },
+    'quote-cards': {
+        requirement: 'Pro only',
+        heading: 'Make a quote card worth sharing',
+        description: 'Choose a background, style the quote and attribution, and add your branding. Download the finished card as a PNG, copy it, or share it.',
+        plan: { label: 'View Pro', path: '/pricing/pro/' },
+        secondary: { label: 'Compare plans', path: '/pricing/' },
+        preview: {
+            label: 'Example quote card',
+            brand: 'Studio North',
+            quote: '“For there is nothing which men love but the good.”',
+            credit: 'Diotima · Plato’s Symposium',
+        },
+    },
     'api-keys': {
         badge: 'Pro',
         requirement: 'Pro only',
@@ -41,7 +54,7 @@ function element(tag, className, text) {
     return node;
 }
 
-export function upgradePreview(upgrade, lockIcon) {
+function upgradePreview(upgrade, lockIcon) {
     const content = element('div', 'feature-upgrade-layout');
     const intro = element('div', 'feature-upgrade-intro');
     const requirement = element('p', 'quotes-nav-badge feature-upgrade-requirement');
@@ -53,7 +66,7 @@ export function upgradePreview(upgrade, lockIcon) {
     );
 
     const { preview } = upgrade;
-    const example = element('div', 'feature-upgrade-example' + (preview.prompt ? ' feature-upgrade-journal' : ''));
+    const example = element('div', 'feature-upgrade-example' + (preview.prompt ? ' feature-upgrade-journal' : preview.brand ? ' feature-upgrade-card' : ''));
     example.append(element('p', 'feature-upgrade-example-label', preview.label));
     if (preview.title) {
         example.append(
@@ -62,6 +75,7 @@ export function upgradePreview(upgrade, lockIcon) {
         );
     }
     const quote = element('figure', 'feature-upgrade-quote');
+    if (preview.brand) quote.append(element('p', 'feature-upgrade-prompt', preview.brand));
     if (preview.prompt) quote.append(element('p', 'feature-upgrade-prompt', preview.prompt));
     quote.append(
         element('blockquote', 'feature-upgrade-quote-text', preview.quote),
@@ -70,4 +84,30 @@ export function upgradePreview(upgrade, lockIcon) {
     example.append(quote);
     content.append(intro, example);
     return content;
+}
+
+function upgradeAction(id, link, variant, className) {
+    return {
+        id, label: link.label, variant, className, closeOnClick: false,
+        onClick() { location.assign(link.path); },
+    };
+}
+
+export function upgradeModalOptions(upgrade, icons) {
+    return {
+        content: upgradePreview(upgrade, icons.createIcon('actions.lock', { size: 14, decorative: true })),
+        workspaceBridge: false,
+        size: 'lg',
+        className: 'feature-upgrade-dialog',
+        initialFocus(dialog) {
+            const title = dialog.querySelector('.ui-modal-title');
+            if (title) title.tabIndex = -1;
+            return title;
+        },
+        actions: [
+            { id: 'close', label: 'Close', variant: 'secondary' },
+            upgradeAction('upgrade-secondary', upgrade.secondary, 'ghost', 'feature-upgrade-secondary'),
+            upgradeAction('view-plan', upgrade.plan, 'primary', 'feature-upgrade-primary'),
+        ],
+    };
 }

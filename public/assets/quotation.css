@@ -629,7 +629,7 @@
     align-items: end;
 }
 .quotation-member-profile [hidden] { display: none; }
-/* Locked-feature previews in the shared Quotes navbar. */
+/* Locked-feature previews in Quotes Library. */
 .feature-upgrade-layout {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -670,6 +670,14 @@
 }
 .feature-upgrade-layout .feature-upgrade-journal :is(.feature-upgrade-example-label, .feature-upgrade-credit) { color: #e2d7f2; }
 .feature-upgrade-journal .feature-upgrade-quote { background: #302747; }
+.feature-upgrade-layout .feature-upgrade-card .feature-upgrade-quote {
+    color: #fff;
+    background: linear-gradient(140deg, #271d41, #543155);
+    padding: 16px;
+    gap: 12px;
+}
+.feature-upgrade-card .feature-upgrade-quote-text { font-size: 1.25rem; }
+.feature-upgrade-card .feature-upgrade-credit { color: #f0e5f4; }
 .feature-upgrade-layout .feature-upgrade-prompt { color: inherit; font-size: .82rem; font-weight: 700; }
 .feature-upgrade-dialog .ui-dialog-footer-actions { width: 100%; gap: 6px; }
 .feature-upgrade-dialog .ui-modal-footer button { min-height: 44px; }

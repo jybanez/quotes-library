@@ -1,7 +1,7 @@
 import { prepareHelpers } from './helpers-ui.js?v=0.21.342-navbar';
 import { quotationNavbarBrand } from './quotation-brand.js?v=835.3';
 import { accountMenu } from './account-menu.js?v=0.21.342-navbar';
-import { lockedFeatureUpgrade, upgradePreview } from './locked-feature-upgrade.js?v=1';
+import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgrade.js?v=2';
 
 function link(label, href) {
     if (typeof href !== 'string' || !href) throw new Error('Missing Navbar route for ' + label + '.');
@@ -65,34 +65,22 @@ function navbarBadge(value, description, icon) {
     return badge.outerHTML;
 }
 
-function upgradeAction(id, link, variant, className) {
-    return {
-        id, label: link.label, variant, className, closeOnClick: false,
-        onClick() { location.assign(link.path); },
-    };
-}
-
-function focusUpgradeTitle(dialog) {
-    const title = dialog.querySelector('.ui-modal-title');
-    if (title) title.tabIndex = -1;
-    return title;
-}
-
 async function explainPlan(loader, { id, label, plan, notice, plan_path }, returnTo, icons) {
     const createModal = await loader.get('ui.action.modal');
     const upgrade = lockedFeatureUpgrade(id);
     const modal = createModal({
         title: label,
-        content: upgrade ? upgradePreview(upgrade, icons.createIcon('actions.lock', { size: 14, decorative: true })) : notice,
-        workspaceBridge: false,
-        ...(upgrade ? { size: 'lg', className: 'feature-upgrade-dialog', initialFocus: focusUpgradeTitle } : {}),
-        actions: [
-            { id: 'close', label: 'Close', variant: upgrade ? 'secondary' : 'ghost' },
-            ...(upgrade ? [
-                upgradeAction('upgrade-secondary', upgrade.secondary, 'ghost', 'feature-upgrade-secondary'),
-                upgradeAction('view-plan', upgrade.plan, 'primary', 'feature-upgrade-primary'),
-            ] : plan_path ? [upgradeAction('view-plan', { label: `View ${plan}`, path: plan_path }, 'primary')] : []),
-        ],
+        ...(upgrade ? upgradeModalOptions(upgrade, icons) : {
+            content: notice,
+            workspaceBridge: false,
+            actions: [
+                { id: 'close', label: 'Close', variant: 'ghost' },
+                ...(plan_path ? [{
+                    id: 'view-plan', label: `View ${plan}`, variant: 'primary', closeOnClick: false,
+                    onClick() { location.assign(plan_path); },
+                }] : []),
+            ],
+        }),
         onClose() {
             modal.destroy();
             if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
