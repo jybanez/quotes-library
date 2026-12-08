@@ -35,7 +35,7 @@ main.addEventListener('click', async event => {
 
 try {
     const config = JSON.parse(navbar.dataset.libraryNavbar);
-    const { mountLibraryNavbar } = await import('./library-navbar.js?v=0.21.342-navbar');
+    const { mountLibraryNavbar } = await import('./library-navbar.js?v=1591-feature-upgrades');
     let openAuth;
     let navbarInstance = await mountLibraryNavbar(navbar, config, (...args) => openAuth?.(...args), reportError);
     new ResizeObserver(() => {
