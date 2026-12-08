@@ -15,7 +15,15 @@ $count = (int) $card['count'];
             <span><?= webE(number_format($count)) ?> <?= $count === 1 ? 'quote' : 'quotes' ?></span>
         </div>
         <div class="public-directory-likes" data-collection-like="<?= webE($card['like_url']) ?>">
-            <?php $collectionLike = $card; require __DIR__ . '/public-collection-heart.php'; ?>
+            <div class="public-directory-reactions">
+                <?php if ($card['start_track'] !== null): ?>
+                    <span class="public-directory-music" title="Background music">
+                        <span class="sr">Background music</span>
+                        <?php $playbackIcon = 'music'; require __DIR__ . '/quote-playback-icon.php'; ?>
+                    </span>
+                <?php endif ?>
+                <?php $collectionLike = $card; require __DIR__ . '/public-collection-heart.php'; ?>
+            </div>
             <p class="status" role="status" data-collection-like-status></p>
         </div>
     </div>

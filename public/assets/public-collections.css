@@ -24,14 +24,12 @@
 }
 .public-collection-section { margin-block: 1.75rem; }
 .public-collection-section h2 { margin-block: 0 .75rem; }
-.public-collection-cards, .public-collection-topics { list-style: none; padding: 0; margin: 0; }
+.public-collection-cards { list-style: none; padding: 0; margin: 0; }
 .public-collection-cards {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
     gap: .75rem;
 }
-.public-collection-topics { display: flex; flex-wrap: wrap; gap: .5rem; }
-.public-collection-topics [aria-current] { background: var(--pale); color: var(--deep); }
 .public-collection-card {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -88,9 +86,6 @@
 #main:has(> .public-collections-page) { background: var(--quotes-helper-tint, #f1ebfc); }
 .public-directory-heading h1 { margin: 0; }
 .public-directory-heading p { margin: .2rem 0 0; font-size: clamp(1rem, 1.6vw, 1.25rem); }
-.public-directory-filters { margin-block: 1rem 2rem; }
-.public-directory-filters .ui-button { min-height: 44px; border-radius: 999px; padding-inline: 1rem; }
-.public-directory-filters [aria-current="page"] { background: var(--ui-accent); border-color: var(--ui-accent); color: #fff; }
 .public-collections-page .public-collection-section > h2 { font-size: clamp(1.5rem, 3vw, 2.15rem); }
 .public-directory-cards {
     display: grid;
@@ -162,6 +157,8 @@
 .public-directory-owner { position: relative; z-index: 2; color: inherit; text-underline-offset: .16em; }
 .public-directory-owner + span { border-inline-start: 1px solid currentColor; padding-inline-start: .65rem; }
 .public-directory-likes { display: contents; }
+.public-directory-reactions { display: flex; align-items: center; gap: .5rem; }
+.public-directory-music { display: inline-flex; }
 .public-collection-heart {
     display: inline-flex;
     align-items: center;
@@ -182,6 +179,4 @@ button.public-collection-heart { padding-inline: .35rem; }
 .public-directory-likes .status:empty { display: none; }
 @media (max-width: 640px) {
     .public-directory-cards { grid-template-columns: minmax(0, 1fr); }
-    .public-directory-filters { margin-block-end: 1.5rem; }
-    .public-directory-filters .ui-button { padding-inline: .75rem; font-size: .875rem; }
 }
