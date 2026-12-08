@@ -1,11 +1,7 @@
 <?php if (isset($collectionLike['like_url'])): ?>
     <div class="public-collection-like" data-collection-like="<?= webE($collectionLike['like_url']) ?>">
-        <?php if (($visitor['role'] ?? null) === 'customer'): ?>
-            <button class="ui-button ui-button-borderless" type="button" data-collection-like-button
-                aria-pressed="<?= $collectionLike['liked'] ? 'true' : 'false' ?>">Like collection</button>
-        <?php endif ?>
-        <span data-collection-like-count><?= webE(number_format((int) $collectionLike['like_count'])) ?> <?= (int) $collectionLike['like_count'] === 1 ? 'like' : 'likes' ?></span>
         <?php if (!empty($collectionDetailActions)): ?>
+            <?php require __DIR__ . '/public-collection-heart.php'; ?>
             <button class="ui-button ui-button-borderless" type="button" data-share-kind="collection"
                 data-share-url="<?= webE($scope['origin'] . $collectionPath) ?>">Share</button>
             <p class="status share-status" role="alert"></p>
@@ -21,6 +17,12 @@
                     <?php require __DIR__ . '/collection-bookmark-icon.php'; ?> Bookmark
                 </button>
             <?php endif ?>
+        <?php else: ?>
+            <?php if (($visitor['role'] ?? null) === 'customer'): ?>
+                <button class="ui-button ui-button-borderless" type="button" data-collection-like-button
+                    aria-pressed="<?= $collectionLike['liked'] ? 'true' : 'false' ?>">Like collection</button>
+            <?php endif ?>
+            <span data-collection-like-count><?= webE(number_format((int) $collectionLike['like_count'])) ?> <?= (int) $collectionLike['like_count'] === 1 ? 'like' : 'likes' ?></span>
         <?php endif ?>
         <span class="status" role="status" data-collection-like-status></span>
     </div>
