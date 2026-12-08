@@ -1,7 +1,7 @@
 import { el } from './office-form.js';
 import { bindCollectionOrdering } from './collection-ordering.js?v=3';
-import { uploadAccountTrack } from './fullscreen-music.js?v=18';
-import { imagePickerFields, mountImagePicker, openImageLibrary } from './customer-image-library.js?v=8';
+import { uploadAccountTrack } from './fullscreen-music.js?v=0.21.341-navbar';
+import { imagePickerFields, mountImagePicker, openImageLibrary } from './customer-image-library.js?v=0.21.341-navbar';
 
 import { imageSourceButtons, mountDriveImagePicker } from './drive-image-picker.js?v=1';
 

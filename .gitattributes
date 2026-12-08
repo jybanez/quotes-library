@@ -1,0 +1,3 @@
+# Keep the vendored Helper standalone assets byte-for-byte on Windows.
+public/assets/helpers/helpers.ui.bundle.min.js -text
+public/assets/helpers/helpers.ui.bundle.min.css -text

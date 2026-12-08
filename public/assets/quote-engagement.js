@@ -1,4 +1,4 @@
-import { prepareHelpers } from './helpers-ui.js?v=535.2';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.341-navbar';
 
 async function changeQuoteEngagement(endpoint, action, reflection, version, reflectionId, requestId) {
     const body = new FormData();
