@@ -225,7 +225,7 @@ function e(string $value): string
     <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.342" data-ui-bundle="ui">
     <link rel="stylesheet" href="/assets/office.css?v=543">
     <?php require __DIR__ . '/../app/views/quotation-head.php'; ?>
-    <link rel="stylesheet" href="/assets/customer-area.css?v=quote-cards-pagination">
+    <link rel="stylesheet" href="/assets/customer-area.css?v=collection-editor-layout">
     <?php if (($customerSection ?? null) === 'collections'): ?>
         <link rel="stylesheet" href="/assets/collection-cover.css?v=1">
     <?php endif ?>
@@ -240,7 +240,7 @@ function e(string $value): string
         <script type="module" src="/assets/collection-slideshow.js?v=0.21.342-navbar"></script>
     <?php endif ?>
     <?php if ($customerSection === 'media-storage'): ?><link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1"><?php endif ?>
-    <script type="module" src="/assets/office.js?v=collection-bookmarks"></script>
+    <script type="module" src="/assets/office.js?v=collection-editor-layout"></script>
 </head>
 <body data-access="<?= !$user ? 'guest' : e($user['role']) ?>"
     <?php if ($user): ?>data-account-name="<?= e($user['full_name'] ?? '') ?>" data-account-email="<?= e($user['email']) ?>"

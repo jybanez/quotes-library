@@ -13,15 +13,13 @@ $driveCover = $collection !== null && driveMusicImportConfigForUser($user ?? nul
         <header class="customer-heading customer-collection-heading customer-collection-detail-heading collection-cover collection-cover-heading">
             <?php $coverUrl = $collection['cover_url'] ?? null; require __DIR__ . '/collection-cover.php'; ?>
             <div class="customer-collection-heading-copy">
+                <?php $visibility = $collection['visibility'] ?? 'private'; ?>
+                <span class="customer-count" data-collection-visibility="<?= e($visibility) ?>"><?= $visibility === 'public' ? 'Published' : 'Unpublished' ?></span>
                 <div class="customer-collection-title">
                     <h1 data-collection-title><?= e($collection['name']) ?></h1>
                     <div data-collection-rename></div>
                 </div>
-                <div class="customer-collection-meta">
-                    <?php $visibility = $collection['visibility'] ?? 'private'; ?>
-                    <span class="customer-count" data-collection-visibility="<?= e($visibility) ?>"><?= $visibility === 'public' ? 'Published' : 'Unpublished' ?></span>
-                    <p class="customer-byline" data-collection-count aria-live="polite"><?= e(collectionQuoteCount((int) $collection['quote_count'])) ?></p>
-                </div>
+                <p class="customer-collection-description" data-collection-description<?= ($collection['description'] ?? '') === '' ? ' hidden' : '' ?>><?= e($collection['description'] ?? '') ?></p>
             </div>
             <div class="customer-collection-actions">
                 <?php
@@ -39,12 +37,12 @@ $driveCover = $collection !== null && driveMusicImportConfigForUser($user ?? nul
             </div>
             <p class="form-error collection-play-feedback" role="status" data-collection-play-feedback></p>
         </header>
-        <p class="customer-collection-description" data-collection-description<?= ($collection['description'] ?? '') === '' ? ' hidden' : '' ?>><?= e($collection['description'] ?? '') ?></p>
         <div class="customer-collection-feedback">
             <p role="status" data-collection-status></p>
             <button class="customer-collection-quiet" type="button" data-collection-undo hidden>Undo</button>
         </div>
-        <section class="customer-collections-section" aria-label="Saved quotes">
+        <section class="customer-collections-section" aria-labelledby="collection-saved-heading">
+            <h2 id="collection-saved-heading">Saved quotes</h2>
             <div data-collection-saved><?php require __DIR__ . '/customer-collection-saved.php'; ?></div>
         </section>
     <?php else: ?>
