@@ -225,7 +225,7 @@ function e(string $value): string
     <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.342" data-ui-bundle="ui">
     <link rel="stylesheet" href="/assets/office.css?v=543">
     <?php require __DIR__ . '/../app/views/quotation-head.php'; ?>
-    <link rel="stylesheet" href="/assets/customer-area.css?v=collection-editor-layout">
+    <link rel="stylesheet" href="/assets/customer-area.css?v=collection-editor-cover-and-add">
     <?php if (($customerSection ?? null) === 'collections'): ?>
         <link rel="stylesheet" href="/assets/collection-cover.css?v=1">
     <?php endif ?>
