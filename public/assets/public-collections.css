@@ -84,3 +84,103 @@
 .public-collection-like button { min-height: 44px; }
 .public-collection-like .status { flex-basis: 100%; margin: 0; }
 .public-collection-like .status:empty { display: none; }
+
+#main:has(> .public-collections-page) { background: var(--quotes-helper-tint, #f1ebfc); }
+.public-directory-heading h1 { margin: 0; }
+.public-directory-heading p { margin: .2rem 0 0; font-size: clamp(1rem, 1.6vw, 1.25rem); }
+.public-directory-filters { margin-block: 1rem 2rem; }
+.public-directory-filters .ui-button { min-height: 44px; border-radius: 999px; padding-inline: 1rem; }
+.public-directory-filters [aria-current="page"] { background: var(--ui-accent); border-color: var(--ui-accent); color: #fff; }
+.public-collections-page .public-collection-section > h2 { font-size: clamp(1.5rem, 3vw, 2.15rem); }
+.public-directory-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.public-directory-card {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    align-content: center;
+    min-height: 8rem;
+    border: 1px solid var(--ui-border);
+    border-radius: .85rem;
+    overflow: hidden;
+    background: var(--ui-bg-soft, #fff);
+}
+.public-directory-card.has-cover {
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: clamp(12.5rem, 18vw, 16rem);
+    background: #101529;
+    color: #fff;
+}
+.public-directory-card.has-cover::before {
+    content: '';
+    grid-row: 1;
+    align-self: end;
+    z-index: -1;
+    height: min(100%, 5rem);
+    background: linear-gradient(to bottom, transparent, #101529cf);
+}
+.public-directory-cover {
+    position: absolute;
+    z-index: -2;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.public-directory-card-copy {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: .75rem;
+    padding: .4rem clamp(.85rem, 2vw, 1.4rem) .65rem;
+    overflow-wrap: anywhere;
+}
+.public-directory-card.has-cover .public-directory-card-copy {
+    grid-row: 2;
+    background: linear-gradient(to bottom, #101529cf, #101529);
+    text-shadow: 0 1px 4px #101529;
+}
+.public-directory-card-copy h3 {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: clamp(1.25rem, 2.3vw, 1.85rem);
+    line-height: 1.18;
+}
+.public-directory-card-link { color: inherit; text-decoration: none; }
+.public-directory-card-link::after { content: ''; position: absolute; z-index: 1; inset: 0; border-radius: .85rem; }
+.public-directory-card-link:hover { color: inherit; text-decoration: underline; text-underline-offset: .16em; }
+.public-directory-card-link:focus-visible { outline: none; }
+.public-directory-card-link:focus-visible::after { outline: 3px solid var(--ui-focus); outline-offset: -5px; }
+.public-directory-card.has-cover .public-directory-card-link:focus-visible::after { outline-color: #fff; }
+.public-directory-card-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: .2rem .65rem; font-weight: 600; }
+.public-directory-owner { position: relative; z-index: 2; color: inherit; text-underline-offset: .16em; }
+.public-directory-owner + span { border-inline-start: 1px solid currentColor; padding-inline-start: .65rem; }
+.public-directory-likes { display: contents; }
+.public-directory-heart {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .35rem;
+    min-height: 44px;
+    min-width: 44px;
+    color: inherit;
+    font-weight: 650;
+}
+.public-directory-heart:is(button) { position: relative; z-index: 2; padding-inline: .35rem; }
+.public-directory-card.has-cover :is(.public-directory-owner, button.public-directory-heart) { color: #fff; }
+.public-directory-card.has-cover button.public-directory-heart:hover { background: #ffffff24; }
+.public-directory-card.has-cover :is(.public-directory-owner, button.public-directory-heart):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.public-directory-heart[aria-pressed="true"] svg { fill: currentColor; }
+.public-directory-likes .status { grid-column: 1 / -1; margin: 0; color: inherit; }
+.public-directory-likes .status:empty { display: none; }
+@media (max-width: 640px) {
+    .public-directory-cards { grid-template-columns: minmax(0, 1fr); }
+    .public-directory-filters { margin-block-end: 1.5rem; }
+    .public-directory-filters .ui-button { padding-inline: .75rem; font-size: .875rem; }
+}

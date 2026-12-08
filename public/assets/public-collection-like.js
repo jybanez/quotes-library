@@ -35,8 +35,11 @@ document.addEventListener('click', async event => {
         if (!response.ok) throw new Error(result.error || 'Could not update this like. Try again.');
         for (const control of matching) {
             control.querySelector('[data-collection-like-button]')?.setAttribute('aria-pressed', String(result.liked));
-            control.querySelector('[data-collection-like-count]').textContent = countFormat.format(result.like_count)
-                + (result.like_count === 1 ? ' like' : ' likes');
+            const count = countFormat.format(result.like_count);
+            const unit = result.like_count === 1 ? ' like' : ' likes';
+            const compactUnit = control.querySelector('[data-collection-like-unit]');
+            control.querySelector('[data-collection-like-count]').textContent = compactUnit ? count : count + unit;
+            if (compactUnit) compactUnit.textContent = unit;
         }
     } catch (error) {
         status.textContent = error.message || 'Could not update this like. Try again.';
