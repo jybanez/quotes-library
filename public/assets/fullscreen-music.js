@@ -164,12 +164,13 @@ export function startCollectionMusic(url) {
 
 export function mountFullscreenMusic(hero, signal, collectionTracks = null, startedMusic = null) {
     const audio = startedMusic?.audio ?? new Audio();
-    const fullscreenGraph = musicGraphView(hero.querySelector('[data-feature-music-graph]'));
+    const bannerGraph = musicGraphView(hero.querySelector('[data-feature-music-graph]'));
+    const desktopBanner = matchMedia('(min-width: 691px)');
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     let audioContext = startedMusic?.context;
     let audioSource;
     let graphLoader;
-    let createFullscreenGraph;
+    let createBannerGraph;
     let pipGraph;
     let createPipGraph;
     let notifyPipPlayback;
@@ -193,7 +194,8 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
     function syncGraph() {
         if (signal.aborted) return;
         const active = !audio.paused && !audio.ended && !reducedMotion.matches;
-        fullscreenGraph.sync(active && document.fullscreenElement === hero, createFullscreenGraph, audioSource);
+        const showInBanner = !document.fullscreenElement && desktopBanner.matches && hero.hasAttribute('data-discover-banner');
+        bannerGraph.sync(active && (showInBanner || document.fullscreenElement === hero), createBannerGraph, audioSource);
         pipGraph?.sync(active, createPipGraph, audioSource);
     }
 
@@ -201,9 +203,9 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
         const AudioContext = window.AudioContext ?? window.webkitAudioContext;
         if (reducedMotion.matches || !AudioContext) return;
         graphLoader ??= prepareHelpers('ui.audio.audiograph').then(loader => loader.get('ui.audio.audiograph')).then(factory => {
-            createFullscreenGraph = factory;
+            createBannerGraph = factory;
             syncGraph();
-        }).catch(error => console.warn('The fullscreen audio graph could not load.', error));
+        }).catch(error => console.warn('The banner audio graph could not load.', error));
         if (audioSource && audioContext.state === 'running') return;
         try {
             audioContext ??= new AudioContext();
@@ -215,9 +217,9 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
                     audioSource.connect(audioContext.destination);
                 }
                 syncGraph();
-            }).catch(error => console.warn('The fullscreen audio graph could not connect.', error));
+            }).catch(error => console.warn('The banner audio graph could not connect.', error));
         } catch (error) {
-            console.warn('The fullscreen audio graph could not start.', error);
+            console.warn('The banner audio graph could not start.', error);
         }
     }
 
@@ -874,7 +876,8 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
         const trigger = event.target.closest('[data-feature-music]');
         if (trigger) void openDialog(trigger);
     }, { signal });
-    hero.addEventListener('fullscreenchange', syncGraph, { signal });
+    document.addEventListener('fullscreenchange', syncGraph, { signal });
+    desktopBanner.addEventListener('change', syncGraph, { signal });
     window.addEventListener('pagehide', () => {
         reopenAfterClose = undefined;
         closeDialog();
@@ -883,7 +886,7 @@ export function mountFullscreenMusic(hero, signal, collectionTracks = null, star
     signal.addEventListener('abort', () => {
         closeDialog();
         clearSource();
-        fullscreenGraph.hide();
+        bannerGraph.hide();
         pipGraph?.hide();
         if (audioContext) void audioContext.close().catch(error => console.warn('Background audio could not close.', error));
     }, { once: true });
