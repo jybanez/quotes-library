@@ -1,8 +1,8 @@
-import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=0.21.341-navbar';
-import { mountQuoteEngagement } from './quote-engagement.js?v=0.21.341-navbar';
+import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=0.21.342-navbar';
+import { mountQuoteEngagement } from './quote-engagement.js?v=0.21.342-navbar';
 import { updateQuotationLockup } from './quotation-brand.js?v=835.3';
-import { openQuoteCollectionPicker } from './quote-collections.js?v=0.21.341-navbar';
-import { mountQuoteImageIcon, openQuoteImageEditor } from './quote-image-editor.js?v=0.21.341-navbar';
+import { openQuoteCollectionPicker } from './quote-collections.js?v=0.21.342-navbar';
+import { mountQuoteImageIcon, openQuoteImageEditor } from './quote-image-editor.js?v=0.21.342-navbar';
 
 const navbar = document.querySelector('[data-library-navbar]');
 const feedback = document.querySelector('#auth-feedback');
@@ -23,7 +23,7 @@ main.addEventListener('click', async event => {
     edit.disabled = true;
     reportError('');
     try {
-        const { openMemberProfileSettings } = await import('./member-profile-settings.js?v=0.21.341-navbar');
+        const { openMemberProfileSettings } = await import('./member-profile-settings.js?v=0.21.342-navbar');
         await openMemberProfileSettings({ fromPublicPage: true });
     } catch (error) {
         reportError(error.message);
@@ -35,7 +35,7 @@ main.addEventListener('click', async event => {
 
 try {
     const config = JSON.parse(navbar.dataset.libraryNavbar);
-    const { mountLibraryNavbar } = await import('./library-navbar.js?v=0.21.341-navbar');
+    const { mountLibraryNavbar } = await import('./library-navbar.js?v=0.21.342-navbar');
     let openAuth;
     let navbarInstance = await mountLibraryNavbar(navbar, config, (...args) => openAuth?.(...args), reportError);
     new ResizeObserver(() => {

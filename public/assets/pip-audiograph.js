@@ -1,4 +1,4 @@
-import { prepareHelpers } from './helpers-ui.js?v=0.21.341-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.342-navbar';
 
 // Load Helper in the PiP document so its animation keeps running when the opener is hidden.
 const loader = await prepareHelpers('ui.audio.audiograph');
