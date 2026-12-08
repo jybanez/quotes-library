@@ -9,7 +9,7 @@ $count = (int) $card['count'];
     <div class="public-directory-card-copy">
         <h3><a class="public-directory-card-link" href="<?= webE($card['url']) ?>"><?= webE($card['title']) ?></a></h3>
         <div class="public-directory-card-meta">
-            <?php if ($card['owner_url'] !== null): ?>
+            <?php if ($card['owner_url'] !== null && $card['owner_url'] !== ($collectionCardProfileUrl ?? null)): ?>
                 <a class="public-directory-owner" href="<?= webE($card['owner_url']) ?>"><?= webE(ltrim($card['owner_url'], '/')) ?></a>
             <?php endif ?>
             <span><?= webE(number_format($count)) ?> <?= $count === 1 ? 'quote' : 'quotes' ?></span>

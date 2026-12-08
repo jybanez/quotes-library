@@ -1,5 +1,6 @@
 <?php
 $memberName = $memberProfile['display_name'];
+$collectionCardProfileUrl = memberProfilePath($memberProfile['handle']);
 $avatarUrl = $memberProfile['avatar_url'];
 $memberCollections = $memberProfile['collections'];
 $pinnedCollection = $memberProfile['pinned_collection'];
