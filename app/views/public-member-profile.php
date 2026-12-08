@@ -30,8 +30,8 @@ if ($pinnedCollection !== null) {
     <?php if ($pinnedCollection !== null): ?>
         <section class="public-collection-section" aria-labelledby="pinned-collection-title">
             <h2 id="pinned-collection-title">Pinned collection</h2>
-            <ul class="public-collection-cards">
-                <?php $card = $pinnedCollection; require __DIR__ . '/public-collection-card.php'; ?>
+            <ul class="public-directory-cards">
+                <?php $card = $pinnedCollection; require __DIR__ . '/public-directory-card.php'; ?>
             </ul>
         </section>
     <?php endif ?>
@@ -39,8 +39,8 @@ if ($pinnedCollection !== null) {
     <section class="public-collection-section" aria-labelledby="member-collections-title">
         <h2 id="member-collections-title">Published collections</h2>
         <?php if ($memberCollections !== []): ?>
-            <ul class="public-collection-cards">
-                <?php foreach ($memberCollections as $card): require __DIR__ . '/public-collection-card.php'; endforeach ?>
+            <ul class="public-directory-cards">
+                <?php foreach ($memberCollections as $card): require __DIR__ . '/public-directory-card.php'; endforeach ?>
             </ul>
         <?php else: ?>
             <p>No published collections yet.</p>
