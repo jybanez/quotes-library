@@ -35,7 +35,13 @@
     background: linear-gradient(150deg, #101529a6, #1015299c 45%, #101529ed);
 }
 .public-collection-title-card .page-title { margin: 0; color: inherit; }
-.public-collection-title-card .public-collection-like { grid-column: 1 / -1; }
+.public-collection-title-card :is(.public-collection-like, .public-collection-description) {
+    grid-column: 1 / -1;
+}
+.public-collection-title-card .public-collection-description {
+    margin: 0;
+    font-size: .875rem;
+}
 .public-collection-title-card .public-collection-like .ui-button {
     color: #fff;
     background: #101529b3;
