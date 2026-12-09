@@ -13,7 +13,7 @@ export function mountFeaturedPictureInPicture(pipWindow, feature, { advance, tog
     helperStyle.addEventListener('load', () => {
         const script = doc.createElement('script');
         script.type = 'module';
-        script.src = new URL('./pip-audiograph.js?v=0.21.342-navbar', import.meta.url).href;
+        script.src = new URL('./pip-audiograph.js?v=0.21.343-navbar', import.meta.url).href;
         doc.head.append(script);
     }, { once: true });
     doc.head.append(helperStyle, style);
