@@ -244,7 +244,7 @@ function paddleSandboxRequest(string $path, array $settings, ?array $body = null
     return paddleCommerceRequest('sandbox', $path, $settings, $body, $timeout, $method, $connectTimeout);
 }
 
-function paddleCommerceRequest(string $environment, string $path, array $settings, ?array $body,
+function paddleCommerceRequest(string $environment, string $path, array $settings, array|stdClass|null $body,
     int $timeout, string $method, int $connectTimeout = 1500): array
 {
     [$baseUrl, $keyPrefix] = match ($environment) {

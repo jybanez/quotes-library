@@ -205,14 +205,14 @@ function customerAreaMenu(int $userId): array
     return $entries;
 }
 
-function customerAreaNavigation(array $menu, ?string $plan, bool $hasBillingHistory): array
+function customerAreaNavigation(array $menu, ?string $plan, bool $hasBillingHistory, bool $hasLiveBillingPortal): array
 {
     $menu['collections']['locked'] = false;
     if (commerceUsesDefaultPlan($plan)) {
         unset($menu['media-storage']);
-        if ($hasBillingHistory) {
+        if ($hasBillingHistory && !$hasLiveBillingPortal) {
             $menu['billing']['label'] = 'Payment history';
-        } else {
+        } elseif (!$hasBillingHistory && !$hasLiveBillingPortal) {
             unset($menu['billing']);
         }
     }

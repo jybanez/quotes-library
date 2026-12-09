@@ -238,7 +238,9 @@ if ($visitor) {
             $navbarConfig['profile']['mediaQuotaBytes'] = customerMediaQuotaBytes($customerId);
         }
         $hasBillingHistory = !commerceUsesDefaultPlan($accountPlan) || customerSandboxBillingBinding($customerId) !== null;
-        $navbarConfig['customerMenu'] = customerAreaNavigation(customerAreaMenu($customerId), $accountPlan, $hasBillingHistory);
+        $navbarConfig['customerMenu'] = customerAreaNavigation(
+            customerAreaMenu($customerId), $accountPlan, $hasBillingHistory, customerLiveBillingCustomer($customerId) !== null
+        );
         $navbarConfig['unread'] = (int) customerActivityCounts(customerActivityScope(), $customerId)['unread'];
     }
 } elseif ($navbarConfig['account'] === 'fixture') {

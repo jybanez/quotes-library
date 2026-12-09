@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/customer-live-billing.php';
+
 const SANDBOX_BILLING_ACTIONS = [
     'payment-method' => 'Update payment method',
     'cancel' => 'Cancel subscription',
