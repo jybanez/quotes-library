@@ -244,7 +244,7 @@ function e(string $value): string
         <script type="module" src="/assets/collection-slideshow.js?v=0.21.343-navbar"></script>
     <?php endif ?>
     <?php if ($customerSection === 'media-storage'): ?><link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1"><?php endif ?>
-    <script type="module" src="/assets/office.js?v=paddle-links-collection-comments-helper343"></script>
+    <script type="module" src="/assets/office.js?v=checkout-mode-paddle-links"></script>
 </head>
 <body data-access="<?= !$user ? 'guest' : e($user['role']) ?>"
     <?php if ($user): ?>data-account-name="<?= e($user['full_name'] ?? '') ?>" data-account-email="<?= e($user['email']) ?>"

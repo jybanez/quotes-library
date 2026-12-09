@@ -121,7 +121,7 @@ function paddleSandboxMatchesCheckout(array $entity, array $account): bool
         && ($account['subscription_customer'] === null || ($entity['customer_id'] ?? null) === $account['subscription_customer']);
 }
 
-function paddleSandboxCheckoutIsUnpaid(array $entity): bool
+function paddleCheckoutIsUnpaid(array $entity): bool
 {
     $payments = $entity['payments'] ?? null;
     if (!array_key_exists('subscription_id', $entity) || $entity['subscription_id'] !== null || !is_array($payments)
@@ -148,7 +148,7 @@ function paddleSandboxExistingCheckout(array $account, string $price, array $set
         throw new InputError('Paddle Sandbox could not verify your previous checkout. Try again.', 503);
     }
     $status = $existing['status'] ?? null;
-    if (!in_array($status, ['draft', 'ready', 'canceled'], true) || !paddleSandboxCheckoutIsUnpaid($existing)) {
+    if (!in_array($status, ['draft', 'ready', 'canceled'], true) || !paddleCheckoutIsUnpaid($existing)) {
         throw new InputError('A Sandbox payment may still be processing. Check Billing before trying again.', 409);
     }
     if ($status === 'canceled') {
@@ -162,7 +162,7 @@ function paddleSandboxExistingCheckout(array $account, string $price, array $set
     [$http, $response] = $request($path, $settings, ['status' => 'canceled'], 8000, 'PATCH');
     $canceled = $response['data'] ?? [];
     if ($http !== 200 || !is_array($canceled) || ($canceled['status'] ?? null) !== 'canceled'
-        || !paddleSandboxMatchesCheckout($canceled, $account) || !paddleSandboxCheckoutIsUnpaid($canceled)) {
+        || !paddleSandboxMatchesCheckout($canceled, $account) || !paddleCheckoutIsUnpaid($canceled)) {
         paddleSandboxLogFailure('checkout cancellation', $http, $response);
         throw new InputError('Paddle Sandbox could not confirm the previous checkout was canceled. Try again after it finishes.', 409);
     }
