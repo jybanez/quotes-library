@@ -122,7 +122,32 @@ export async function mountAdminEditors(workspace, loader, reportError) {
         if (!template) throw new Error('The account or product editor could not load.');
         const content = document.createElement('div');
         content.append(template.content.cloneNode(true));
-        const form = content.querySelector('form');
+        const form = content.querySelector('form:not([data-admin-paddle-form])');
+        const paddleForms = content.querySelectorAll('[data-admin-paddle-form]');
+        for (const paddleForm of paddleForms) {
+            paddleForm.addEventListener('submit', async event => {
+                event.preventDefault();
+                const button = paddleForm.querySelector('button[type="submit"]');
+                const errorMessage = paddleForm.querySelector('[data-admin-paddle-error]');
+                button.disabled = true;
+                showAuthFeedback(errorMessage, '');
+                try {
+                    const response = await fetch(paddleForm.action, {
+                        method: 'POST', headers: { Accept: 'application/json' }, body: new FormData(paddleForm),
+                    });
+                    if (response.redirected || !response.headers.get('content-type')?.includes('application/json')) {
+                        throw new Error('Your session changed. Reload the page and sign in again.');
+                    }
+                    const result = await response.json();
+                    if (!response.ok || !result.ok) throw new Error(result.error || 'Paddle linkage could not be saved.');
+                    location.assign(paddleForm.action);
+                } catch (error) {
+                    showAuthFeedback(errorMessage, error.message);
+                } finally {
+                    button.disabled = false;
+                }
+            });
+        }
         const productPricing = form?.hasAttribute('data-product-pricing');
         const addonTypePicker = form?.querySelector('[data-addon-type-picker]');
         const createSelect = addonTypePicker ? await loader.get('ui.select') : null;
@@ -186,7 +211,7 @@ export async function mountAdminEditors(workspace, loader, reportError) {
 
         const editor = createEditorModal({
             title: template.dataset.title,
-            size: tabs ? 'lg' : 'md',
+            size: tabs || paddleForms.length ? 'lg' : 'md',
             content,
             workspaceBridge: false,
             actions: tabs ? [
