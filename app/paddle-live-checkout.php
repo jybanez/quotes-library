@@ -36,6 +36,14 @@ function paddleLiveNewCheckoutSettings(): ?array
         ? paddleLiveCheckoutSettings() : null;
 }
 
+function paddleLiveOverlayPolicy(bool $includeSandbox = false): string
+{
+    return "; script-src 'self' https://cdn.paddle.com; connect-src 'self' https://*.paddle.com"
+        . "; frame-src https://buy.paddle.com" . ($includeSandbox ? ' https://sandbox-buy.paddle.com' : '')
+        . "; style-src-elem 'self' https://cdn.paddle.com" . ($includeSandbox ? ' https://sandbox-cdn.paddle.com' : '')
+        . " 'unsafe-inline'; style-src-attr 'unsafe-inline'";
+}
+
 function paddleLivePlanOffers(): array
 {
     $catalog = paddleCommerceCatalog('live');
@@ -76,7 +84,7 @@ function paddleLiveStoragePricingOffers(): array
     return $offers;
 }
 
-function customerLivePurchasePaths(int $userId): array
+function customerLivePurchasePlans(int $userId): array
 {
     if (paddleLiveNewCheckoutSettings() === null) {
         return [];
@@ -87,7 +95,7 @@ function customerLivePurchasePaths(int $userId): array
     }
     $paths = [];
     foreach (array_keys(paddleLivePlanOffers()) as $product) {
-        $paths[$product] = '/billing/checkout/?plan=' . rawurlencode((string) $product);
+        $paths[$product] = true;
     }
     return $paths;
 }
@@ -203,7 +211,7 @@ function paddleLiveRecoverCheckout(array $account, int $offerId, string $email, 
     return null;
 }
 
-function paddleLiveIssueCheckout(int $userId, string $productId): string
+function paddleLiveIssueCheckout(int $userId, string $productId): array
 {
     $settings = paddleLiveNewCheckoutSettings();
     if ($settings === null) {
@@ -232,7 +240,7 @@ function paddleLiveIssueCheckout(int $userId, string $productId): string
         if (($account['checkout_transaction'] ?? null) !== null) {
             $pending = paddleLiveRecoverCheckout($account, $offerId, $email, $settings);
             if ($pending !== null) {
-                return '/billing/pay/?_ptxn=' . $pending;
+                return ['transactionId' => $pending];
             }
         }
 
@@ -247,11 +255,11 @@ function paddleLiveIssueCheckout(int $userId, string $productId): string
             throw new RuntimeException('Paddle did not confirm a new live checkout transaction.');
         }
         if (($checkout['status'] ?? null) !== 'draft' || ($checkout['customer_id'] ?? null) !== $customer
-            || ($checkout['subscription_id'] ?? null) !== null) {
+            || !paddleCheckoutIsUnpaid($checkout)) {
             throw new RuntimeException('The provider did not return the expected checkout draft.');
         }
         paddleLiveBindCheckout($userId, $offerId, $reference, $checkout);
-        return '/billing/pay/?_ptxn=' . $checkout['id'];
+        return ['transactionId' => $checkout['id']];
     } finally {
         query('SELECT RELEASE_LOCK(?)', [$lock]);
     }

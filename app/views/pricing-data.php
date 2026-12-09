@@ -18,8 +18,8 @@ $planLabels = $pricingCatalog['labels'];
 $pricingCountry = $sandboxPricing ? commercePricingCountry($_GET['country'] ?? null) : '';
 $countryQuery = $pricingCountry === '' ? '' : '&country=' . rawurlencode($pricingCountry);
 $purchasePaths = $pricingCustomerId === null ? [] : customerSandboxPurchasePaths($currentPlan, $pricingCustomerId);
-$livePurchasePaths = $pricingCustomerId === null ? [] : customerLivePurchasePaths($pricingCustomerId);
-$upgradeChoices = array_diff_key($purchasePaths, ['@storage' => true]);
+$livePurchasePlans = $pricingCustomerId === null ? [] : customerLivePurchasePlans($pricingCustomerId);
+$upgradeChoices = $livePurchasePlans + array_diff_key($purchasePaths, ['@storage' => true]);
 $upgrade = $pricingDetail === null && ($_GET['upgrade'] ?? null) === '1' && $pricingCustomerId !== null;
 $countryOptions = [];
 foreach ($published as $offer) {

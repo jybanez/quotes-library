@@ -1,6 +1,8 @@
 (() => {
-    const checkout = document.querySelector('[data-sandbox-checkout]');
+    const checkout = document.querySelector('[data-sandbox-checkout], [data-live-checkout]');
     if (!checkout) return;
+    const live = checkout.hasAttribute('data-live-checkout');
+    const mode = live ? 'Live' : 'Sandbox';
 
     const buttons = [...checkout.querySelectorAll('[data-checkout-plan], [data-checkout-recovery]')];
     if (!buttons.length) return;
@@ -34,7 +36,7 @@
                 setBusy(true);
                 void waitForActivation(trigger.dataset.checkoutPlan, status, refresh);
             } else {
-                status.textContent = 'Checkout completed. Return to Billing to check the updated payment status.';
+                status.textContent = 'Payment submitted. Refresh this page to check your plan after verification.';
             }
         } else if (event.name === 'checkout.closed') {
             if (activationStarted) {
@@ -46,7 +48,7 @@
         } else if (['checkout.error', 'checkout.payment.error'].includes(event.name)) {
             if (activationStarted) return;
             setBusy(false);
-            status.textContent = 'Paddle Sandbox reported a checkout error. Try again.';
+            status.textContent = 'Paddle ' + mode + ' reported a checkout error. Try again.';
         }
     }
 
@@ -59,8 +61,9 @@
         status = action?.querySelector('[data-checkout-status]') ?? defaultStatus;
         refresh = action?.querySelector('[data-checkout-refresh]') ?? null;
         setBusy(true);
-        status.textContent = onPricing ? '' : 'Opening Sandbox checkout…';
-        const unavailable = 'Sandbox checkout could not open. Try again.';
+        const opening = 'Opening ' + mode + ' checkout…';
+        status.textContent = onPricing ? '' : opening;
+        const unavailable = mode + ' checkout could not open. Try again.';
         let errorMessage = unavailable;
         try {
             if (onPricing) {
@@ -71,8 +74,8 @@
                 attempt.overlay = createBusyOverlay({
                     fullscreen: true,
                     visible: false,
-                    ariaLabel: 'Opening Sandbox checkout',
-                    text: 'Opening Sandbox checkout…',
+                    ariaLabel: opening,
+                    text: opening,
                     cancel: () => {
                         if (startup !== attempt) return;
                         startup = null;
@@ -85,17 +88,18 @@
                 attempt.overlay.show();
                 errorMessage = unavailable;
             }
-            const { prepareSandboxPaddle } = await import('./paddle-sandbox-sdk.js?v=1');
-            const sdk = await prepareSandboxPaddle(checkout.dataset.clientToken, handleCheckoutEvent);
+            const { prepareSandboxPaddle, prepareLivePaddle } = await import('./paddle-sandbox-sdk.js?v=same-page-checkout');
+            const preparePaddle = live ? prepareLivePaddle : prepareSandboxPaddle;
+            const sdk = await preparePaddle(checkout.dataset.clientToken, handleCheckoutEvent);
             if (startup !== attempt) return;
             let options;
             if (button === recovery) {
                 options = { transactionId: recovery.dataset.checkoutRecovery };
             } else {
-                const response = await fetch('/sandbox-billing/', {
+                const response = await fetch(live ? '/billing/checkout/' : '/sandbox-billing/', {
                     method: 'POST',
-                    headers: { 'X-CSRF-Token': checkout.dataset.csrf },
-                    body: new URLSearchParams({ plan: button.dataset.checkoutPlan, ...(checkout.dataset.pricingCountry
+                    headers: { 'X-CSRF-Token': checkout.dataset.csrf, Accept: 'application/json' },
+                    body: new URLSearchParams({ plan: button.dataset.checkoutPlan, ...(!live && checkout.dataset.pricingCountry
                         ? { country: checkout.dataset.pricingCountry } : {}) }),
                     signal: attempt.request.signal,
                 });
@@ -103,11 +107,15 @@
                 if (startup !== attempt) return;
                 if (!response.ok) {
                     errorMessage = options.error || unavailable;
-                    throw new Error('Sandbox checkout start rejected.');
+                    throw new Error('Checkout start rejected.');
                 }
+            }
+            if (!/^txn_[a-z0-9]{26}$/.test(options.transactionId ?? '')) {
+                throw new Error('Checkout transaction missing.');
             }
             attempt.overlay?.destroy();
             sdk.Checkout.open(options);
+            if (status.textContent === opening) status.textContent = '';
         } catch {
             if (startup !== attempt) return;
             attempt.overlay?.destroy();
