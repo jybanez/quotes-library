@@ -188,7 +188,7 @@ function dispatch(string $action, ?array $user): never
         'catalog-create', 'catalog-revoke', 'key-create', 'key-revoke', 'website-publish', 'website-unlist', 'reflection-review', 'collection-comment-review', 'quote-collection-save',
         'customer-image-add', 'customer-image-delete', 'customer-music-add', 'customer-music-edit',
         'customer-font-add', 'customer-font-delete', 'customer-font-google-import',
-        'billing-link', 'billing-invoice', 'billing-statement', 'billing-subscription'];
+        'billing-link', 'billing-live-portal', 'billing-invoice', 'billing-statement', 'billing-subscription'];
     if (!in_array($action, [...$readActions, ...$writeActions], true)) {
         throw new InputError('Unknown action.', 404);
     }
@@ -205,8 +205,9 @@ function dispatch(string $action, ?array $user): never
         throw new InputError('Method not allowed.', 405);
     }
     if (!$read) {
-        $provided = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
-        if (!hash_equals(csrf(), $provided)) {
+        $provided = $_SERVER['HTTP_X_CSRF_TOKEN']
+            ?? ($action === 'billing-live-portal' ? ($_POST['csrf'] ?? '') : '');
+        if (!is_string($provided) || !hash_equals(csrf(), $provided)) {
             throw new InputError('This session changed. Reload the page and try again.', 403);
         }
     }
@@ -228,6 +229,16 @@ function dispatch(string $action, ?array $user): never
     }
     if (!$user) {
         throw new InputError('Sign in to continue.', 401);
+    }
+    if ($action === 'billing-live-portal') {
+        if ($user['role'] !== 'customer') {
+            throw new InputError('Billing link not found.', 404);
+        }
+        header('Cache-Control: private, no-store');
+        header('Referrer-Policy: no-referrer');
+        session_write_close();
+        header('Location: ' . customerLiveBillingPortal((int) $user['id']), true, 303);
+        exit;
     }
     if (in_array($action, ['billing-link', 'billing-invoice', 'billing-statement', 'billing-subscription'], true)) {
         if ($user['role'] !== 'customer') {

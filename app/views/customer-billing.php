@@ -41,6 +41,12 @@ $hasBillingHistory = $showBillingHistory ?? true;
         <p data-billing-scheduled<?= !$cancellationScheduled ? ' hidden' : '' ?>>
             Cancellation scheduled. Access continues until the date shown above.
         </p>
+        <?php if ($hasLiveBillingPortal ?? false): ?>
+            <form class="customer-billing-actions" action="/index.php?action=billing-live-portal" method="post">
+                <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+                <button class="ui-button" type="submit">Manage billing</button>
+            </form>
+        <?php endif ?>
         <?php if ($sandboxPayments): ?>
             <p><strong>Test mode.</strong> Payments use Paddle Sandbox.</p>
         <?php else: ?>

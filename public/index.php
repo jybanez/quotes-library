@@ -115,13 +115,14 @@ try {
         $customerMenu = customerAreaMenu($customerId);
         $accountPlan = customerPlan($customerId);
         $showBillingHistory = $accountPlan !== 'free' || customerSandboxBillingBinding($customerId) !== null;
-        $customerNavigation = customerAreaNavigation($customerMenu, $accountPlan, $showBillingHistory);
+        $hasLiveBillingPortal = customerLiveBillingCustomer($customerId) !== null;
+        $customerNavigation = customerAreaNavigation($customerMenu, $accountPlan, $showBillingHistory, $hasLiveBillingPortal);
         if ($accountPlan === 'free' && in_array($method, ['GET', 'HEAD'], true)) {
             if ($customerSection === 'media-storage') {
                 header('Location: /dashboard/', true, 302);
                 exit;
             }
-            if ($customerSection === 'billing' && !$showBillingHistory && !customerSignupPlan(input($_GET, 'plan', 48))) {
+            if ($customerSection === 'billing' && !$showBillingHistory && !$hasLiveBillingPortal && !customerSignupPlan(input($_GET, 'plan', 48))) {
                 header('Location: /pricing/', true, 302);
                 exit;
             }
