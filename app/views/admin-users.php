@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 ['selected' => $selected, 'rows' => $rows, 'events' => $events, 'term' => $term,
-    'page' => $page, 'url' => $url, 'error' => $error, 'notice' => $notice] = $adminPage;
+    'page' => $page, 'url' => $url, 'error' => $error, 'notice' => $notice, 'paddleLinks' => $paddleLinks] = $adminPage;
 ?>
 <section class="intro"><h1>Users &amp; Roles</h1></section>
 <?php if ($notice): ?><p role="status"><?= e($notice) ?></p><?php endif ?>
@@ -26,6 +26,30 @@ declare(strict_types=1);
                 </select></label>
                 <label class="admin-check"><input type="checkbox" name="rights_authority" value="1" <?= $selected['rights_authority'] ? 'checked' : '' ?>> Grant territory rights authority to this reviewer</label>
             </form>
+        <?php endif ?>
+        <?php if ($paddleLinks !== null): ?>
+            <section aria-label="Paddle customer links">
+                <h3>Paddle</h3>
+                <div class="admin-paddle-environments">
+                    <?php foreach ($paddleLinks as $environment => $customer): ?>
+                        <form method="post" class="office-form" data-admin-paddle-form
+                            action="<?= e($url(['user' => $selected['id']])) ?>">
+                            <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
+                            <input type="hidden" name="intent" value="link-paddle-customer">
+                            <input type="hidden" name="environment" value="<?= e($environment) ?>">
+                            <h4><?= e(ucfirst($environment)) ?></h4>
+                            <p><?= $customer === null ? 'Unlinked' : 'Linked' ?></p>
+                            <label>Customer ID
+                                <input name="paddle_customer_id" value="<?= e($customer ?? '') ?>" required
+                                    autocomplete="off" spellcheck="false" maxlength="30" pattern="ctm_[a-z0-9]{26}"
+                                    <?= $customer !== null ? 'readonly' : '' ?>>
+                            </label>
+                            <button type="submit">Verify and link</button>
+                            <p class="form-error" role="alert" data-admin-paddle-error hidden></p>
+                        </form>
+                    <?php endforeach ?>
+                </div>
+            </section>
         <?php endif ?>
         <?php if ($events): ?>
             <h3>Recent access changes</h3>

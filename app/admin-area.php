@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/billing-mail.php';
+require_once __DIR__ . '/admin-paddle-customer.php';
 require_once __DIR__ . '/admin-product-pricing.php';
 require_once __DIR__ . '/admin-catalog-sync.php';
 require_once __DIR__ . '/admin-product-list.php';
@@ -48,6 +49,21 @@ function adminUsersPage(array $actor, string $method): array
     if ($method === 'POST') {
         try {
             adminVerifyForm();
+            if (($_POST['intent'] ?? null) === 'link-paddle-customer') {
+                if (!$selected || $selected['role'] !== 'customer' || !$selected['active']) {
+                    throw new InputError('Choose an active customer account.', 404);
+                }
+                $environment = input($_POST, 'environment', 7, true);
+                $customerId = input($_POST, 'paddle_customer_id', 30, true);
+                adminLinkPaddleCustomer($actor, $selected, $environment, $customerId);
+                $_SESSION['admin_users_notice'] = 'Paddle customer verified and linked.';
+                $location = $url(['user' => $id]);
+                if (adminModalRequest()) {
+                    reply(['ok' => true, 'location' => $location]);
+                }
+                header('Location: ' . $location, true, 303);
+                exit;
+            }
             $role = input($_POST, 'role', 16, true);
             $active = input($_POST, 'active', 1, true);
             $rights = ($_POST['rights_authority'] ?? null) === '1';
@@ -90,7 +106,9 @@ function adminUsersPage(array $actor, string $method): array
         ORDER BY id DESC LIMIT 26 OFFSET $offset", [$term, strtolower($term), $term])->fetchAll();
     $events = $selected ? query('SELECT e.created_at, e.previous_access, e.new_access, u.email AS actor_email
         FROM admin_user_events e JOIN users u ON u.id = e.actor_id WHERE e.user_id = ? ORDER BY e.id DESC LIMIT 10', [$id])->fetchAll() : [];
-    return compact('selected', 'rows', 'events', 'term', 'page', 'url', 'error', 'notice');
+    $paddleLinks = $selected && $selected['role'] === 'customer' && $selected['active']
+        ? adminPaddleCustomerLinks((int) $selected['id']) : null;
+    return compact('selected', 'rows', 'events', 'term', 'page', 'url', 'error', 'notice', 'paddleLinks');
 }
 
 function adminVerifyForm(): void
