@@ -429,12 +429,7 @@ function customerSandboxBillingLink(int $userId, string $intent, string $transac
     if ($intent !== 'manage' || !isset(customerSandboxBillingActions($subscription)['manage'])) {
         throw new InputError('Billing action is not available.', 404);
     }
-    [$status, $session] = paddleSandboxRequest('/customers/' . $binding['customer'] . '/portal-sessions',
-        $binding['settings'], ['subscription_ids' => [$binding['subscription']]], 4500);
-    if ($status !== 201 || ($session['data']['customer_id'] ?? null) !== $binding['customer']) {
-        throw new InputError('The Paddle Sandbox customer portal is temporarily unavailable.', 503);
-    }
-    return customerSandboxBillingUrl($session['data']['urls']['general']['overview'] ?? null, false);
+    return paddleCustomerPortalOverview('sandbox', $binding['customer'], $binding['settings']);
 }
 
 function customerSandboxPaymentMethod(array $binding, array $subscription): array

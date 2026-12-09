@@ -341,32 +341,37 @@ import { prepareHelpers } from './helpers-ui.js?v=0.21.343-navbar';
         }
 
         feedback.textContent = '';
-        // Reserve a tab during the click so the asynchronous session request won't trigger popup blocking.
-        const portal = window.open('about:blank', '_blank');
-        if (!portal) {
-            feedback.textContent = 'Allow pop-ups for Quotes Library to open the Paddle portal in a new tab.';
-            return;
-        }
         button.disabled = true;
         try {
-            portal.opener = null;
-            portal.document.title = 'Opening Paddle portal';
-            portal.document.body.textContent = 'Preparing your secure Paddle portal link…';
-            await withBillingBusy('Opening Paddle portal', async () => {
-                const response = await fetch('/index.php?action=billing-link', {
+            const live = button.dataset.billingIntent === 'live-portal';
+            const url = await withBillingBusy('Opening Paddle portal', async () => {
+                const action = live ? 'billing-live-portal' : 'billing-link';
+                const response = await fetch('/index.php?action=' + action, {
                     method: 'POST',
                     headers: { 'X-CSRF-Token': csrf.content },
-                    body: new URLSearchParams({ intent: button.dataset.billingIntent }),
+                    body: live ? undefined : new URLSearchParams({ intent: 'manage' }),
+                    cache: 'no-store',
+                    redirect: 'error',
+                    referrerPolicy: 'no-referrer',
                 });
                 const result = await response.json().catch(() => ({}));
                 if (!response.ok || !result.url) {
                     throw new Error(result.error || 'The billing link is temporarily unavailable.');
                 }
-                if (portal.closed) throw new Error('The Paddle portal tab was closed. Try again to open it.');
-                portal.location.replace(result.url);
+                const overview = new URL(result.url);
+                const host = live ? 'customer-portal.paddle.com' : 'sandbox-customer-portal.paddle.com';
+                if (overview.origin !== 'https://' + host || overview.username || overview.password) {
+                    throw new Error('The billing link is temporarily unavailable.');
+                }
+                return overview.href;
             });
+            // An explicit link navigation is independent of the dashboard form-action policy.
+            const portal = document.createElement('a');
+            portal.href = url;
+            portal.referrerPolicy = 'no-referrer';
+            portal.rel = 'noreferrer';
+            portal.click();
         } catch (error) {
-            portal.close();
             feedback.textContent = error.message || 'The billing link is temporarily unavailable.';
         } finally {
             button.disabled = false;

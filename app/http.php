@@ -205,8 +205,7 @@ function dispatch(string $action, ?array $user): never
         throw new InputError('Method not allowed.', 405);
     }
     if (!$read) {
-        $provided = $_SERVER['HTTP_X_CSRF_TOKEN']
-            ?? ($action === 'billing-live-portal' ? ($_POST['csrf'] ?? '') : '');
+        $provided = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
         if (!is_string($provided) || !hash_equals(csrf(), $provided)) {
             throw new InputError('This session changed. Reload the page and try again.', 403);
         }
@@ -237,8 +236,7 @@ function dispatch(string $action, ?array $user): never
         header('Cache-Control: private, no-store');
         header('Referrer-Policy: no-referrer');
         session_write_close();
-        header('Location: ' . customerLiveBillingPortal((int) $user['id']), true, 303);
-        exit;
+        reply(['url' => customerLiveBillingPortal((int) $user['id'])]);
     }
     if (in_array($action, ['billing-link', 'billing-invoice', 'billing-statement', 'billing-subscription'], true)) {
         if ($user['role'] !== 'customer') {
@@ -248,6 +246,9 @@ function dispatch(string $action, ?array $user): never
         if ($action === 'billing-subscription') {
             header('Cache-Control: private, no-store');
             reply(customerSandboxBillingAction((int) $user['id'], input($_POST, 'intent', 24, true), input($_POST, 'token', 64)));
+        }
+        if ($action === 'billing-link') {
+            header('Cache-Control: private, no-store');
         }
         $transaction = input($_POST, 'transaction', 30);
         if ($action === 'billing-statement') {
