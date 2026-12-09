@@ -175,4 +175,5 @@ $admin->exec("GRANT EXECUTE ON PROCEDURE $database.quotes_admin_save_server_conf
 $admin->exec("GRANT EXECUTE ON PROCEDURE $database.quotes_admin_save_system_configuration TO $account");
 $admin->exec("GRANT SELECT, INSERT, UPDATE ON $database.paddle_sandbox_accounts TO $account");
 $admin->exec("GRANT SELECT, INSERT ON $database.paddle_sandbox_events TO $account");
+$admin->exec("GRANT INSERT ON $database.paddle_live_webhook_receipts TO $account");
 fwrite(STDOUT, "Quotes intake schema and application grants are ready.\n");

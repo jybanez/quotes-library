@@ -43,7 +43,11 @@ function protectServerConfiguration(string $field, string $value): string
 
 function managedServerCredential(string $field): ?string
 {
-    $stored = managedServerConfiguration()[$field];
+    return openServerConfigurationCredential($field, managedServerConfiguration()[$field]);
+}
+
+function openServerConfigurationCredential(string $field, ?string $stored): ?string
+{
     if ($stored === null) {
         return null;
     }
