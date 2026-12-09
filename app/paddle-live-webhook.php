@@ -78,6 +78,11 @@ function paddleLiveReceive(string $raw, string $signature, string $secret, int $
 {
     $event = paddleLiveRecordReceipt($raw, $signature, $secret, $now);
     $kind = $event['type'];
+    require_once __DIR__ . '/paddle-payment-link-records.php';
+    if (str_starts_with($event['id'], 'evt_') && in_array($kind, PADDLE_PAYMENT_LINK_EVENTS, true)) {
+        paddleRecordSubscriptionPaymentLink('live', $event['data']);
+        return 'recorded';
+    }
     if (!str_starts_with($event['id'], 'evt_')
         || ($kind !== 'transaction.completed' && !in_array($kind, PADDLE_SANDBOX_LIFECYCLE, true))) {
         return 'ignored';

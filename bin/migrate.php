@@ -179,5 +179,6 @@ $admin->exec("GRANT INSERT ON $database.paddle_live_webhook_receipts TO $account
 $admin->exec("GRANT SELECT, INSERT ON $database.paddle_live_customer_bindings TO $account");
 $admin->exec("GRANT SELECT, INSERT, UPDATE ON $database.paddle_live_accounts TO $account");
 $admin->exec("GRANT SELECT, INSERT ON $database.paddle_live_applied_events TO $account");
+$admin->exec("GRANT SELECT, INSERT ON $database.paddle_payment_link_transactions TO $account");
 $admin->exec("GRANT EXECUTE ON PROCEDURE $database.quotes_admin_save_system_configuration_v3 TO $account");
 fwrite(STDOUT, "Quotes intake schema and application grants are ready.\n");

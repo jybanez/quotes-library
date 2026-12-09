@@ -123,9 +123,14 @@ function paddleSandboxMatchesCheckout(array $entity, array $account): bool
 
 function paddleCheckoutIsUnpaid(array $entity): bool
 {
+    return array_key_exists('subscription_id', $entity) && $entity['subscription_id'] === null
+        && paddleCheckoutHasNoPendingPayment($entity);
+}
+
+function paddleCheckoutHasNoPendingPayment(array $entity): bool
+{
     $payments = $entity['payments'] ?? null;
-    if (!array_key_exists('subscription_id', $entity) || $entity['subscription_id'] !== null || !is_array($payments)
-        || !array_is_list($payments)) {
+    if (!is_array($payments) || !array_is_list($payments)) {
         return false;
     }
     foreach ($payments as $payment) {
@@ -552,6 +557,11 @@ function paddleSandboxReceive(string $body, string $signature, array $settings, 
         return 'duplicate';
     }
     $data = $event['data'];
+    require_once __DIR__ . '/paddle-payment-link-records.php';
+    if (in_array($type, PADDLE_PAYMENT_LINK_EVENTS, true)) {
+        paddleRecordSubscriptionPaymentLink('sandbox', $data);
+        return 'recorded';
+    }
     $id = $data['id'] ?? null;
     $checkout = null;
     if ($type === 'transaction.completed') {
