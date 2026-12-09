@@ -406,7 +406,7 @@ try {
             }
             $title = $pricingCatalog['labels'][$detailId];
         }
-        $pricingSandbox = null;
+        $pricingSandbox = $pricingLive = null;
         if (!$fragment && ($scope['visitor']['role'] ?? null) === 'customer'
             && commerceUsesDefaultPlan(customerPlan((int) $scope['visitor']['id']))) {
             $settings = paddleSandboxNewCheckoutSettings();
@@ -415,6 +415,12 @@ try {
                 header('Cache-Control: private, no-store');
                 header('Content-Security-Policy: ' . $libraryPolicy . paddleSandboxOverlayPolicy());
             }
+        }
+        if (!$fragment && ($scope['visitor']['role'] ?? null) === 'customer'
+            && customerLivePurchasePlans((int) $scope['visitor']['id'])) {
+            $pricingLive = paddleLiveNewCheckoutSettings()['client_token'];
+            header('Cache-Control: private, no-store');
+            header('Content-Security-Policy: ' . $libraryPolicy . paddleLiveOverlayPolicy());
         }
         $canonicalPath = $staticPath;
         $monthlyPrices = customerApprovedMonthlyPrices();

@@ -168,19 +168,28 @@ try {
         }
         $customerCounts = customerActivityCounts($activityScope, $customerId);
         if ($customerSection === 'billing') {
+            $billingCheckoutLive = customerLivePurchasePlans($customerId) ? paddleLiveNewCheckoutSettings() : null;
+            $billingCheckoutSandbox = commerceUsesDefaultPlan(customerPlan($customerId)) ? paddleSandboxNewCheckoutSettings() : null;
+            if ($billingCheckoutSandbox !== null && !paddleSandboxRequestOriginMatches($billingCheckoutSandbox)) {
+                $billingCheckoutSandbox = null;
+            }
             try {
                 $sandboxBilling = customerSandboxBilling($customerId, input($_GET, 'billing_after', 30));
                 $paddle = isset($sandboxBilling['actions']['payment-method']) && defined('QUOTES_DASHBOARD_PAGE')
                     ? paddleSandboxSettings() : null;
                 if ($paddle !== null && paddleSandboxRequestOriginMatches($paddle)) {
                     $billingPaddleToken = $paddle['client_token'];
-                    header('Content-Security-Policy: ' . $dashboardPolicy . paddleSandboxOverlayPolicy());
                 }
             } catch (InputError $error) {
                 if ($error->status !== 503) {
                     throw $error;
                 }
                 $billingNotice = $error->getMessage();
+            }
+            if ($billingCheckoutLive !== null) {
+                header('Content-Security-Policy: ' . $dashboardPolicy . paddleLiveOverlayPolicy(isset($billingPaddleToken)));
+            } elseif ($billingCheckoutSandbox !== null || isset($billingPaddleToken)) {
+                header('Content-Security-Policy: ' . $dashboardPolicy . paddleSandboxOverlayPolicy());
             }
         }
         if ($customerSection === 'media-storage') {
