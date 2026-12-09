@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 
-function customerMediaDisk(): array
+function customerMediaDisk(string $setting = 'customer_media_disk'): array
 {
-    $path = databaseConfig()['customer_media_disk']['root'] ?? '';
+    $path = databaseConfig()[$setting]['root'] ?? '';
     if (!is_string($path) || !preg_match('~\A(?:[A-Za-z]:[\\\\/]|/)~D', $path)) {
         throw new RuntimeException('Invalid private media storage configuration.');
     }

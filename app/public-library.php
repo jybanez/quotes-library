@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/profile-images.php';
+
 const LIBRARY_PATH = '/library';
 const LIBRARY_TOPICS = ['hope', 'kindness', 'growth', 'gratitude', 'creativity', 'peace', 'resilience', 'wisdom'];
 const LIBRARY_TOPIC_DESCRIPTIONS = [
@@ -370,13 +372,16 @@ function webPublicAuthorProfiles(array $scope, array $ids): array
         return [];
     }
     $placeholders = implode(', ', array_fill(0, count($ids), '?'));
-    $portraitVersion = empty($scope['website']) ? 'NULL' : 'SHA2(portrait, 256)';
+    $fileReads = !empty($scope['website']) && profileImageFileReads();
+    $portraitVersion = empty($scope['website']) ? 'NULL' : ($fileReads
+        ? 'COALESCE(portrait_file_sha256, SHA2(portrait, 256))' : 'SHA2(portrait, 256)');
+    $hasBytes = $fileReads ? '(portrait_file_key IS NOT NULL OR portrait IS NOT NULL)' : 'portrait IS NOT NULL';
     $profiles = webQuery($scope, "SELECT author_id, IF(biography_approved_at <= ?, biography, NULL) AS biography,
         portrait_credit, portrait_alt, portrait_type, portrait_source_url, portrait_license_url, portrait_license_label,
         $portraitVersion AS portrait_version,
         NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.parent_reproduction_url')), 'null') AS portrait_parent_url,
         JSON_EXTRACT(portrait_evidence, '$.posthumous_depiction') = CAST('true' AS JSON) AS portrait_posthumous,
-        portrait IS NOT NULL AND portrait_type IS NOT NULL AND NULLIF(TRIM(portrait_credit), '') IS NOT NULL
+        $hasBytes AND portrait_type IS NOT NULL AND NULLIF(TRIM(portrait_credit), '') IS NOT NULL
             AND portrait_cleared_at <= ? AND (portrait_expires_on IS NULL OR portrait_expires_on >= DATE(?)) AS has_portrait
         FROM public_author_profiles WHERE country_code = ? AND author_id IN ($placeholders)",
         [$scope['now'], $scope['now'], $scope['now'], $scope['country'], ...$ids])->fetchAll();

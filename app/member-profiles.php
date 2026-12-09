@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/profile-images.php';
+
 const MEMBER_HANDLE_PATTERN = '[A-Za-z0-9][A-Za-z0-9_-]{1,28}[A-Za-z0-9]';
 
 function memberProfilePath(string $handle): string
@@ -106,8 +108,9 @@ function publicMemberProfile(array $scope, string $handle, string $after, ?int $
 
 function servePublicMemberAvatar(string $handle, string $version, bool $head): never
 {
-    $avatar = query('SELECT u.avatar_webp FROM users u JOIN public_member_profiles p ON p.user_id = u.id
-        WHERE p.handle = ? AND p.profile_enabled AND u.active AND u.avatar_version = ?', [$handle, $version])->fetchColumn();
+    $image = profileImageColumns('u.avatar_webp', 'u.avatar');
+    $avatar = profileImageRead(query("SELECT $image FROM users u JOIN public_member_profiles p ON p.user_id = u.id
+        WHERE p.handle = ? AND p.profile_enabled AND u.active AND u.avatar_version = ?", [$handle, $version])->fetch());
     if (!is_string($avatar) || $avatar === '') {
         throw new InputError('Profile photo not found.', 404);
     }

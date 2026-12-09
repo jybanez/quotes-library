@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/system-settings.php';
 require_once __DIR__ . '/server-configuration.php';
+require_once __DIR__ . '/profile-images.php';
 
 const QUOTES_GOOGLE_CALLBACK = 'https://quotes.wizaya.com/sign-in/google/';
 const QUOTES_GOOGLE_AUTH = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -192,19 +193,20 @@ function quotesGooglePictureUrl(mixed $value): ?string
         ? $value : null;
 }
 
-function quotesGoogleImportAvatar(int $userId, ?string $picture): void
+function quotesGoogleImportAvatar(int $userId, ?string $picture, ?callable $fetch = null): void
 {
     $picture = quotesGooglePictureUrl($picture);
     if ($picture === null) {
         return;
     }
     try {
+        $fileCheck = profileImageFileWrites() ? 'AND avatar_file_key IS NULL' : '';
         if (query("SELECT id FROM users WHERE id = ? AND active = TRUE AND role = 'customer'
-            AND avatar_webp IS NULL AND avatar_version IS NULL", [$userId])->fetchColumn() === false) {
+            AND avatar_webp IS NULL AND avatar_version IS NULL $fileCheck", [$userId])->fetchColumn() === false) {
             return;
         }
-        $photo = encodeAccountAvatar(quotesGoogleFetch($picture, 'image/jpeg,image/png,image/webp', 2 * 1024 * 1024, 3));
-        query('CALL import_quotes_google_avatar(?, ?, ?)', [$userId, $photo, hash('sha256', $photo)])->closeCursor();
+        $photo = encodeAccountAvatar(($fetch ?? 'quotesGoogleFetch')($picture, 'image/jpeg,image/png,image/webp', 2 * 1024 * 1024, 3));
+        importAccountProfileImage($userId, $photo);
     } catch (Throwable $error) {
         error_log('Quotes Google sign-in: profile photo import failed (' . get_class($error) . ').');
     }

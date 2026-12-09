@@ -616,16 +616,22 @@ try {
             $version = ($_GET['format'] ?? null) === 'original' ? null : ($profile['portrait_version'] ?? null);
             $variantPath = $version === null ? null : publicPortraitVariantPath($version, $thumbnail);
             $variant = $variantPath !== null && is_file($variantPath) ? @file_get_contents($variantPath) : false;
+            $original = null;
             if (!$variant) {
-                $image = webQuery($scope, 'SELECT portrait, portrait_type FROM public_author_profiles WHERE author_id = ? AND country_code = ?',
+                $image = !empty($scope['website']) ? profileImageColumns('portrait', 'portrait') : 'portrait AS image_blob';
+                $row = webQuery($scope, "SELECT $image FROM public_author_profiles WHERE author_id = ? AND country_code = ?",
                     [$authorId, $scope['country']])->fetch();
+                $original = profileImageRead($row);
+                if ($original === null) {
+                    throw new InputError('Portrait not available.', 404);
+                }
             }
             $libraryDb->commit();
             if (!$variant && $variantPath !== null) {
-                $variant = generatePublicPortraitVariant($variantPath, $image['portrait'], $thumbnail);
+                $variant = generatePublicPortraitVariant($variantPath, $original, $thumbnail);
             }
-            $bytes = $variant ?: $image['portrait'];
-            header('Content-Type: ' . ($variant ? 'image/webp' : $image['portrait_type']));
+            $bytes = $variant ?: $original;
+            header('Content-Type: ' . ($variant ? 'image/webp' : $profile['portrait_type']));
             header('Content-Length: ' . strlen($bytes));
             if ($method === 'GET') {
                 echo $bytes;
