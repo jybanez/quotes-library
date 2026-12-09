@@ -43,6 +43,9 @@ try {
     }
     $planKey = customerPlan($userId);
     $change = input($_GET, 'change', 8);
+    if ($change === '' && !isset($_GET['recover']) && paddleSandboxNewCheckoutSettings() === null) {
+        throw new InputError('New checkout is currently unavailable.', 404);
+    }
     $plans = sandboxPlanOffers();
     $planLabels = sandboxPlanLabels();
     $parent = customerSandboxPlanOfferId($userId);

@@ -7,6 +7,7 @@ $root = dirname(__DIR__, 3);
 require $root . '/app/common.php';
 require $root . '/app/http.php';
 require $root . '/app/paddle-live-webhook.php';
+require_once $root . '/app/customer-live-billing.php';
 
 header('Cache-Control: no-store');
 header('X-Robots-Tag: noindex, nofollow');
@@ -28,11 +29,11 @@ try {
     if ($raw === false || strlen($raw) > 1_048_576) {
         throw new InputError('Invalid Paddle payload size.', 413);
     }
-    paddleLiveRecordReceipt($raw, $_SERVER['HTTP_PADDLE_SIGNATURE'] ?? '', $secret, time());
+    paddleLiveReceive($raw, $_SERVER['HTTP_PADDLE_SIGNATURE'] ?? '', $secret, time());
     reply(['ok' => true]);
 } catch (InputError $error) {
     reply(['error' => $error->getMessage()], $error->status);
 } catch (Throwable $error) {
-    error_log('Quotes Paddle Live receipt: ' . get_class($error));
-    reply(['error' => 'Could not record the Live notification.'], 503);
+    error_log('Quotes Paddle Live webhook: ' . get_class($error));
+    reply(['error' => 'Could not process the Live notification.'], 503);
 }
