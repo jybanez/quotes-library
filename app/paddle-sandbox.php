@@ -148,7 +148,10 @@ function paddleSandboxExistingCheckout(array $account, string $price, array $set
     $path = '/transactions/' . $id;
     [$http, $response] = $request($path, $settings, null, 5000);
     $existing = $response['data'] ?? [];
-    if ($http !== 200 || !is_array($existing) || !paddleSandboxMatchesCheckout($existing, $account)) {
+    $legacyUnassigned = is_array($existing) && array_key_exists('customer_id', $existing)
+        && $existing['customer_id'] === null && $account['subscription_customer'] !== null;
+    $identity = $legacyUnassigned ? array_replace($account, ['subscription_customer' => null]) : $account;
+    if ($http !== 200 || !is_array($existing) || !paddleSandboxMatchesCheckout($existing, $identity)) {
         paddleSandboxLogFailure('existing checkout verification', $http, $response);
         throw new InputError('Paddle Sandbox could not verify your previous checkout. Try again.', 503);
     }
@@ -159,7 +162,7 @@ function paddleSandboxExistingCheckout(array $account, string $price, array $set
     if ($status === 'canceled') {
         return null;
     }
-    if ($account['checkout_price'] === $price && ($account['checkout_country'] ?? '') === $country
+    if (!$legacyUnassigned && $account['checkout_price'] === $price && ($account['checkout_country'] ?? '') === $country
         && ($account['checkout_currency'] ?? 'USD') === $currency) {
         return $id;
     }
@@ -167,7 +170,7 @@ function paddleSandboxExistingCheckout(array $account, string $price, array $set
     [$http, $response] = $request($path, $settings, ['status' => 'canceled'], 8000, 'PATCH');
     $canceled = $response['data'] ?? [];
     if ($http !== 200 || !is_array($canceled) || ($canceled['status'] ?? null) !== 'canceled'
-        || !paddleSandboxMatchesCheckout($canceled, $account) || !paddleCheckoutIsUnpaid($canceled)) {
+        || !paddleSandboxMatchesCheckout($canceled, $identity) || !paddleCheckoutIsUnpaid($canceled)) {
         paddleSandboxLogFailure('checkout cancellation', $http, $response);
         throw new InputError('Paddle Sandbox could not confirm the previous checkout was canceled. Try again after it finishes.', 409);
     }
@@ -226,7 +229,8 @@ function paddleSandboxCheckout(int $userId, string $plan, ?callable $request = n
         }
         [$status, $response] = $request('/transactions', $settings, $body, 8000);
         $id = $response['data']['id'] ?? null;
-        if ($status !== 201 || !paddleSandboxId($id, 'txn')) {
+        if ($status !== 201 || !paddleSandboxId($id, 'txn')
+            || ($account['subscription_customer'] !== null && ($response['data']['customer_id'] ?? null) !== $account['subscription_customer'])) {
             paddleSandboxLogFailure('checkout creation', $status, $response);
             throw new InputError($status === 403 ? 'Sandbox checkout is temporarily unavailable.' :
                 'Paddle Sandbox could not prepare this checkout.', 503);
@@ -300,9 +304,10 @@ function paddleCommerceRequest(string $environment, string $path, array $setting
     }
     $checkoutOperation = match (true) {
         $method === 'POST' && $path === '/transactions' => 'draft creation',
-        $environment === 'live' && $method === 'POST' && $path === '/customers' => 'customer creation',
-        $environment === 'live' && $method === 'GET' && str_starts_with($path, '/customers?email=') => 'customer lookup',
-        $environment === 'live' && $method === 'GET' && str_starts_with($path, '/customers/') => 'customer verification',
+        $method === 'POST' && $path === '/customers' => 'customer creation',
+        $method === 'GET' && str_starts_with($path, '/customers?email=') => 'customer lookup',
+        $method === 'GET' && str_starts_with($path, '/customers/') => 'customer verification',
+        $method === 'PATCH' && str_starts_with($path, '/customers/') => 'customer name sync',
         $environment === 'live' && $method === 'GET' && str_starts_with($path, '/transactions/') => 'transaction verification',
         $environment === 'live' && $method === 'PATCH' && str_starts_with($path, '/transactions/') => 'draft cancellation',
         default => null,

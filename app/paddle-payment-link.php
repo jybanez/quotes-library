@@ -87,7 +87,7 @@ function paddleVerifyDraftPaymentLink(string $environment, array $user, string $
         if ($http !== 200 || !is_array($record)) {
             throw new InputError('Paddle could not verify this payment link. Return to Billing.', 503);
         }
-        if (($record['id'] ?? null) !== $customer || !paddleLiveCustomerEmailMatches($record, $user['email'])) {
+        if (($record['id'] ?? null) !== $customer || !paddleCustomerMatchesEmail($record, $user['email'])) {
             throw new InputError('This payment link is unavailable for your account.', 404);
         }
     }

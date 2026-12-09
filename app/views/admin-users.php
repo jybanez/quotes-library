@@ -39,13 +39,17 @@ declare(strict_types=1);
                             <input type="hidden" name="environment" value="<?= e($environment) ?>">
                             <h4><?= e(ucfirst($environment)) ?></h4>
                             <p><?= $customer === null ? 'Unlinked' : 'Linked' ?></p>
-                            <label>Customer ID
-                                <input name="paddle_customer_id" value="<?= e($customer ?? '') ?>" required
+                            <?php if ($environment === $paddleCustomerMode): ?>
+                            <label>Customer ID<?= $customer === null ? ' (optional)' : '' ?>
+                                <input name="paddle_customer_id" value="<?= e($customer ?? '') ?>"
                                     autocomplete="off" spellcheck="false" maxlength="30" pattern="ctm_[a-z0-9]{26}"
                                     <?= $customer !== null ? 'readonly' : '' ?>>
                             </label>
-                            <button type="submit">Verify and link</button>
+                            <button type="submit"><?= $customer === null ? 'Check and link' : 'Check and sync' ?></button>
                             <p class="form-error" role="alert" data-admin-paddle-error hidden></p>
+                            <?php elseif ($customer !== null): ?>
+                                <p><?= e($customer) ?></p>
+                            <?php endif ?>
                         </form>
                     <?php endforeach ?>
                 </div>

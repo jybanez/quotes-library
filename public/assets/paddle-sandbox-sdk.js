@@ -37,8 +37,7 @@ async function preparePaddle(environment, token, eventCallback) {
         }
         const sdk = window.Paddle;
         if (environment === 'sandbox') sdk.Environment.set('sandbox');
-        const settings = { displayMode: 'overlay' };
-        if (environment === 'live') Object.assign(settings, { variant: 'multi-page', allowLogout: false });
+        const settings = { displayMode: 'overlay', variant: 'multi-page', allowLogout: false };
         sdk.Initialize({ token, checkout: { settings }, eventCallback: (event) => onCheckoutEvent?.(event) });
         return sdk;
     })().catch(error => {

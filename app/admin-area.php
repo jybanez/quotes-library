@@ -54,9 +54,10 @@ function adminUsersPage(array $actor, string $method): array
                     throw new InputError('Choose an active customer account.', 404);
                 }
                 $environment = input($_POST, 'environment', 7, true);
-                $customerId = input($_POST, 'paddle_customer_id', 30, true);
-                adminLinkPaddleCustomer($actor, $selected, $environment, $customerId);
-                $_SESSION['admin_users_notice'] = 'Paddle customer verified and linked.';
+                $customerId = input($_POST, 'paddle_customer_id', 30);
+                $linked = adminLinkPaddleCustomer($actor, $selected, $environment, $customerId);
+                $_SESSION['admin_users_notice'] = $linked ? 'Paddle customer verified and synced.'
+                    : 'No Paddle customer matched the Quotes email.';
                 $location = $url(['user' => $id]);
                 if (adminModalRequest()) {
                     reply(['ok' => true, 'location' => $location]);
@@ -108,7 +109,8 @@ function adminUsersPage(array $actor, string $method): array
         FROM admin_user_events e JOIN users u ON u.id = e.actor_id WHERE e.user_id = ? ORDER BY e.id DESC LIMIT 10', [$id])->fetchAll() : [];
     $paddleLinks = $selected && $selected['role'] === 'customer' && $selected['active']
         ? adminPaddleCustomerLinks((int) $selected['id']) : null;
-    return compact('selected', 'rows', 'events', 'term', 'page', 'url', 'error', 'notice', 'paddleLinks');
+    $paddleCustomerMode = billingCheckoutSettings(paddleSandboxConfiguration())['mode'];
+    return compact('selected', 'rows', 'events', 'term', 'page', 'url', 'error', 'notice', 'paddleLinks', 'paddleCustomerMode');
 }
 
 function adminVerifyForm(): void

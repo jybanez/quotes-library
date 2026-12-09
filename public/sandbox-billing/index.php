@@ -8,6 +8,7 @@ require $root . '/app/common.php';
 require $root . '/app/http.php';
 require $root . '/app/customer-area.php';
 require $root . '/app/customer-billing.php';
+require_once $root . '/app/paddle-checkout.php';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && array_key_exists('_ptxn', $_GET)) {
     $legacyPaymentEnvironment = 'sandbox';
     require $root . '/app/views/paddle-payment-link.php';
@@ -91,10 +92,7 @@ try {
         if (!hash_equals(csrf(), $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '')) {
             throw new InputError('This session changed. Reload the page and try again.', 403);
         }
-        if (!commerceUsesDefaultPlan($planKey)) {
-            throw new InputError('Your plan already includes a subscription. Use Billing to manage it.', 409);
-        }
-        reply(paddleSandboxCheckout($userId, input($_POST, 'plan', 48, true), country: commercePricingCountry($_POST['country'] ?? null)));
+        reply(paddleIssueCheckout($userId, input($_POST, 'plan', 48, true), 'sandbox', commercePricingCountry($_POST['country'] ?? null)));
     }
     if (!in_array($method, ['GET', 'POST'], true)) {
         header('Allow: GET, POST');
@@ -178,7 +176,7 @@ try {
     <?php require dirname(__DIR__, 2) . '/app/views/quotation-head.php'; ?>
     <link rel="stylesheet" href="/assets/paddle-sandbox.css?v=2">
     <?php if ($hasOverlay): ?>
-        <script defer src="/assets/paddle-sandbox.js?v=0.21.343-navbar"></script>
+        <script defer src="/assets/paddle-sandbox.js?v=shared-checkout"></script>
     <?php endif ?>
 </head>
 <body>

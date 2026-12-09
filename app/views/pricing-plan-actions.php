@@ -11,7 +11,7 @@
         <div class="pricing-plan-state"><?= webE($state) ?></div>
     <?php elseif (isset($purchasePaths[$plan])): ?>
         <?php if (isset($pricingSandbox)): ?>
-            <button class="ui-button ui-button-primary pricing-plan-action" type="button" data-checkout-plan="<?= webE((string) $plan) ?>">Upgrade to <?= webE($label) ?></button>
+            <button class="ui-button ui-button-primary pricing-plan-action" type="button" data-checkout-plan="<?= webE((string) $plan) ?>">Subscribe to <?= webE($label) ?></button>
             <p class="status" role="status" data-checkout-status></p>
             <button class="ui-button" type="button" data-checkout-refresh hidden>Refresh Pricing</button>
         <?php elseif (!commerceUsesDefaultPlan($currentPlan)): ?>

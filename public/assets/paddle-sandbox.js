@@ -88,7 +88,7 @@
                 attempt.overlay.show();
                 errorMessage = unavailable;
             }
-            const { prepareSandboxPaddle, prepareLivePaddle } = await import('./paddle-sandbox-sdk.js?v=same-page-checkout');
+            const { prepareSandboxPaddle, prepareLivePaddle } = await import('./paddle-sandbox-sdk.js?v=shared-checkout');
             const preparePaddle = live ? prepareLivePaddle : prepareSandboxPaddle;
             const sdk = await preparePaddle(checkout.dataset.clientToken, handleCheckoutEvent);
             if (startup !== attempt) return;
@@ -96,10 +96,10 @@
             if (button === recovery) {
                 options = { transactionId: recovery.dataset.checkoutRecovery };
             } else {
-                const response = await fetch(live ? '/billing/checkout/' : '/sandbox-billing/', {
+                const response = await fetch('/billing/checkout/', {
                     method: 'POST',
                     headers: { 'X-CSRF-Token': checkout.dataset.csrf, Accept: 'application/json' },
-                    body: new URLSearchParams({ plan: button.dataset.checkoutPlan, ...(!live && checkout.dataset.pricingCountry
+                    body: new URLSearchParams({ plan: button.dataset.checkoutPlan, mode: live ? 'live' : 'sandbox', ...(!live && checkout.dataset.pricingCountry
                         ? { country: checkout.dataset.pricingCountry } : {}) }),
                     signal: attempt.request.signal,
                 });

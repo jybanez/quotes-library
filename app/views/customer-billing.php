@@ -24,7 +24,7 @@ unset($purchasePaths['@storage']);
 $hasBillingHistory = $showBillingHistory ?? true;
 $newCheckout = $billingCheckoutLive ?? $billingCheckoutSandbox ?? null;
 ?>
-<?php if ($newCheckout !== null): ?><script defer src="/assets/paddle-sandbox.js?v=same-page-checkout"></script><?php endif ?>
+<?php if ($newCheckout !== null): ?><script defer src="/assets/paddle-sandbox.js?v=shared-checkout"></script><?php endif ?>
 <div class="customer-billing" data-customer-billing
     <?php if ($newCheckout !== null): ?>
         <?= isset($billingCheckoutLive) ? 'data-live-checkout' : 'data-sandbox-checkout' ?>

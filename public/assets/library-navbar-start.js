@@ -99,10 +99,14 @@ try {
                 const comparison = pricing.querySelector('.pricing-comparison');
                 const previousComparison = currentPricing.querySelector('.pricing-comparison');
                 if (comparison && previousComparison) comparison.open = previousComparison.open;
-                currentPricing.replaceWith(pricing);
                 if (trigger?.dataset.pricingBilling) {
                     return () => { location.assign(trigger.dataset.pricingBilling); };
                 }
+                if (pricing.matches('[data-live-checkout], [data-sandbox-checkout]')) {
+                    // The signed-in document supplies the checkout script and Paddle content policy.
+                    return () => location.reload();
+                }
+                currentPricing.replaceWith(pricing);
             }
             if (trigger?.matches('[data-quote-save]')) {
                 return () => { void openQuoteCollectionPicker(main.querySelector('[data-quote-save]')); };

@@ -6,7 +6,7 @@ ini_set('zend.exception_ignore_args', '1');
 $root = dirname(__DIR__, 3);
 require $root . '/app/common.php';
 require $root . '/app/http.php';
-require $root . '/app/paddle-live-checkout.php';
+require $root . '/app/paddle-checkout.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
     $allowPaymentLinkLanding = true;
@@ -21,9 +21,6 @@ header('Referrer-Policy: no-referrer');
 header("Content-Security-Policy: default-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
 
 try {
-    if (paddleLiveNewCheckoutSettings() === null) {
-        throw new InputError('Page not found.', 404);
-    }
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
         header('Allow: POST');
         throw new InputError('Method not allowed.', 405);
@@ -37,10 +34,11 @@ try {
         throw new InputError('This session changed. Reload the page and try again.', 403);
     }
     session_write_close();
-    reply(paddleLiveIssueCheckout((int) $user['id'], input($_POST, 'plan', 48, true)));
+    reply(paddleIssueCheckout((int) $user['id'], input($_POST, 'plan', 48, true),
+        input($_POST, 'mode', 7) ?: 'live', commercePricingCountry($_POST['country'] ?? null)));
 } catch (InputError $error) {
     reply(['error' => $error->getMessage()], $error->status);
 } catch (Throwable $error) {
-    error_log('Quotes live checkout issuance: ' . get_class($error));
+    error_log('Quotes Paddle checkout issuance: ' . get_class($error));
     reply(['error' => 'Checkout is temporarily unavailable. Try again.'], 503);
 }
