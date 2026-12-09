@@ -6,7 +6,7 @@ try {
     // In production, Paddle.js opens the server-authorized _ptxn payment link on initialization.
     window.Paddle.Initialize({
         token: status.dataset.clientToken,
-        checkout: { settings: { displayMode: 'overlay' } },
+        checkout: { settings: { displayMode: 'overlay', variant: 'multi-page', allowLogout: false } },
         eventCallback(event) {
             if (event.name === 'checkout.completed') {
                 status.textContent = 'Payment submitted. Your plan updates once Quotes verifies the payment.';

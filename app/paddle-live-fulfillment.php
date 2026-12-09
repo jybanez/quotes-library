@@ -67,8 +67,9 @@ function paddleLiveBindCheckout(int $userId, int $offerId, string $reference, ar
 {
     $catalog ??= paddleCommerceCatalog('live', refresh: true);
     $id = $checkout['id'] ?? null;
+    $customer = $checkout['customer_id'] ?? null;
     $offer = $catalog['offers'][$offerId] ?? [];
-    if (!paddleSandboxId($id, 'txn') || paddleLiveReference($checkout) !== $reference
+    if (!paddleSandboxId($id, 'txn') || !paddleSandboxId($customer, 'ctm') || paddleLiveReference($checkout) !== $reference
         || ($checkout['origin'] ?? null) !== 'api' || ($checkout['collection_mode'] ?? null) !== 'automatic'
         || !in_array($checkout['status'] ?? null, ['draft', 'ready'], true)
         || ($offer['state'] ?? null) !== 'published' || ($offer['product_status'] ?? null) !== 'active') {
@@ -78,27 +79,28 @@ function paddleLiveBindCheckout(int $userId, int $offerId, string $reference, ar
     if (count($selection['items']) !== 1 || (int) $selection['parent'] !== $offerId) {
         throw new RuntimeException('Live checkout does not match the requested offer.');
     }
-    transaction(static function () use ($userId, $offerId, $reference, $id): void {
+    transaction(static function () use ($userId, $offerId, $reference, $id, $customer): void {
         if (!query("SELECT id FROM users WHERE id = ? AND role = 'customer' AND active = TRUE FOR SHARE",
             [$userId])->fetchColumn()) {
             throw new RuntimeException('Live checkout requires an active customer account.');
         }
-        $prior = query('SELECT checkout_transaction, checkout_ref, checkout_offer_id, subscription_id, subscription_status
+        $prior = query('SELECT checkout_transaction, checkout_ref, checkout_offer_id,
+            checkout_customer_id, subscription_id, subscription_status
             FROM paddle_live_accounts WHERE user_id = ? FOR UPDATE', [$userId])->fetch();
         if ($prior && ($prior['checkout_transaction'] !== null
             || ($prior['subscription_id'] !== null && $prior['subscription_status'] !== 'canceled'))) {
             if ($prior['checkout_transaction'] === $id && $prior['checkout_ref'] === $reference
-                && (int) $prior['checkout_offer_id'] === $offerId) {
+                && (int) $prior['checkout_offer_id'] === $offerId && $prior['checkout_customer_id'] === $customer) {
                 return;
             }
             throw new RuntimeException('This account already has a live checkout or subscription.');
         }
         if ($prior) {
-            query('UPDATE paddle_live_accounts SET checkout_transaction = ?, checkout_ref = ?, checkout_offer_id = ?
-                WHERE user_id = ?', [$id, $reference, $offerId, $userId]);
+            query('UPDATE paddle_live_accounts SET checkout_transaction = ?, checkout_ref = ?, checkout_offer_id = ?,
+                checkout_customer_id = ? WHERE user_id = ?', [$id, $reference, $offerId, $customer, $userId]);
         } else {
-            query('INSERT INTO paddle_live_accounts (user_id, checkout_transaction, checkout_ref, checkout_offer_id)
-                VALUES (?, ?, ?, ?)', [$userId, $id, $reference, $offerId]);
+            query('INSERT INTO paddle_live_accounts (user_id, checkout_transaction, checkout_ref, checkout_offer_id, checkout_customer_id)
+                VALUES (?, ?, ?, ?, ?)', [$userId, $id, $reference, $offerId, $customer]);
         }
     });
 }
@@ -131,6 +133,7 @@ function paddleLiveApply(string $eventId, string $eventType, string $occurred, a
             if ($account['checkout_transaction'] !== $checkout['id']
                 || $account['checkout_ref'] !== paddleLiveReference($checkout)
                 || $account['checkout_ref'] !== paddleLiveReference($subscription)
+                || $account['checkout_customer_id'] !== $customer
                 || $checkout['customer_id'] !== $customer
                 || ($account['subscription_customer'] !== null && $account['subscription_customer'] !== $customer)
                 || ($account['subscription_id'] !== null && $account['subscription_status'] !== 'canceled')) {
@@ -171,7 +174,7 @@ function paddleLiveApply(string $eventId, string $eventType, string $occurred, a
                 $selection['base_storage_gb'] ?? 0, $selection['storage_gb'] ?? 0, $account['user_id']]);
             if ($checkout !== null) {
                 query('UPDATE paddle_live_accounts SET checkout_transaction = NULL, checkout_ref = NULL,
-                    checkout_offer_id = NULL WHERE user_id = ?', [$account['user_id']]);
+                    checkout_offer_id = NULL, checkout_customer_id = NULL WHERE user_id = ?', [$account['user_id']]);
             }
         }
         query('INSERT INTO paddle_live_applied_events (event_id, event_type, occurred_at, outcome, user_id)

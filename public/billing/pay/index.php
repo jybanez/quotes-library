@@ -41,7 +41,8 @@ try {
         if (($user['role'] ?? null) !== 'customer') {
             throw new InputError('Sign in to the Quotes account that requested this payment link, then reopen the link.', 401);
         }
-        $allowed = query("SELECT 1 FROM paddle_live_accounts a
+        $account = query("SELECT a.user_id, a.checkout_transaction, a.checkout_ref, a.checkout_offer_id,
+            a.checkout_customer_id FROM paddle_live_accounts a
             JOIN commerce_offer_mappings m ON m.offer_id = a.checkout_offer_id
             JOIN commerce_offers o ON o.id = m.offer_id
             JOIN commerce_variants v ON v.id = o.variant_id
@@ -50,10 +51,16 @@ try {
             WHERE a.user_id = ? AND a.checkout_transaction = ? AND a.checkout_ref IS NOT NULL
               AND m.provider = 'paddle' AND m.environment = 'live' AND m.verified_at IS NOT NULL
               AND o.channel = 'billing' AND o.state = 'published' AND p.status = 'active' AND f.kind = 'plan'",
-            [$user['id'], $transaction])->fetchColumn();
-        if (!$allowed) {
+            [$user['id'], $transaction])->fetch();
+        if (!$account) {
             throw new InputError('This payment link is unavailable for your account.', 404);
         }
+        $draft = paddleLiveRead('transactions', $transaction, $checkout);
+        if (!paddleLiveCheckoutMatches($draft, $account, paddleCommerceCatalog('live'))
+            || !in_array($draft['status'] ?? null, ['draft', 'ready'], true) || !paddleCheckoutIsUnpaid($draft)) {
+            throw new InputError('This payment link is no longer ready for payment. Return to Billing.', 409);
+        }
+        paddleLiveRequireCheckoutCustomer($account, $draft, $user['email'], $checkout);
         $token = $checkout['client_token'];
         $message = 'Opening the Paddle checkout for your Quotes Library payment link.';
     }
@@ -75,7 +82,7 @@ try {
     <link rel="stylesheet" href="/assets/public-library.css?v=835.54">
 <?php if ($token !== null): ?>
     <script defer src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
-    <script defer src="/assets/paddle-live-pay.js?v=1"></script>
+    <script defer src="/assets/paddle-live-pay.js?v=2"></script>
 <?php endif; ?>
 </head>
 <body>

@@ -107,7 +107,60 @@ function paddleLiveCheckoutMatches(array $transaction, array $account, array $ca
     return count($selection['items']) === 1 && (int) $selection['parent'] === (int) $account['checkout_offer_id'];
 }
 
-function paddleLiveRecoverCheckout(array $account, int $offerId, ?string $customer, string $email, array $settings): ?string
+function paddleLiveCheckoutCustomer(int $userId, string $email, array $settings): string
+{
+    $customer = customerLiveBillingCustomer($userId);
+    if ($customer !== null) {
+        return $customer;
+    }
+
+    [$http, $payload] = paddleCommerceRequest('live', '/customers', $settings, ['email' => $email], 5000, 'POST');
+    $record = $http === 201 ? ($payload['data'] ?? null) : null;
+    if ($http === 409 && ($payload['error']['code'] ?? null) === 'customer_already_exists') {
+        [$http, $payload] = paddleCommerceRequest('live', '/customers?email=' . rawurlencode($email), $settings, null, 5000, 'GET');
+        $matches = $payload['data'] ?? null;
+        $record = $http === 200 && is_array($matches) && count($matches) === 1 ? ($matches[0] ?? null) : null;
+    }
+    $customer = $record['id'] ?? null;
+    if (!is_array($record) || !paddleSandboxId($customer, 'ctm') || !paddleLiveCustomerEmailMatches($record, $email)) {
+        throw new InputError('Paddle Live could not verify the billing customer. Please try again.', 503);
+    }
+    if (query('SELECT 1 FROM paddle_live_customer_bindings WHERE customer_id = ? AND user_id <> ?',
+        [$customer, $userId])->fetchColumn()) {
+        throw new InputError('This Paddle billing customer is already linked to another Quotes account.', 409);
+    }
+    return $customer;
+}
+
+function paddleLiveCustomerEmailMatches(array $record, string $email): bool
+{
+    $providerEmail = $record['email'] ?? null;
+    return ($record['status'] ?? null) === 'active' && is_string($providerEmail)
+        && normalizedEmail($providerEmail) === normalizedEmail($email);
+}
+
+function paddleLiveRequireCheckoutCustomer(array $account, array $transaction, string $email, array $settings): void
+{
+    $customer = $account['checkout_customer_id'];
+    if (!paddleSandboxId($customer, 'ctm') || ($transaction['customer_id'] ?? null) !== $customer) {
+        throw new InputError('This payment link does not match the Quotes billing customer. Return to Billing.', 409);
+    }
+    $linked = customerLiveBillingCustomer((int) $account['user_id']);
+    if ($linked !== null) {
+        if ($linked === $customer) {
+            return;
+        }
+    } else {
+        $record = paddleLiveRead('customers', $customer, $settings);
+        if (paddleLiveCustomerEmailMatches($record, $email)
+            && !query('SELECT 1 FROM paddle_live_customer_bindings WHERE customer_id = ?', [$customer])->fetchColumn()) {
+            return;
+        }
+    }
+    throw new InputError('This payment link does not match the Quotes billing customer. Return to Billing.', 409);
+}
+
+function paddleLiveRecoverCheckout(array $account, int $offerId, string $email, array $settings): ?string
 {
     $id = $account['checkout_transaction'];
     $path = '/transactions/' . $id;
@@ -122,26 +175,11 @@ function paddleLiveRecoverCheckout(array $account, int $offerId, ?string $custom
         throw new InputError('A Live payment may still be processing. Check Billing before trying again.', 409);
     }
     $assigned = $transaction['customer_id'] ?? null;
-    if ($customer !== null && $assigned !== $customer) {
-        throw new InputError('Your previous checkout does not match the verified Paddle customer.', 409);
-    }
-    if ($customer === null && $assigned !== null) {
-        if (!paddleSandboxId($assigned, 'ctm')) {
-            throw new InputError('Your previous checkout has an invalid Paddle customer.', 409);
-        }
-        try {
-            $record = paddleLiveRead('customers', $assigned, $settings);
-        } catch (RuntimeException $error) {
-            throw new InputError('Paddle Live could not verify your previous checkout customer. Try again.', 503);
-        }
-        $providerEmail = $record['email'] ?? null;
-        if (($record['status'] ?? null) !== 'active' || !is_string($providerEmail)
-            || normalizedEmail($providerEmail) !== normalizedEmail($email)) {
-            throw new InputError('Your previous checkout does not match the verified Paddle customer.', 409);
-        }
+    if ($account['checkout_customer_id'] !== null) {
+        paddleLiveRequireCheckoutCustomer($account, $transaction, $email, $settings);
     }
     if ($status !== 'canceled') {
-        if ((int) $account['checkout_offer_id'] === $offerId) {
+        if ($account['checkout_customer_id'] !== null && (int) $account['checkout_offer_id'] === $offerId) {
             return $id;
         }
         // Paddle owns the race between payment and cancellation.
@@ -154,7 +192,8 @@ function paddleLiveRecoverCheckout(array $account, int $offerId, ?string $custom
         }
     }
     // Preserve a subscription or binding committed by fulfillment after the read.
-    $cleared = query("UPDATE paddle_live_accounts SET checkout_transaction = NULL, checkout_ref = NULL, checkout_offer_id = NULL
+    $cleared = query("UPDATE paddle_live_accounts SET checkout_transaction = NULL, checkout_ref = NULL,
+        checkout_offer_id = NULL, checkout_customer_id = NULL
         WHERE user_id = ? AND checkout_transaction = ? AND checkout_ref = ? AND checkout_offer_id = ?
           AND (subscription_id IS NULL OR subscription_status = 'canceled')",
         [$account['user_id'], $id, $account['checkout_ref'], $account['checkout_offer_id']])->rowCount();
@@ -184,26 +223,24 @@ function paddleLiveIssueCheckout(int $userId, string $productId): string
         if ($email === false) {
             throw new InputError('Sign in with a customer account to continue.', 403);
         }
-        $account = query('SELECT user_id, checkout_transaction, checkout_ref, checkout_offer_id, subscription_id, subscription_status
+        $account = query('SELECT user_id, checkout_transaction, checkout_ref, checkout_offer_id,
+            checkout_customer_id, subscription_id, subscription_status
             FROM paddle_live_accounts WHERE user_id = ?', [$userId])->fetch();
-        $customer = customerLiveBillingCustomer($userId);
         if (($account['subscription_id'] ?? null) !== null && $account['subscription_status'] !== 'canceled') {
             throw new InputError('This account already has a live subscription.', 409);
         }
         if (($account['checkout_transaction'] ?? null) !== null) {
-            $pending = paddleLiveRecoverCheckout($account, $offerId, $customer, $email, $settings);
+            $pending = paddleLiveRecoverCheckout($account, $offerId, $email, $settings);
             if ($pending !== null) {
                 return '/billing/pay/?_ptxn=' . $pending;
             }
         }
 
+        $customer = paddleLiveCheckoutCustomer($userId, $email, $settings);
         $reference = bin2hex(random_bytes(32));
         $body = ['items' => [['price_id' => $offer['provider_price'], 'quantity' => 1]],
-            'currency_code' => 'USD', 'collection_mode' => 'automatic',
+            'currency_code' => 'USD', 'collection_mode' => 'automatic', 'customer_id' => $customer,
             'custom_data' => ['quotes_live_checkout' => $reference]];
-        if ($customer !== null) {
-            $body['customer_id'] = $customer;
-        }
         [$status, $result] = paddleCommerceRequest('live', '/transactions', $settings, $body, 3500, 'POST');
         $checkout = $result['data'] ?? null;
         if ($status !== 201 || !is_array($checkout)) {
