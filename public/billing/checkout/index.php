@@ -8,7 +8,8 @@ require $root . '/app/common.php';
 require $root . '/app/http.php';
 require $root . '/app/paddle-live-checkout.php';
 
-if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && ($_SERVER['QUERY_STRING'] ?? '') !== '') {
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
+    $allowPaymentLinkLanding = true;
     require $root . '/app/views/paddle-payment-link.php';
     return;
 }

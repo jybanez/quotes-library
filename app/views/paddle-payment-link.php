@@ -12,22 +12,26 @@ $policy = "default-src 'self'; style-src 'self'; object-src 'none'; base-uri 'no
 header('Content-Security-Policy: ' . $policy);
 
 $checkout = null;
+$queryString = $_SERVER['QUERY_STRING'] ?? '';
+$message = 'Open the payment link you received from Paddle, or return to Billing.';
 try {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
         header('Allow: GET');
         throw new InputError('Method not allowed.', 405);
     }
-    $transaction = paddlePaymentLinkTransactionId($_SERVER['QUERY_STRING'] ?? '');
-    startQuotesSession();
-    $user = currentUser();
-    session_write_close();
-    if (($user['role'] ?? null) !== 'customer') {
-        throw new InputError('Sign in to the Quotes account that owns this payment, then reopen your link.', 401);
+    if ($queryString !== '' || !($allowPaymentLinkLanding ?? false)) {
+        $transaction = paddlePaymentLinkTransactionId($queryString);
+        startQuotesSession();
+        $user = currentUser();
+        session_write_close();
+        if (($user['role'] ?? null) !== 'customer') {
+            throw new InputError('Sign in to the Quotes account that owns this payment, then reopen your link.', 401);
+        }
+        $checkout = paddlePaymentLinkOpen($user, $transaction, $legacyPaymentEnvironment ?? null);
+        header('Content-Security-Policy: ' . $policy
+            . ($checkout['environment'] === 'live' ? paddleLiveOverlayPolicy() : paddleSandboxOverlayPolicy()));
+        $message = 'Opening Paddle checkout for your payment link.';
     }
-    $checkout = paddlePaymentLinkOpen($user, $transaction, $legacyPaymentEnvironment ?? null);
-    header('Content-Security-Policy: ' . $policy
-        . ($checkout['environment'] === 'live' ? paddleLiveOverlayPolicy() : paddleSandboxOverlayPolicy()));
-    $message = 'Opening Paddle checkout for your payment link.';
 } catch (InputError $error) {
     http_response_code($error->status);
     $message = $error->getMessage();
