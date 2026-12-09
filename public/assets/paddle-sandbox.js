@@ -115,6 +115,7 @@
             }
             attempt.overlay?.destroy();
             sdk.Checkout.open(options);
+            if (status.textContent === opening) status.textContent = '';
         } catch {
             if (startup !== attempt) return;
             attempt.overlay?.destroy();
