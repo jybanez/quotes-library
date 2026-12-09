@@ -7,12 +7,23 @@ const SANDBOX_BILLING_ACTIONS = [
     'payment-method' => 'Update payment method',
     'cancel' => 'Cancel subscription',
     'keep' => 'Keep subscription',
-    'manage' => 'Open Paddle portal',
 ];
 const SANDBOX_PAYMENT_STATUSES = [
     'completed' => 'Paid', 'paid' => 'Paid, processing', 'past_due' => 'Past due',
     'billed' => 'Awaiting payment', 'canceled' => 'Canceled',
 ];
+
+function customerSandboxPortalBinding(int $userId): ?array
+{
+    $settings = paddleSandboxSettings();
+    if ($settings === null) {
+        return null;
+    }
+    $customerId = query("SELECT a.subscription_customer
+        FROM paddle_sandbox_accounts a JOIN users u ON u.id = a.user_id
+        WHERE a.user_id = ? AND u.active = TRUE AND u.role = 'customer'", [$userId])->fetchColumn();
+    return paddleSandboxId($customerId, 'ctm') ? ['customer' => $customerId, 'settings' => $settings] : null;
+}
 
 function customerSandboxBillingBinding(int $userId, bool $lock = false): ?array
 {
@@ -409,27 +420,30 @@ function customerSandboxBillingStatementPdf(array $payment): string
 
 function customerSandboxBillingLink(int $userId, string $intent, string $transactionId): string
 {
+    if ($intent === 'manage') {
+        $binding = customerSandboxPortalBinding($userId);
+        if ($binding === null) {
+            throw new InputError('Billing link not found.', 404);
+        }
+        return paddleCustomerPortalOverview('sandbox', $binding['customer'], $binding['settings']);
+    }
+    if ($intent !== 'invoice') {
+        throw new InputError('Billing action is not available.', 404);
+    }
     $binding = customerSandboxBillingBinding($userId);
     if ($binding === null) {
         throw new InputError('Billing link not found.', 404);
     }
-    if ($intent === 'invoice') {
-        $payment = customerSandboxOwnedPayment($binding, $transactionId);
-        if (!$payment['invoice']) {
-            throw new InputError('Invoice not found.', 404);
-        }
-        [$status, $invoice] = paddleSandboxRequest('/transactions/' . $transactionId . '/invoice?disposition=attachment',
-            $binding['settings'], timeout: 8000, connectTimeout: 4000);
-        if ($status !== 200) {
-            throw new InputError('Paddle Sandbox could not prepare the invoice.', 503);
-        }
-        return customerSandboxBillingUrl($invoice['data']['url'] ?? null, true);
+    $payment = customerSandboxOwnedPayment($binding, $transactionId);
+    if (!$payment['invoice']) {
+        throw new InputError('Invoice not found.', 404);
     }
-    $subscription = customerSandboxSubscription($binding);
-    if ($intent !== 'manage' || !isset(customerSandboxBillingActions($subscription)['manage'])) {
-        throw new InputError('Billing action is not available.', 404);
+    [$status, $invoice] = paddleSandboxRequest('/transactions/' . $transactionId . '/invoice?disposition=attachment',
+        $binding['settings'], timeout: 8000, connectTimeout: 4000);
+    if ($status !== 200) {
+        throw new InputError('Paddle Sandbox could not prepare the invoice.', 503);
     }
-    return paddleCustomerPortalOverview('sandbox', $binding['customer'], $binding['settings']);
+    return customerSandboxBillingUrl($invoice['data']['url'] ?? null, true);
 }
 
 function customerSandboxPaymentMethod(array $binding, array $subscription): array

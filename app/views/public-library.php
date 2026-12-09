@@ -239,7 +239,8 @@ if ($visitor) {
         }
         $hasBillingHistory = !commerceUsesDefaultPlan($accountPlan) || customerSandboxBillingBinding($customerId) !== null;
         $navbarConfig['customerMenu'] = customerAreaNavigation(
-            customerAreaMenu($customerId), $accountPlan, $hasBillingHistory, customerLiveBillingCustomer($customerId) !== null
+            customerAreaMenu($customerId), $accountPlan, $hasBillingHistory,
+            customerLiveBillingCustomer($customerId) !== null || customerSandboxPortalBinding($customerId) !== null
         );
         $navbarConfig['unread'] = (int) customerActivityCounts(customerActivityScope(), $customerId)['unread'];
     }

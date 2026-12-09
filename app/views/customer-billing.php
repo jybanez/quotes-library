@@ -5,7 +5,7 @@ $billingPlan = customerPlan($customerId);
 $purchasePaths = customerSandboxPurchasePaths($billingPlan, $customerId);
 $purchaseLabels = sandboxPlanLabels();
 $billingActions = $sandboxBilling['actions'] ?? [];
-$sandboxPayments = $purchasePaths !== [] || $billingActions !== [];
+$sandboxPayments = $purchasePaths !== [] || $billingActions !== [] || ($hasSandboxBillingPortal ?? false);
 $cancelLabel = $billingActions['cancel'] ?? null;
 $keepLabel = $billingActions['keep'] ?? null;
 $cancellationScheduled = !empty($sandboxBilling['cancellation_scheduled']);
@@ -70,12 +70,14 @@ $hasBillingHistory = $showBillingHistory ?? true;
                 <?php endforeach ?>
             </div>
         <?php endif ?>
-        <?php if ($billingActions): ?>
+        <?php if ($billingActions || ($hasSandboxBillingPortal ?? false)): ?>
             <div class="customer-billing-actions">
                 <?php foreach ($billingActions as $intent => $label): ?>
-                    <button type="button" class="ui-button<?= $intent === 'manage' ? ' ui-button-borderless' : '' ?>"
-                        data-billing-intent="<?= e($intent) ?>"><?= e($label) ?></button>
+                    <button type="button" class="ui-button" data-billing-intent="<?= e($intent) ?>"><?= e($label) ?></button>
                 <?php endforeach ?>
+                <?php if ($hasSandboxBillingPortal ?? false): ?>
+                    <button type="button" class="ui-button ui-button-borderless" data-billing-intent="manage">Open Paddle portal</button>
+                <?php endif ?>
             </div>
         <?php endif ?>
         <?php if ($cancelLabel !== null || $keepLabel !== null): ?>
