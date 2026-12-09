@@ -1,8 +1,8 @@
-import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=0.21.342-navbar';
-import { mountQuoteEngagement } from './quote-engagement.js?v=0.21.342-navbar';
+import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=0.21.343-navbar';
+import { mountQuoteEngagement } from './quote-engagement.js?v=0.21.343-navbar';
 import { updateQuotationLockup } from './quotation-brand.js?v=835.3';
-import { openQuoteCollectionPicker } from './quote-collections.js?v=saved-cards';
-import { mountQuoteImageIcon, openQuoteImageEditor } from './quote-image-editor.js?v=saved-cards';
+import { openQuoteCollectionPicker } from './quote-collections.js?v=saved-cards-helper343';
+import { mountQuoteImageIcon, openQuoteImageEditor } from './quote-image-editor.js?v=saved-cards-helper343';
 
 const navbar = document.querySelector('[data-library-navbar]');
 const feedback = document.querySelector('#auth-feedback');
@@ -23,7 +23,7 @@ main.addEventListener('click', async event => {
     edit.disabled = true;
     reportError('');
     try {
-        const { openMemberProfileSettings } = await import('./member-profile-settings.js?v=0.21.342-navbar');
+        const { openMemberProfileSettings } = await import('./member-profile-settings.js?v=0.21.343-navbar');
         await openMemberProfileSettings({ fromPublicPage: true });
     } catch (error) {
         reportError(error.message);
@@ -35,7 +35,7 @@ main.addEventListener('click', async event => {
 
 try {
     const config = JSON.parse(navbar.dataset.libraryNavbar);
-    const { mountLibraryNavbar } = await import('./library-navbar.js?v=saved-cards');
+    const { mountLibraryNavbar } = await import('./library-navbar.js?v=saved-cards-helper343');
     let openAuth;
     let navbarInstance = await mountLibraryNavbar(navbar, config, (...args) => openAuth?.(...args), reportError);
     new ResizeObserver(() => {
@@ -89,7 +89,7 @@ try {
             }
             if (currentComments) {
                 currentComments.replaceWith(comments);
-                const { mountCollectionCommentMenus } = await import('./public-collection-comments.js?v=2');
+                const { mountCollectionCommentMenus } = await import('./public-collection-comments.js?v=2-helper343');
                 await mountCollectionCommentMenus(comments);
             }
             if (trigger?.matches('[data-collection-comment-sign-in]')) {

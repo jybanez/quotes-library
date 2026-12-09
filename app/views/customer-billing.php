@@ -49,7 +49,7 @@ $hasBillingHistory = $showBillingHistory ?? true;
         <?php if ($purchasePaths): ?>
             <?php if (!commerceUsesDefaultPlan($billingPlan)): ?>
                 <link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1">
-                <script type="module" src="/assets/sandbox-upgrade.js?v=0.21.342-navbar"></script>
+                <script type="module" src="/assets/sandbox-upgrade.js?v=0.21.343-navbar"></script>
             <?php endif ?>
             <div class="customer-billing-actions">
                 <?php foreach ($purchasePaths as $choice => $path): ?>

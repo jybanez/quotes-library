@@ -55,7 +55,7 @@ $isPro = $pricingDetail === 'pro';
                     <?php endif ?>
                     <?php if (isset($purchasePaths[$plan]) && $pricingCustomerId !== null && !commerceUsesDefaultPlan($currentPlan)): ?>
                         <link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1">
-                        <script type="module" src="/assets/sandbox-upgrade.js?v=0.21.342-navbar"></script>
+                        <script type="module" src="/assets/sandbox-upgrade.js?v=0.21.343-navbar"></script>
                     <?php endif ?>
                     <?php require __DIR__ . '/pricing-plan-actions.php'; ?>
                     <?php if ($pricingCustomerId !== null && $pricingDetail !== 'free' && !isset($purchasePaths[$plan])): ?>

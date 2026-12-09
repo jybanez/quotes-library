@@ -1,14 +1,14 @@
-import { prepareHelpers } from './helpers-ui.js?v=0.21.342-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.343-navbar';
 import { renderReport, loadBatchHistory, openReview, openManual } from './workflow.js?v=547';
 import { startPublisherPreview } from './publisher-preview.js?v=557.2';
 import { startCustomerKeys } from './customer-keys.js?v=535';
-import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=0.21.342-navbar';
-import { mountLibraryNavbar } from './library-navbar.js?v=saved-cards';
+import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=0.21.343-navbar';
+import { mountLibraryNavbar } from './library-navbar.js?v=saved-cards-helper343';
 import { mountDiscussionReports } from './reflection-reports.js?v=collection-comments';
 import { mountNotificationTimeline } from './customer-area.js?v=5';
-import { mountMyReflections } from './quote-engagement.js?v=0.21.342-navbar';
-import { mountCustomerCollections } from './customer-collections.js?v=collection-editor-layout';
-import { mountAdminEditors } from './admin-area.js?v=0.21.342-navbar';
+import { mountMyReflections } from './quote-engagement.js?v=0.21.343-navbar';
+import { mountCustomerCollections } from './customer-collections.js?v=collection-editor-layout-helper343';
+import { mountAdminEditors } from './admin-area.js?v=0.21.343-navbar';
 
 const find = selector => document.querySelector(selector);
 let csrf = find('meta[name="csrf-token"]').content;
@@ -101,7 +101,7 @@ async function start() {
         if (collections && !find('[data-collection-create-upgrade]')) await mountCustomerCollections(collections, uiLoader, showError);
         const savedCards = find('[data-saved-quote-cards]');
         if (savedCards) {
-            const { mountSavedQuoteCards } = await import('./saved-quote-cards.js?v=1');
+            const { mountSavedQuoteCards } = await import('./saved-quote-cards.js?v=1-helper343');
             mountSavedQuoteCards(savedCards, uiLoader);
         }
         const notifications = find('[data-notification-timeline]');

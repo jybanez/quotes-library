@@ -222,8 +222,8 @@ function e(string $value): string
         'admin-feature-library' => 'Feature Library', 'admin-system-settings' => 'System Settings',
         default => $customerMenu[$customerSection]['label'] ?? 'Dashboard',
     }) ?> | Wizaya Quotes Library</title>
-    <link rel="modulepreload" href="/assets/helpers/helpers.ui.bundle.min.js?v=0.21.342">
-    <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.342" data-ui-bundle="ui">
+    <link rel="modulepreload" href="/assets/helpers/helpers.ui.bundle.min.js?v=0.21.343">
+    <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.343" data-ui-bundle="ui">
     <link rel="stylesheet" href="/assets/office.css?v=543">
     <?php require __DIR__ . '/../app/views/quotation-head.php'; ?>
     <link rel="stylesheet" href="/assets/customer-area.css?v=collection-editor-cover-and-add">
@@ -233,15 +233,15 @@ function e(string $value): string
     <?php if ($adminSection !== null): ?><link rel="stylesheet" href="/assets/admin-area.css?v=36"><?php endif ?>
     <?php if ($adminSection === 'admin-feature-library'): ?>
         <link rel="stylesheet" href="/assets/admin-feature-library.css?v=7">
-        <script type="module" src="/assets/admin-feature-library.js?v=0.21.342-navbar"></script>
+        <script type="module" src="/assets/admin-feature-library.js?v=0.21.343-navbar"></script>
     <?php endif ?>
-    <?php if ($customerSection === 'billing'): ?><script type="module" src="/assets/customer-billing.js?v=0.21.342-navbar"></script><?php endif ?>
+    <?php if ($customerSection === 'billing'): ?><script type="module" src="/assets/customer-billing.js?v=0.21.343-navbar"></script><?php endif ?>
     <?php if (isset($collectionPage)): ?>
         <link rel="stylesheet" href="/assets/quote-player.css?v=12">
-        <script type="module" src="/assets/collection-slideshow.js?v=0.21.342-navbar"></script>
+        <script type="module" src="/assets/collection-slideshow.js?v=0.21.343-navbar"></script>
     <?php endif ?>
     <?php if ($customerSection === 'media-storage'): ?><link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1"><?php endif ?>
-    <script type="module" src="/assets/office.js?v=collection-comments"></script>
+    <script type="module" src="/assets/office.js?v=collection-comments-helper343"></script>
 </head>
 <body data-access="<?= !$user ? 'guest' : e($user['role']) ?>"
     <?php if ($user): ?>data-account-name="<?= e($user['full_name'] ?? '') ?>" data-account-email="<?= e($user['email']) ?>"
