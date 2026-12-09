@@ -1,0 +1,18 @@
+diff --git a/public/assets/admin-area.js b/public/assets/admin-area.js
+--- a/public/assets/admin-area.js
++++ b/public/assets/admin-area.js
+@@ -512,14 +512,5 @@
+ async function mountServerTabs(host, form, feedback, loader, unlockToken) {
+     const [createTabs, createPasswordField] = await Promise.all([loader.get('ui.tabs'), loader.get('ui.password')]);
+-    const checkoutMode = form.elements.namedItem('checkout_mode');
+-    const checkoutEnabled = form.elements.namedItem('checkout_enabled');
+-    function updateCheckoutAvailability() {
+-        const live = checkoutMode.value === 'live';
+-        checkoutEnabled.querySelector('option[value="1"]').disabled = live;
+-        if (live) checkoutEnabled.value = '0';
+-    }
+-    checkoutMode.addEventListener('change', updateCheckoutAvailability);
+-    updateCheckoutAvailability();
+     const sections = Array.from(host.children);
+     const fields = Array.from(host.querySelectorAll('[data-admin-secret]'), container => {
+         const { adminSecret: name, label } = container.dataset;

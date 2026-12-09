@@ -356,10 +356,12 @@ function adminSystemSettingsPage(array $actor, string $method): array
     $paddle = null;
     try {
         $paddle = paddleSandboxConfiguration();
-        $paddleStatus = ($paddle['enabled'] ?? false) ? 'On for signed-in customers on the development site' : 'Off';
+        $paddleStatus = ($paddle['enabled'] ?? false) ? 'Configured' : 'Off';
     } catch (RuntimeException) {
         $paddleStatus = 'Needs attention';
     }
+    $checkout = billingCheckoutSettings($paddle);
+    $paddleLive = json_decode(managedServerCredential('paddle_live') ?? '{}', true, flags: JSON_THROW_ON_ERROR);
     $notice = $_SESSION['admin_system_settings_notice'] ?? null;
     unset($_SESSION['admin_system_settings_notice']);
     $error = null;
@@ -376,9 +378,9 @@ function adminSystemSettingsPage(array $actor, string $method): array
                 adminSendTestMail($actor, (int) $managed['version']);
             }
             if (isset($_GET['reveal'])) {
-                adminRevealServerCredential($actor, $googleClient, $paddle, (int) $managed['version']);
+                adminRevealServerCredential($actor, $googleClient, $paddle, $paddleLive, (int) $managed['version']);
             }
-            adminSaveServerConfiguration($actor, $googleClient, $paddle);
+            adminSaveServerConfiguration($actor, $googleClient, $paddle, $paddleLive);
         } catch (InputError $exception) {
             if (adminModalRequest()) {
                 reply(['error' => $exception->getMessage()], $exception->status);
@@ -390,7 +392,8 @@ function adminSystemSettingsPage(array $actor, string $method): array
     $server = [
         'Database' => 'Connected',
         'Google OAuth client' => $googleReady ? 'Configured' : 'Unavailable',
-        'Paddle Sandbox' => $paddleStatus,
+        'Checkout environment' => billingCheckoutLabel($checkout),
+        'Paddle Sandbox connection' => $paddleStatus,
         'Billing email sender' => $managed['billing_sender_email'] ?? 'Sender setup required',
         'Billing SMTP' => $smtp['host'] !== '' ? 'Connection settings saved' : 'Host setup required',
         'Catalog signing key' => $managed['catalog_signing'] !== null || is_readable(catalogKeyLocation()) ? 'Present' : 'Unavailable',
@@ -402,10 +405,13 @@ function adminSystemSettingsPage(array $actor, string $method): array
     $maintenance = (bool) $managed['maintenance_enabled'];
     $integrations = [
         'google_client_id' => $googleClient['client_id'] ?? '',
-        'paddle_enabled' => (bool) ($paddle['enabled'] ?? false),
+        'checkout' => $checkout,
         'paddle_api_key_saved' => !empty($paddle['api_key']),
         'paddle_client_token_saved' => !empty($paddle['client_token']),
         'paddle_webhook_secret_saved' => !empty($paddle['webhook_secret']),
+        'paddle_live_api_key_saved' => !empty($paddleLive['api_key']),
+        'paddle_live_client_token_saved' => !empty($paddleLive['client_token']),
+        'paddle_live_webhook_secret_saved' => !empty($paddleLive['webhook_secret']),
         'billing_sender_email' => $managed['billing_sender_email'] ?? '',
         'billing_sender_name' => $managed['billing_sender_name'] ?? '',
         'smtp_password_saved' => $managed['billing_smtp_password'] !== null,
@@ -446,18 +452,32 @@ function adminGoogleConfiguration(?array $existing): ?string
     ]]));
 }
 
-function adminPaddleConfiguration(?array $existing): ?string
+function adminBillingCheckoutInput(array $input): array
 {
-    $enabled = match ($_POST['paddle_enabled'] ?? null) {
-        '0' => false, '1' => true, default => throw new InputError('In Billing, choose a Paddle Sandbox setting.'),
-    };
+    $gateway = $input['checkout_gateway'] ?? null;
+    $mode = $input['checkout_mode'] ?? null;
+    $enabled = $input['checkout_enabled'] ?? null;
+    if ($gateway !== 'paddle' || !in_array($mode, ['sandbox', 'live'], true) || !in_array($enabled, ['0', '1'], true)) {
+        throw new InputError('In Billing, choose a payment gateway, mode, and checkout status.');
+    }
+    return ['gateway' => $gateway, 'mode' => $mode, 'enabled' => $enabled === '1'];
+}
+
+function adminPaddleConfiguration(?array $existing, bool $enableSandbox): ?string
+{
     $settings = $existing ?? ['enabled' => false];
     $next = $settings;
-    $next['enabled'] = $enabled;
+    // Keep the Sandbox connection available for subscriptions and webhooks after pausing new checkout.
+    $next['enabled'] = (bool) ($settings['enabled'] ?? false) || $enableSandbox;
     unset($next['test_user_ids']);
     foreach (['api_key', 'client_token', 'webhook_secret'] as $field) {
         $value = input($_POST, 'paddle_' . $field, 1024);
         if ($value !== '') {
+            if (($field === 'api_key' && !str_starts_with($value, 'pdl_sdbx_apikey_'))
+                || ($field === 'client_token' && !str_starts_with($value, 'test_'))
+                || ($field === 'webhook_secret' && strlen($value) < 16)) {
+                throw new InputError('In Billing, provide valid Sandbox credentials in the Sandbox column.');
+            }
             $next[$field] = $value;
         }
     }
@@ -471,6 +491,27 @@ function adminPaddleConfiguration(?array $existing): ?string
         throw new InputError('In Billing, provide the Sandbox API key, client token and webhook secret.');
     }
     return protectServerConfiguration('paddle_sandbox', jsonValue($next));
+}
+
+function adminPaddleLiveConfiguration(array $existing): ?string
+{
+    $next = $existing;
+    foreach (['api_key', 'client_token', 'webhook_secret'] as $field) {
+        $value = input($_POST, 'paddle_live_' . $field, 1024);
+        if ($value === '') {
+            continue;
+        }
+        $valid = match ($field) {
+            'api_key' => str_starts_with($value, 'pdl_live_apikey_') && strlen($value) > strlen('pdl_live_apikey_'),
+            'client_token' => str_starts_with($value, 'live_') && strlen($value) > strlen('live_'),
+            'webhook_secret' => strlen($value) >= 16,
+        };
+        if (!$valid) {
+            throw new InputError('In Billing, provide valid Live credentials in the Live column.');
+        }
+        $next[$field] = $value;
+    }
+    return $next === $existing ? null : protectServerConfiguration('paddle_live', jsonValue($next));
 }
 
 function adminRequireSecureServerConfiguration(): void
@@ -566,7 +607,7 @@ function adminRequireServerConfigurationUnlock(array $actor): void
     }
 }
 
-function adminRevealServerCredential(array $actor, ?array $google, ?array $paddle, int $version): never
+function adminRevealServerCredential(array $actor, ?array $google, ?array $paddle, array $paddleLive, int $version): never
 {
     adminRequireServerConfigurationUnlock($actor);
     if (filter_var($_POST['version'] ?? null, FILTER_VALIDATE_INT) !== $version) {
@@ -578,6 +619,9 @@ function adminRevealServerCredential(array $actor, ?array $google, ?array $paddl
         'paddle_api_key' => $paddle['api_key'] ?? null,
         'paddle_client_token' => $paddle['client_token'] ?? null,
         'paddle_webhook_secret' => $paddle['webhook_secret'] ?? null,
+        'paddle_live_api_key' => $paddleLive['api_key'] ?? null,
+        'paddle_live_client_token' => $paddleLive['client_token'] ?? null,
+        'paddle_live_webhook_secret' => $paddleLive['webhook_secret'] ?? null,
         'smtp_password' => managedServerCredential('billing_smtp_password'),
         default => null,
     };
@@ -609,7 +653,7 @@ function adminSendTestMail(array $actor, int $version): never
     reply(['ok' => true]);
 }
 
-function adminSaveServerConfiguration(array $actor, ?array $googleClient, ?array $paddleConfig): never
+function adminSaveServerConfiguration(array $actor, ?array $googleClient, ?array $paddleConfig, array $paddleLiveConfig): never
 {
     adminRequireServerConfigurationUnlock($actor);
     $version = filter_var($_POST['version'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
@@ -636,7 +680,19 @@ function adminSaveServerConfiguration(array $actor, ?array $googleClient, ?array
     if ($image === false || $mp3 === false) {
         throw new InputError('In General, enter whole-number upload limits within the ranges shown.');
     }
-    $paddle = adminPaddleConfiguration($paddleConfig);
+    $checkout = adminBillingCheckoutInput($_POST);
+    $previousCheckout = billingCheckoutSettings($paddleConfig);
+    $checkoutSave = $checkout === $previousCheckout ? null : jsonValue($checkout);
+    $paddle = adminPaddleConfiguration($paddleConfig, $checkout['mode'] === 'sandbox' && $checkout['enabled']);
+    $paddleLive = adminPaddleLiveConfiguration($paddleLiveConfig);
+    if ($checkout['mode'] === 'live' && $checkout['enabled']) {
+        $live = $paddleLive === null ? $paddleLiveConfig : json_decode(
+            openServerConfigurationCredential('paddle_live', $paddleLive), true, flags: JSON_THROW_ON_ERROR
+        );
+        if (paddleLiveCheckoutCredentials($live) === null) {
+            throw new InputError('In Billing, configure the Live API key, client token, and webhook secret before turning checkout on.');
+        }
+    }
     $managed = managedServerConfiguration();
     $billingSender = adminBillingEmailSender($managed);
     $smtp = adminBillingSmtpConfiguration($managed);
@@ -664,12 +720,12 @@ function adminSaveServerConfiguration(array $actor, ?array $googleClient, ?array
         $catalog = protectServerConfiguration('catalog_signing', $catalog);
     }
     [$serverChanged, $runtimeChanged] = transaction(static function () use (
-        $actor, $version, $google, $paddle, $catalog, $maintenance, $billingSender, $smtp, $runtimeVersion, $googleSignIn, $image, $mp3
+        $actor, $version, $google, $paddle, $paddleLive, $checkoutSave, $catalog, $maintenance, $billingSender, $smtp, $runtimeVersion, $googleSignIn, $image, $mp3
     ): array {
         $actorId = (int) $actor['id'];
         $accessVersion = (int) $actor['access_version'];
-        $serverChanged = adminSettingsChanged(query('CALL quotes_admin_save_system_configuration(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [$actorId, $accessVersion, $version, $google, $paddle, $catalog, (int) $maintenance, ...$billingSender, ...$smtp]));
+        $serverChanged = adminSettingsChanged(query('CALL quotes_admin_save_system_configuration_v3(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$actorId, $accessVersion, $version, $google, $paddle, $catalog, (int) $maintenance, ...$billingSender, ...$smtp, $paddleLive, $checkoutSave]));
         $runtimeChanged = adminSettingsChanged(query('CALL quotes_admin_update_system_settings(?, ?, ?, ?, ?, ?)',
             [$actorId, $accessVersion, $runtimeVersion, $googleSignIn, $image, $mp3]));
         return [$serverChanged, $runtimeChanged];
@@ -731,6 +787,8 @@ function adminSystemSettingsHistory(): array
         foreach ([
             'google_replaced' => 'Google OAuth client replaced',
             'paddle_replaced' => 'Paddle Sandbox configuration replaced',
+            'paddle_live_replaced' => 'Paddle Live credentials updated',
+            'billing_checkout_changed' => 'Checkout environment or availability changed',
             'catalog_replaced' => 'Catalog signing key replaced',
             'billing_sender_changed' => 'Billing email sender changed',
             'billing_smtp_changed' => 'Billing SMTP settings changed',

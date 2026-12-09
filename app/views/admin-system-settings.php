@@ -83,15 +83,33 @@ $googleOverride = $settings['google_sign_in'] === null ? 'server' : ($settings['
                         <?= $googleReady ? 'data-saved' : '' ?>></div>
                 </div>
                 <div class="admin-server-fields" data-admin-tab="Billing">
-                    <label>Paddle Sandbox<select name="paddle_enabled">
-                        <option value="0" <?= !$integrations['paddle_enabled'] ? 'selected' : '' ?>>Off</option>
-                        <option value="1" <?= $integrations['paddle_enabled'] ? 'selected' : '' ?>>On</option>
-                    </select></label>
-                    <p>When enabled, all signed-in customers on the development site can use Sandbox billing with test payments.</p>
-                    <?php foreach (['api_key' => 'API key', 'client_token' => 'Client token', 'webhook_secret' => 'Webhook secret'] as $key => $label): ?>
-                        <div data-admin-secret="paddle_<?= e($key) ?>" data-label="<?= e($label) ?>"
-                            <?= $integrations['paddle_' . $key . '_saved'] ? 'data-saved' : '' ?>></div>
-                    <?php endforeach ?>
+                    <?php $checkout = $integrations['checkout']; ?>
+                    <div class="admin-checkout-settings">
+                        <label>Gateway<select name="checkout_gateway"><option value="paddle">Paddle</option></select></label>
+                        <label>Mode<select name="checkout_mode">
+                            <option value="sandbox" <?= $checkout['mode'] === 'sandbox' ? 'selected' : '' ?>>Sandbox</option>
+                            <option value="live" <?= $checkout['mode'] === 'live' ? 'selected' : '' ?>>Live</option>
+                        </select></label>
+                        <label>Checkout<select name="checkout_enabled">
+                            <option value="0" <?= !$checkout['enabled'] ? 'selected' : '' ?>>Off</option>
+                            <option value="1" <?= $checkout['enabled'] ? 'selected' : '' ?>>On</option>
+                        </select></label>
+                    </div>
+                    <p>These settings apply to new checkouts.</p>
+                    <fieldset class="admin-paddle-fieldset">
+                        <legend>Paddle</legend>
+                        <div class="admin-paddle-environments">
+                            <?php foreach (['paddle_' => 'Sandbox', 'paddle_live_' => 'Live'] as $prefix => $environment): ?>
+                                <section class="admin-paddle-column" aria-labelledby="admin-billing-<?= e($environment) ?>">
+                                    <h3 id="admin-billing-<?= e($environment) ?>"><?= e($environment) ?></h3>
+                                    <?php foreach (['api_key' => 'API key', 'client_token' => 'Client token', 'webhook_secret' => 'Webhook secret'] as $key => $label): ?>
+                                        <div data-admin-secret="<?= e($prefix . $key) ?>" data-label="<?= e($label) ?>"
+                                            <?= $integrations[$prefix . $key . '_saved'] ? 'data-saved' : '' ?>></div>
+                                    <?php endforeach ?>
+                                </section>
+                            <?php endforeach ?>
+                        </div>
+                    </fieldset>
                 </div>
                 <div class="admin-server-fields" data-admin-tab="Mail">
                     <h3>SMTP connection</h3>

@@ -4,6 +4,8 @@
             data-auth-price="<?= webE($prices[$plan] . $cadences[$plan]) ?>"<?php if ((string) $plan !== $freePlan): ?>
             data-auth-title="Sign up for <?= webE($label) ?>"
             data-pricing-billing="<?= webE($billingPath . '&plan=' . $plan . $countryQuery) ?>"<?php endif ?>>Sign up for <?= webE($label) ?></button>
+    <?php elseif (isset($livePurchasePaths[$plan]) && !$upgrade): ?>
+        <a class="ui-button ui-button-primary pricing-plan-action" href="<?= webE($livePurchasePaths[$plan]) ?>">Subscribe to <?= webE($label) ?></a>
     <?php elseif ($state !== null): ?>
         <div class="pricing-plan-state"><?= webE($state) ?></div>
     <?php elseif (isset($purchasePaths[$plan])): ?>

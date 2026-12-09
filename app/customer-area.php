@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/paddle-sandbox.php';
 require_once __DIR__ . '/product-catalog.php';
 require_once __DIR__ . '/paddle-sandbox-changes.php';
+require_once __DIR__ . '/paddle-live-checkout.php';
 
 function customerSandboxPurchasePaths(?string $current, ?int $userId = null): array
 {
@@ -12,11 +13,21 @@ function customerSandboxPurchasePaths(?string $current, ?int $userId = null): ar
         return [];
     }
     if (commerceUsesDefaultPlan($current)) {
+        if (paddleSandboxNewCheckoutSettings() === null) {
+            return [];
+        }
         $paths = [];
         foreach (array_keys(sandboxPlanOffers()) as $plan) {
             $paths[$plan] = '/sandbox-billing/?plan=' . rawurlencode((string) $plan);
         }
         return $paths;
+    }
+    // Manage only an existing Sandbox subscription, regardless of the new-checkout mode.
+    $sandboxPlan = $userId === null ? null : paddleSandboxPlan($userId);
+    if ($sandboxPlan !== null) {
+        $current = $sandboxPlan;
+    } elseif ($userId !== null && paddleLiveEntitlement($userId) !== null) {
+        return [];
     }
     $parent = $userId === null ? null : customerSandboxPlanOfferId($userId);
     $paths = [];
@@ -51,6 +62,9 @@ function customerSignupPlan(string $plan): bool
     if (!commerceProductId($plan) || commerceUsesDefaultPlan($plan)) {
         return false;
     }
+    if (billingCheckoutSettings(paddleSandboxConfiguration())['mode'] === 'live') {
+        return isset(paddleLivePlanOffers()[$plan]);
+    }
     $settings = paddleSandboxSettings();
     if ($settings !== null && paddleSandboxRequestOriginMatches($settings)) {
         return isset(sandboxPlanOffers()[$plan]);
@@ -77,6 +91,10 @@ function customerConfiguredPlan(int $userId): ?string
 
 function customerPlan(int $userId): ?string
 {
+    $live = paddleLiveEntitlement($userId);
+    if ($live !== null) {
+        return $live['plan_product_id'];
+    }
     $entitlement = paddleSandboxEntitlement($userId);
     return $entitlement === null ? customerConfiguredPlan($userId)
         : ($entitlement['plan_product_id'] ?? commerceDefaultPlanId());
@@ -84,12 +102,16 @@ function customerPlan(int $userId): ?string
 
 function customerPlanActions(int $userId, ?string $plan): array
 {
-    $choices = array_diff_key(customerSandboxPurchasePaths($plan, $userId), ['@storage' => true]);
+    $choices = customerLivePurchasePaths($userId) + array_diff_key(customerSandboxPurchasePaths($plan, $userId), ['@storage' => true]);
     return ['canUpgrade' => $choices !== [], 'canManageSubscription' => !commerceUsesDefaultPlan($plan)];
 }
 
 function customerPlanLabel(?string $plan, int $userId): string
 {
+    $live = paddleLiveEntitlement($userId);
+    if ($live !== null) {
+        return paddleCommerceCatalog('live')['offers'][$live['plan_offer_id']]['label'] ?? 'Live subscription';
+    }
     if (paddleSandboxSettings() !== null) {
         return sandboxPlanOffer($plan, customerSandboxPlanOfferId($userId))['label'] ?? currentProducts()[$plan]['label'] ?? 'Free';
     }
@@ -111,6 +133,11 @@ function customerLocalCapabilities(?string $plan): array
 
 function customerHasCapability(int $userId, string $capability): bool
 {
+    $live = paddleLiveEntitlement($userId);
+    if ($live !== null) {
+        $offer = paddleCommerceCatalog('live')['offers'][$live['plan_offer_id']] ?? null;
+        return in_array($capability, commercePlanCapabilities($offer), true);
+    }
     $entitlement = paddleSandboxEntitlement($userId);
     $offerId = $entitlement['plan_offer_id'] ?? null;
     $capabilities = $entitlement === null
@@ -121,6 +148,10 @@ function customerHasCapability(int $userId, string $capability): bool
 
 function customerMediaQuotaBytes(int $userId): int
 {
+    $live = paddleLiveEntitlement($userId);
+    if ($live !== null) {
+        return 1_000_000_000 * ((int) $live['base_storage_gb'] + (int) $live['additional_storage_gb']);
+    }
     $entitlement = paddleSandboxEntitlement($userId);
     if ($entitlement === null) {
         $plan = customerConfiguredPlan($userId);
@@ -142,6 +173,18 @@ function customerPlanQuotaBytes(?string $plan): int
 function customerPublicPricingCatalog(): array
 {
     $settings = paddleSandboxSettings();
+    if (billingCheckoutSettings($settings)['mode'] === 'live') {
+        $offers = paddleLivePlanOffers();
+        $labels = array_column($offers, 'label', 'product_id');
+        $free = commerceDefaultPlanId();
+        if ($free !== null && isset(currentProducts()[$free])) {
+            $labels[$free] = currentProducts()[$free]['label'];
+        }
+        if ($offers !== []) {
+            return ['sandbox' => false, 'offers' => $offers, 'labels' => $labels];
+        }
+        $settings = null;
+    }
     $sandbox = $settings !== null && paddleSandboxRequestOriginMatches($settings);
     $offers = $sandbox ? sandboxPublishedBillingOffers(visibleOnly: true) : [];
     $labels = $sandbox

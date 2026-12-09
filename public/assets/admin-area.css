@@ -834,3 +834,16 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.admin-checkout-settings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; }
+.admin-paddle-fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: .75rem;
+    border: 1px solid var(--ui-border-strong);
+    border-radius: 8px;
+}
+.admin-paddle-fieldset legend { padding-inline: .375rem; color: var(--ui-text); font-weight: 700; }
+@media (max-width: 640px) {
+    .admin-checkout-settings { grid-template-columns: minmax(0, 1fr); }
+}

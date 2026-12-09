@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/server-configuration.php';
+require_once __DIR__ . '/paddle-live-fulfillment.php';
 
 function paddleLiveWebhookSecret(): ?string
 {
@@ -39,14 +40,14 @@ function paddleLiveVerifySignature(string $raw, string $header, string $secret, 
     throw new InputError('Invalid Paddle signature.', 401);
 }
 
-function paddleLiveRecordReceipt(string $raw, string $signature, string $secret, int $now): void
+function paddleLiveRecordReceipt(string $raw, string $signature, string $secret, int $now): array
 {
     paddleLiveVerifySignature($raw, $signature, $secret, $now);
     $event = json_decode($raw, true);
     $id = $event['event_id'] ?? null;
     $kind = $event['event_type'] ?? null;
     $occurred = $event['occurred_at'] ?? null;
-    if (!is_string($id) || !preg_match('/\Aevt_[a-z0-9]{26}\z/D', $id)
+    if (!is_string($id) || !preg_match('/\A(?:evt|ntfsimevt)_[a-z0-9]{26}\z/D', $id)
         || !is_string($kind) || !preg_match('/\A[a-z][a-z_]{0,38}\.[a-z][a-z_]{0,38}\z/D', $kind)
         || !is_array($event['data'] ?? null)
         || !is_string($occurred) || !preg_match('/\A[1-9]\d{3}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})\z/D', $occurred)) {
@@ -70,4 +71,23 @@ function paddleLiveRecordReceipt(string $raw, string $signature, string $secret,
             throw $error;
         }
     }
+    return ['id' => $id, 'type' => $kind, 'occurred' => $time, 'data' => $event['data']];
+}
+
+function paddleLiveReceive(string $raw, string $signature, string $secret, int $now, ?callable $read = null): string
+{
+    $event = paddleLiveRecordReceipt($raw, $signature, $secret, $now);
+    $kind = $event['type'];
+    if (!str_starts_with($event['id'], 'evt_')
+        || ($kind !== 'transaction.completed' && !in_array($kind, PADDLE_SANDBOX_LIFECYCLE, true))) {
+        return 'ignored';
+    }
+    $read ??= static function (string $collection, string $id): array {
+        $key = customerLiveBillingApiKey();
+        if ($key === null) {
+            throw new RuntimeException('The Live Paddle read credential is not configured.');
+        }
+        return paddleLiveRead($collection, $id, ['api_key' => $key]);
+    };
+    return paddleLiveFulfill($event['id'], $kind, $event['occurred'], $event['data'], $read);
 }

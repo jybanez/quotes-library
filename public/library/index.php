@@ -408,8 +408,8 @@ try {
         }
         $pricingSandbox = null;
         if (!$fragment && ($scope['visitor']['role'] ?? null) === 'customer'
-            && customerPlan((int) $scope['visitor']['id']) === 'free') {
-            $settings = paddleSandboxSettings();
+            && commerceUsesDefaultPlan(customerPlan((int) $scope['visitor']['id']))) {
+            $settings = paddleSandboxNewCheckoutSettings();
             if ($settings !== null && paddleSandboxRequestOriginMatches($settings)) {
                 $pricingSandbox = $settings['client_token'];
                 header('Cache-Control: private, no-store');

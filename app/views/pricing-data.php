@@ -18,6 +18,7 @@ $planLabels = $pricingCatalog['labels'];
 $pricingCountry = $sandboxPricing ? commercePricingCountry($_GET['country'] ?? null) : '';
 $countryQuery = $pricingCountry === '' ? '' : '&country=' . rawurlencode($pricingCountry);
 $purchasePaths = $pricingCustomerId === null ? [] : customerSandboxPurchasePaths($currentPlan, $pricingCustomerId);
+$livePurchasePaths = $pricingCustomerId === null ? [] : customerLivePurchasePaths($pricingCustomerId);
 $upgradeChoices = array_diff_key($purchasePaths, ['@storage' => true]);
 $upgrade = $pricingDetail === null && ($_GET['upgrade'] ?? null) === '1' && $pricingCustomerId !== null;
 $countryOptions = [];
@@ -62,8 +63,13 @@ uksort($planLabels, static fn($left, $right) =>
 $detailPaths = array_flip($detailPlans);
 $plans = array_keys($planLabels);
 $visiblePlans = $upgrade ? array_intersect_key($planLabels, $upgradeChoices) : $planLabels;
-$storagePath = $purchasePaths['@storage'] ?? null;
-$storageOptions = $pricingDetail === null ? sandboxStoragePricingOffers($pricingCountry) : [];
+$livePricing = billingCheckoutSettings(paddleSandboxConfiguration())['mode'] === 'live';
+$storagePath = $livePricing ? null : ($purchasePaths['@storage'] ?? null);
+$storageOptions = match (true) {
+    $pricingDetail !== null => [],
+    $livePricing => paddleLiveStoragePricingOffers(),
+    default => sandboxStoragePricingOffers($pricingCountry),
+};
 if ($storageOptions !== []) {
     $addonOrder = commerceProductOrderRanks('addon');
     uasort($storageOptions, static fn(array $left, array $right) =>
