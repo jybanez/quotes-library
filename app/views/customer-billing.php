@@ -8,6 +8,13 @@ $purchaseLabels = sandboxPlanLabels();
 $livePurchasePaths = customerLivePurchasePaths($customerId);
 $livePurchaseLabels = $livePurchasePaths ? array_column(paddleLivePlanOffers(), 'label', 'product_id') : [];
 $billingActions = $sandboxBilling['actions'] ?? [];
+$billingMode = billingCheckoutSettings(paddleSandboxConfiguration())['mode'];
+$portalIntents = array_filter([
+    'sandbox' => ($hasSandboxBillingPortal ?? false) ? 'manage' : null,
+    'live' => ($hasLiveBillingPortal ?? false) ? 'live-portal' : null,
+]);
+$primaryPortalIntent = $portalIntents[$billingMode] ?? null;
+unset($portalIntents[$billingMode]);
 $sandboxPayments = $purchasePaths !== [] || $billingActions !== [] || ($hasSandboxBillingPortal ?? false);
 $cancelLabel = $billingActions['cancel'] ?? null;
 $keepLabel = $billingActions['keep'] ?? null;
@@ -47,9 +54,9 @@ $hasBillingHistory = $showBillingHistory ?? true;
         <p data-billing-scheduled<?= !$cancellationScheduled ? ' hidden' : '' ?>>
             Cancellation scheduled. Access continues until the date shown above.
         </p>
-        <?php if ($hasLiveBillingPortal ?? false): ?>
+        <?php if ($primaryPortalIntent !== null): ?>
             <div class="customer-billing-actions">
-                <button class="ui-button" type="button" data-billing-intent="live-portal">Manage billing</button>
+                <button class="ui-button" type="button" data-billing-intent="<?= e($primaryPortalIntent) ?>">Manage billing</button>
             </div>
         <?php endif ?>
         <?php if ($sandboxPayments): ?>
@@ -83,14 +90,14 @@ $hasBillingHistory = $showBillingHistory ?? true;
                 <?php endforeach ?>
             </div>
         <?php endif ?>
-        <?php if ($billingActions || ($hasSandboxBillingPortal ?? false)): ?>
+        <?php if ($billingActions || $portalIntents): ?>
             <div class="customer-billing-actions">
                 <?php foreach ($billingActions as $intent => $label): ?>
                     <button type="button" class="ui-button" data-billing-intent="<?= e($intent) ?>"><?= e($label) ?></button>
                 <?php endforeach ?>
-                <?php if ($hasSandboxBillingPortal ?? false): ?>
-                    <button type="button" class="ui-button ui-button-borderless" data-billing-intent="manage">Open Paddle portal</button>
-                <?php endif ?>
+                <?php foreach ($portalIntents as $environment => $intent): ?>
+                    <button type="button" class="ui-button ui-button-borderless" data-billing-intent="<?= e($intent) ?>">Open Paddle <?= e(ucfirst($environment)) ?> portal</button>
+                <?php endforeach ?>
             </div>
         <?php endif ?>
         <?php if ($cancelLabel !== null || $keepLabel !== null): ?>
