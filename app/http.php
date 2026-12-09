@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/customer-registration.php';
 require_once __DIR__ . '/member-profiles.php';
+require_once __DIR__ . '/profile-images.php';
 
 function startQuotesSession(): void
 {
@@ -353,12 +354,12 @@ function dispatch(string $action, ?array $user): never
     if ($action === 'account-update') {
         $name = input($_POST, 'full_name', 150, true);
         $photo = accountAvatar($_FILES['avatar'] ?? null);
-        $version = $photo === null ? null : hash('sha256', $photo);
-        query('CALL update_quotes_account_profile(?, ?, ?, ?)', [(int) $user['id'], $name, $photo, $version])->closeCursor();
+        $version = saveAccountProfileImage((int) $user['id'], $name, $photo);
         reply(['ok' => true, 'full_name' => $name, 'avatar_version' => $version ?? $user['avatar_version']]);
     }
     if ($action === 'account-avatar') {
-        $photo = query('SELECT avatar_webp FROM users WHERE id = ? AND active = TRUE', [(int) $user['id']])->fetchColumn();
+        $image = profileImageColumns('avatar_webp', 'avatar');
+        $photo = profileImageRead(query("SELECT $image FROM users WHERE id = ? AND active = TRUE", [(int) $user['id']])->fetch());
         if (!$photo) {
             throw new InputError('No account photo is available.', 404);
         }

@@ -6,6 +6,7 @@ if (PHP_SAPI !== 'cli') {
 }
 $root = dirname(__DIR__);
 require $root . '/app/common.php';
+require $root . '/app/profile-images.php';
 require $root . '/app/review.php';
 require $root . '/app/public-library.php';
 require $root . '/app/website-publication.php';
@@ -378,10 +379,13 @@ $report = runOwnerPublicationTransaction($mode, static function (PDO $db) use ($
         WHERE author_id = ? AND country_code = ? FOR UPDATE", [$france, $franceProfile['portrait_territory']]);
     $credit = $franceProfile['portrait']['credit'];
     if (!$profile) {
+        $fileMetadata = profileImageFileWrites() ? profileImageStage($portrait) : [];
+        $fileColumns = $fileMetadata ? ',portrait_file_key,portrait_file_sha256,portrait_file_size' : '';
+        $fileValues = $fileMetadata ? ',?,?,?' : '';
         $statement = $db->prepare("INSERT INTO public_author_profiles
-            (author_id,country_code,biography,biography_approved_at,portrait,portrait_type,portrait_credit,portrait_cleared_at)
-            VALUES (?,?,?,UTC_TIMESTAMP(6),?,'image/jpeg',?,UTC_TIMESTAMP(6))");
-        $statement->execute([$france, $franceProfile['portrait_territory'], $franceProfile['biography'], $portrait, $credit]);
+            (author_id,country_code,biography,biography_approved_at,portrait,portrait_type,portrait_credit,portrait_cleared_at$fileColumns)
+            VALUES (?,?,?,UTC_TIMESTAMP(6),?,'image/jpeg',?,UTC_TIMESTAMP(6)$fileValues)");
+        $statement->execute([$france, $franceProfile['portrait_territory'], $franceProfile['biography'], $portrait, $credit, ...$fileMetadata]);
     } elseif ($profile[0]['biography'] !== $franceProfile['biography'] || $profile[0]['portrait_credit'] !== $credit
         || $profile[0]['portrait_type'] !== 'image/jpeg' || $profile[0]['portrait_expires_on'] !== null
         || (int) $profile[0]['biography_visible'] !== 1 || (int) $profile[0]['portrait_visible'] !== 1

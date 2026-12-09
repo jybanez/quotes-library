@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/profile-images.php';
+
 function webQuoteEngagement(int $quoteId, ?array $visitor): array
 {
     $userId = $visitor === null ? null : (int) $visitor['id'];
@@ -32,9 +34,9 @@ function webOwnReflectionAvatarPath(?string $version): ?string
 
 function webQuoteReflectionAvatar(int $quoteId, string $reflectionId, string $version): ?string
 {
-    $photo = query('SELECT u.avatar_webp FROM quote_reflections r JOIN users u ON u.id = r.user_id AND u.active = TRUE
-        WHERE r.quote_id = ? AND r.public_id = UNHEX(?) AND u.avatar_version = ?', [$quoteId, $reflectionId, $version])->fetchColumn();
-    return $photo ?: null;
+    $image = profileImageColumns('u.avatar_webp', 'u.avatar');
+    return profileImageRead(query("SELECT $image FROM quote_reflections r JOIN users u ON u.id = r.user_id AND u.active = TRUE
+        WHERE r.quote_id = ? AND r.public_id = UNHEX(?) AND u.avatar_version = ?", [$quoteId, $reflectionId, $version])->fetch());
 }
 
 function webQuoteReaction(int $quoteId, ?int $userId): array

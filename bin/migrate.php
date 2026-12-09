@@ -81,6 +81,8 @@ $admin->exec("GRANT EXECUTE ON PROCEDURE $database.register_quotes_customer TO $
 $admin->exec("GRANT EXECUTE ON PROCEDURE $database.update_quotes_account_name TO $account");
 $admin->exec("GRANT EXECUTE ON PROCEDURE $database.change_quotes_account_password TO $account");
 $admin->exec("GRANT EXECUTE ON PROCEDURE $database.update_quotes_account_profile TO $account");
+$admin->exec("GRANT EXECUTE ON PROCEDURE $database.update_quotes_account_profile_with_file TO $account");
+$admin->exec("GRANT EXECUTE ON PROCEDURE $database.import_quotes_google_avatar_with_file TO $account");
 $admin->exec("GRANT SELECT, INSERT, DELETE ON $database.quote_reactions TO $account");
 $admin->exec("GRANT SELECT, INSERT, UPDATE (body), DELETE ON $database.quote_reflections TO $account");
 $admin->exec("GRANT SELECT, INSERT, UPDATE ON $database.reflection_post_limits TO $account");

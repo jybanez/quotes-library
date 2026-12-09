@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/profile-images.php';
+
 function reflectionPublicId(array $data, string $field = 'reflection_id'): string
 {
     $id = input($data, $field, 32, true);
@@ -56,11 +58,11 @@ function webReflectionReplies(int $quoteId, string $id): array
 
 function webQuoteReplyAvatar(int $quoteId, int $replyId, string $version): ?string
 {
-    $photo = query('SELECT u.avatar_webp FROM reflection_replies reply
+    $image = profileImageColumns('u.avatar_webp', 'u.avatar');
+    return profileImageRead(query("SELECT $image FROM reflection_replies reply
         JOIN quote_reflections reflection ON reflection.public_id = reply.reflection_id
         JOIN users u ON u.id = reply.user_id AND u.active = TRUE
-        WHERE reply.id = ? AND reflection.quote_id = ? AND u.avatar_version = ?', [$replyId, $quoteId, $version])->fetchColumn();
-    return $photo ?: null;
+        WHERE reply.id = ? AND reflection.quote_id = ? AND u.avatar_version = ?", [$replyId, $quoteId, $version])->fetch());
 }
 
 function webReflectionLikes(string $id, int $userId): array
