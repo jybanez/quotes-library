@@ -102,7 +102,7 @@ function customerPlan(int $userId): ?string
 
 function customerPlanActions(int $userId, ?string $plan): array
 {
-    $choices = customerLivePurchasePaths($userId) + array_diff_key(customerSandboxPurchasePaths($plan, $userId), ['@storage' => true]);
+    $choices = customerLivePurchasePlans($userId) + array_diff_key(customerSandboxPurchasePaths($plan, $userId), ['@storage' => true]);
     return ['canUpgrade' => $choices !== [], 'canManageSubscription' => !commerceUsesDefaultPlan($plan)];
 }
 

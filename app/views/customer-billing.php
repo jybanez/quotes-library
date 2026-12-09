@@ -5,8 +5,8 @@ $billingPlan = customerPlan($customerId);
 $liveBillingStatus = paddleLiveBillingStatus($customerId);
 $purchasePaths = customerSandboxPurchasePaths($billingPlan, $customerId);
 $purchaseLabels = sandboxPlanLabels();
-$livePurchasePaths = customerLivePurchasePaths($customerId);
-$livePurchaseLabels = $livePurchasePaths ? array_column(paddleLivePlanOffers(), 'label', 'product_id') : [];
+$livePurchasePlans = customerLivePurchasePlans($customerId);
+$livePurchaseLabels = $livePurchasePlans ? array_column(paddleLivePlanOffers(), 'label', 'product_id') : [];
 $billingActions = $sandboxBilling['actions'] ?? [];
 $billingMode = billingCheckoutSettings(paddleSandboxConfiguration())['mode'];
 $portalIntents = array_filter([
@@ -22,8 +22,15 @@ $cancellationScheduled = !empty($sandboxBilling['cancellation_scheduled']);
 unset($billingActions['cancel'], $billingActions['keep']);
 unset($purchasePaths['@storage']);
 $hasBillingHistory = $showBillingHistory ?? true;
+$newCheckout = $billingCheckoutLive ?? $billingCheckoutSandbox ?? null;
 ?>
+<?php if ($newCheckout !== null): ?><script defer src="/assets/paddle-sandbox.js?v=same-page-checkout"></script><?php endif ?>
 <div class="customer-billing" data-customer-billing
+    <?php if ($newCheckout !== null): ?>
+        <?= isset($billingCheckoutLive) ? 'data-live-checkout' : 'data-sandbox-checkout' ?>
+        data-client-token="<?= e($newCheckout['client_token']) ?>" data-csrf="<?= e(csrf()) ?>"
+        data-pricing-country="<?= e($pricingCountry) ?>"
+    <?php endif ?>
     <?php if (isset($billingPaddleToken)): ?>data-billing-paddle-token="<?= e($billingPaddleToken) ?>"<?php endif ?>>
     <div class="customer-billing-columns<?= $hasBillingHistory ? ' customer-billing-columns--history' : '' ?>">
     <section class="customer-card customer-billing-panel customer-billing-plan" aria-labelledby="billing-plan-label" tabindex="0">
@@ -61,13 +68,16 @@ $hasBillingHistory = $showBillingHistory ?? true;
         <?php endif ?>
         <?php if ($sandboxPayments): ?>
             <p><strong>Test mode.</strong> Payments use Paddle Sandbox.</p>
-        <?php elseif (!$livePurchasePaths): ?>
+        <?php elseif (!$livePurchasePlans): ?>
             <p>Online checkout is pending.</p>
         <?php endif ?>
-        <?php if ($livePurchasePaths): ?>
+        <?php if ($livePurchasePlans): ?>
             <div class="customer-billing-actions">
-                <?php foreach ($livePurchasePaths as $choice => $path): ?>
-                    <a class="ui-button" href="<?= e($path) ?>"><?= e('Subscribe to ' . $livePurchaseLabels[$choice]) ?></a>
+                <?php foreach (array_keys($livePurchasePlans) as $choice): ?>
+                    <div data-checkout-action>
+                        <button class="ui-button" type="button" data-checkout-plan="<?= e((string) $choice) ?>">Subscribe to <?= e($livePurchaseLabels[$choice]) ?></button>
+                        <p role="status" data-checkout-status></p>
+                    </div>
                 <?php endforeach ?>
             </div>
         <?php endif ?>
@@ -84,8 +94,13 @@ $hasBillingHistory = $showBillingHistory ?? true;
                             <p role="status" data-sandbox-upgrade-status></p>
                             <button class="ui-button" type="button" data-sandbox-upgrade-refresh hidden>Refresh Billing</button>
                         </div>
+                    <?php elseif (isset($billingCheckoutSandbox)): ?>
+                        <div data-checkout-action>
+                            <button class="ui-button" type="button" data-checkout-plan="<?= e((string) $choice) ?>">Subscribe to <?= e($purchaseLabels[$choice]) ?></button>
+                            <p role="status" data-checkout-status></p>
+                        </div>
                     <?php else: ?>
-                    <a class="ui-button" href="<?= e($path . ($pricingCountry === '' ? '' : '&country=' . $pricingCountry)) ?>"><?= e('Subscribe to ' . $purchaseLabels[$choice]) ?></a>
+                        <a class="ui-button" href="<?= e($path . ($pricingCountry === '' ? '' : '&country=' . $pricingCountry)) ?>"><?= e('Subscribe to ' . $purchaseLabels[$choice]) ?></a>
                     <?php endif ?>
                 <?php endforeach ?>
             </div>

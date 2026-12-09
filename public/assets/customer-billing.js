@@ -89,7 +89,7 @@ import { prepareHelpers } from './helpers-ui.js?v=0.21.343-navbar';
             });
             if (!confirmed) return;
         }
-        const { prepareSandboxPaddle } = await import('./paddle-sandbox-sdk.js?v=1');
+        const { prepareSandboxPaddle } = await import('./paddle-sandbox-sdk.js?v=same-page-checkout');
         const sdk = await prepareSandboxPaddle(token, handlePaymentMethodEvent);
         paymentButton = button;
         try {

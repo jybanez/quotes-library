@@ -1,11 +1,12 @@
-<div class="pricing-plan-actions"<?= isset($pricingSandbox, $purchasePaths[$plan]) ? ' data-checkout-action' : '' ?>>
+<div class="pricing-plan-actions"<?= (isset($pricingSandbox, $purchasePaths[$plan]) || isset($pricingLive, $livePurchasePlans[$plan])) ? ' data-checkout-action' : '' ?>>
     <?php if (!$visitor && isset($prices[$plan])): ?>
         <button class="ui-button<?= ($pricingDetail === 'free') ? '' : ' ui-button-primary' ?> pricing-plan-action" type="button" data-auth="register"
             data-auth-price="<?= webE($prices[$plan] . $cadences[$plan]) ?>"<?php if ((string) $plan !== $freePlan): ?>
             data-auth-title="Sign up for <?= webE($label) ?>"
             data-pricing-billing="<?= webE($billingPath . '&plan=' . $plan . $countryQuery) ?>"<?php endif ?>>Sign up for <?= webE($label) ?></button>
-    <?php elseif (isset($livePurchasePaths[$plan]) && !$upgrade): ?>
-        <a class="ui-button ui-button-primary pricing-plan-action" href="<?= webE($livePurchasePaths[$plan]) ?>">Subscribe to <?= webE($label) ?></a>
+    <?php elseif (isset($pricingLive, $livePurchasePlans[$plan])): ?>
+        <button class="ui-button ui-button-primary pricing-plan-action" type="button" data-checkout-plan="<?= webE((string) $plan) ?>">Subscribe to <?= webE($label) ?></button>
+        <p class="status" role="status" data-checkout-status></p>
     <?php elseif ($state !== null): ?>
         <div class="pricing-plan-state"><?= webE($state) ?></div>
     <?php elseif (isset($purchasePaths[$plan])): ?>

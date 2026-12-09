@@ -293,9 +293,17 @@ function paddleCommerceRequest(string $environment, string $path, array $setting
     if (PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA')) {
         curl_setopt($curl, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
     }
-    $observeDraft = $environment === 'sandbox' && $method === 'POST' && $path === '/transactions';
+    $checkoutOperation = match (true) {
+        $method === 'POST' && $path === '/transactions' => 'draft creation',
+        $environment === 'live' && $method === 'POST' && $path === '/customers' => 'customer creation',
+        $environment === 'live' && $method === 'GET' && str_starts_with($path, '/customers?email=') => 'customer lookup',
+        $environment === 'live' && $method === 'GET' && str_starts_with($path, '/customers/') => 'customer verification',
+        $environment === 'live' && $method === 'GET' && str_starts_with($path, '/transactions/') => 'transaction verification',
+        $environment === 'live' && $method === 'PATCH' && str_starts_with($path, '/transactions/') => 'draft cancellation',
+        default => null,
+    };
     $requestId = null;
-    if ($observeDraft) {
+    if ($checkoutOperation !== null) {
         curl_setopt($curl, CURLOPT_HEADERFUNCTION, static function (CurlHandle $handle, string $line) use (&$requestId): int {
             if (preg_match('/\A(?:x-paddle-request-id|paddle-request-id|x-request-id):\s*([0-9a-f-]{36})\s*\z/iD', $line, $matches)) {
                 $requestId = $matches[1];
@@ -307,13 +315,17 @@ function paddleCommerceRequest(string $environment, string $path, array $setting
     $payload = is_string($body) ? json_decode($body, true) : null;
     $http = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
     $errno = curl_errno($curl);
-    if ($observeDraft && ($http !== 201 || $errno !== 0 || !paddleSandboxId($payload['data']['id'] ?? null, 'txn'))) {
-        paddleSandboxLogCheckoutTransport($curl, $http, $errno, $payload['meta']['request_id'] ?? $requestId);
+    $expected = $method === 'POST' ? 201 : 200;
+    if ($checkoutOperation !== null && ($http !== $expected || $errno !== 0
+        || ($checkoutOperation === 'draft creation' && !paddleSandboxId($payload['data']['id'] ?? null, 'txn')))) {
+        paddleLogCheckoutTransport($curl, $environment, $checkoutOperation, $http, $errno,
+            $payload['meta']['request_id'] ?? $requestId, $payload['error']['code'] ?? null);
     }
     return [$http, is_array($payload) ? $payload : [], $errno];
 }
 
-function paddleSandboxLogCheckoutTransport(CurlHandle $curl, int $http, int $errno, mixed $requestId): void
+function paddleLogCheckoutTransport(CurlHandle $curl, string $environment, string $operation, int $http, int $errno,
+    mixed $requestId, mixed $errorCode): void
 {
     $fields = ['http' => $http, 'curl_errno' => $errno];
     foreach ([
@@ -328,7 +340,10 @@ function paddleSandboxLogCheckoutTransport(CurlHandle $curl, int $http, int $err
     if (is_string($requestId) && preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/iD', $requestId)) {
         $fields['request_id'] = $requestId;
     }
-    error_log('Quotes Paddle Sandbox draft transport ' . jsonValue($fields));
+    if (is_string($errorCode) && preg_match('/\A[a-z_0-9]{1,80}\z/D', $errorCode)) {
+        $fields['error_code'] = $errorCode;
+    }
+    error_log('Quotes Paddle ' . ucfirst($environment) . ' ' . $operation . ' transport ' . jsonValue($fields));
 }
 
 function paddleSandboxRead(string $kind, string $id, array $settings, int $timeout = 1800): array
