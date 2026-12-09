@@ -484,6 +484,8 @@ function customerSandboxPaymentMethod(array $binding, array $subscription): arra
         || (!$active && (($payment['status'] ?? null) !== 'past_due' || (int) $balance <= 0))) {
         throw new InputError('Paddle Sandbox could not verify the payment method update.', 503);
     }
+    require_once __DIR__ . '/paddle-payment-link-records.php';
+    paddleRecordSubscriptionPaymentLink('sandbox', $payment);
     return ['transactionId' => $payment['id'], 'amountDue' => $active ? null : commerceMoneyLabel($payment['currency_code'], $balance)];
 }
 

@@ -8,6 +8,11 @@ require $root . '/app/common.php';
 require $root . '/app/http.php';
 require $root . '/app/paddle-live-checkout.php';
 
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && ($_SERVER['QUERY_STRING'] ?? '') !== '') {
+    require $root . '/app/views/paddle-payment-link.php';
+    return;
+}
+
 header('Cache-Control: private, no-store');
 header('X-Robots-Tag: noindex, nofollow');
 header('X-Content-Type-Options: nosniff');
