@@ -293,9 +293,42 @@ function paddleCommerceRequest(string $environment, string $path, array $setting
     if (PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA')) {
         curl_setopt($curl, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
     }
+    $observeDraft = $environment === 'sandbox' && $method === 'POST' && $path === '/transactions';
+    $requestId = null;
+    if ($observeDraft) {
+        curl_setopt($curl, CURLOPT_HEADERFUNCTION, static function (CurlHandle $handle, string $line) use (&$requestId): int {
+            if (preg_match('/\A(?:x-paddle-request-id|paddle-request-id|x-request-id):\s*([0-9a-f-]{36})\s*\z/iD', $line, $matches)) {
+                $requestId = $matches[1];
+            }
+            return strlen($line);
+        });
+    }
     $body = curl_exec($curl);
     $payload = is_string($body) ? json_decode($body, true) : null;
-    return [(int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE), is_array($payload) ? $payload : [], curl_errno($curl)];
+    $http = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+    $errno = curl_errno($curl);
+    if ($observeDraft && ($http !== 201 || $errno !== 0 || !paddleSandboxId($payload['data']['id'] ?? null, 'txn'))) {
+        paddleSandboxLogCheckoutTransport($curl, $http, $errno, $payload['meta']['request_id'] ?? $requestId);
+    }
+    return [$http, is_array($payload) ? $payload : [], $errno];
+}
+
+function paddleSandboxLogCheckoutTransport(CurlHandle $curl, int $http, int $errno, mixed $requestId): void
+{
+    $fields = ['http' => $http, 'curl_errno' => $errno];
+    foreach ([
+        'dns_ms' => CURLINFO_NAMELOOKUP_TIME_T,
+        'connect_ms' => CURLINFO_CONNECT_TIME_T,
+        'tls_ms' => CURLINFO_APPCONNECT_TIME_T,
+        'first_byte_ms' => CURLINFO_STARTTRANSFER_TIME_T,
+        'total_ms' => CURLINFO_TOTAL_TIME_T,
+    ] as $field => $option) {
+        $fields[$field] = round(curl_getinfo($curl, $option) / 1000, 1);
+    }
+    if (is_string($requestId) && preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/iD', $requestId)) {
+        $fields['request_id'] = $requestId;
+    }
+    error_log('Quotes Paddle Sandbox draft transport ' . jsonValue($fields));
 }
 
 function paddleSandboxRead(string $kind, string $id, array $settings, int $timeout = 1800): array
