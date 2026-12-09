@@ -233,7 +233,7 @@ function e(string $value): string
     <?php if (($customerSection ?? null) === 'collections'): ?>
         <link rel="stylesheet" href="/assets/collection-cover.css?v=1">
     <?php endif ?>
-    <?php if ($adminSection !== null): ?><link rel="stylesheet" href="/assets/admin-area.css?v=37"><?php endif ?>
+    <?php if ($adminSection !== null): ?><link rel="stylesheet" href="/assets/admin-area.css?v=checkout-settings"><?php endif ?>
     <?php if ($adminSection === 'admin-feature-library'): ?>
         <link rel="stylesheet" href="/assets/admin-feature-library.css?v=7">
         <script type="module" src="/assets/admin-feature-library.js?v=0.21.343-navbar"></script>

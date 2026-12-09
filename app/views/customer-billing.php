@@ -2,8 +2,11 @@
 $selectedPlan = $_GET['plan'] ?? null;
 $pricingCountry = commercePricingCountry($_GET['country'] ?? null);
 $billingPlan = customerPlan($customerId);
+$liveBillingStatus = paddleLiveBillingStatus($customerId);
 $purchasePaths = customerSandboxPurchasePaths($billingPlan, $customerId);
 $purchaseLabels = sandboxPlanLabels();
+$livePurchasePaths = customerLivePurchasePaths($customerId);
+$livePurchaseLabels = $livePurchasePaths ? array_column(paddleLivePlanOffers(), 'label', 'product_id') : [];
 $billingActions = $sandboxBilling['actions'] ?? [];
 $sandboxPayments = $purchasePaths !== [] || $billingActions !== [] || ($hasSandboxBillingPortal ?? false);
 $cancelLabel = $billingActions['cancel'] ?? null;
@@ -19,11 +22,14 @@ $hasBillingHistory = $showBillingHistory ?? true;
     <section class="customer-card customer-billing-panel customer-billing-plan" aria-labelledby="billing-plan-label" tabindex="0">
         <h2 id="billing-plan-label">Current plan</h2>
         <p><strong><?= e(customerPlanLabel($billingPlan, $customerId)) ?></strong></p>
+        <?php if ($liveBillingStatus !== null): ?>
+            <p>Paddle Live · <?= e($liveBillingStatus) ?></p>
+        <?php endif ?>
         <?php if (!empty($sandboxBilling['catalog_reconciliation'])): ?>
             <p role="status">A subscription item needs catalog review. Storage includes verified items.</p>
         <?php endif ?>
         <?php if (commerceUsesDefaultPlan($billingPlan) && is_string($selectedPlan) && customerSignupPlan($selectedPlan)): ?>
-            <p>Selected plan <strong><?= e($purchaseLabels[$selectedPlan] ?? currentProducts()[$selectedPlan]['label']) ?></strong></p>
+            <p>Selected plan <strong><?= e($livePurchaseLabels[$selectedPlan] ?? $purchaseLabels[$selectedPlan] ?? currentProducts()[$selectedPlan]['label']) ?></strong></p>
         <?php endif ?>
         <?php if (!empty($sandboxBilling['period']) || !empty($sandboxBilling['date'])): ?>
             <dl class="customer-billing-dates">
@@ -48,8 +54,15 @@ $hasBillingHistory = $showBillingHistory ?? true;
         <?php endif ?>
         <?php if ($sandboxPayments): ?>
             <p><strong>Test mode.</strong> Payments use Paddle Sandbox.</p>
-        <?php else: ?>
+        <?php elseif (!$livePurchasePaths): ?>
             <p>Online checkout is pending.</p>
+        <?php endif ?>
+        <?php if ($livePurchasePaths): ?>
+            <div class="customer-billing-actions">
+                <?php foreach ($livePurchasePaths as $choice => $path): ?>
+                    <a class="ui-button" href="<?= e($path) ?>"><?= e('Subscribe to ' . $livePurchaseLabels[$choice]) ?></a>
+                <?php endforeach ?>
+            </div>
         <?php endif ?>
         <?php if ($purchasePaths): ?>
             <?php if (!commerceUsesDefaultPlan($billingPlan)): ?>

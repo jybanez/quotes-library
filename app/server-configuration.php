@@ -5,8 +5,8 @@ function managedServerConfiguration(): array
 {
     static $settings;
     if ($settings === null) {
-        $settings = query('SELECT version, google_oauth, paddle_sandbox, catalog_signing, maintenance_enabled,
-            billing_sender_email, billing_sender_name, billing_smtp, billing_smtp_password
+        $settings = query('SELECT version, google_oauth, paddle_sandbox, paddle_live, catalog_signing, maintenance_enabled,
+            billing_sender_email, billing_sender_name, billing_smtp, billing_smtp_password, billing_checkout
             FROM managed_server_configuration WHERE id = 1')->fetch() ?: throw new RuntimeException('Server configuration is missing.');
     }
     return $settings;

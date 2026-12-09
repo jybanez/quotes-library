@@ -16,6 +16,30 @@ function paddleSandboxSettings(): ?array
     return ($settings['enabled'] ?? false) ? $settings : null;
 }
 
+function billingCheckoutSettings(?array $sandbox): array
+{
+    $saved = managedServerConfiguration()['billing_checkout'];
+    if ($saved === null) {
+        return ['gateway' => 'paddle', 'mode' => 'sandbox', 'enabled' => (bool) ($sandbox['enabled'] ?? false)];
+    }
+    $checkout = json_decode($saved, true, flags: JSON_THROW_ON_ERROR);
+    return ['gateway' => $checkout['gateway'], 'mode' => $checkout['mode'], 'enabled' => $checkout['enabled']];
+}
+
+function billingCheckoutLabel(array $checkout): string
+{
+    return ['paddle' => 'Paddle'][$checkout['gateway']] . ' · ' . ucfirst($checkout['mode'])
+        . ($checkout['enabled'] ? ' · Checkout On' : ' · Checkout Off');
+}
+
+function paddleSandboxNewCheckoutSettings(): ?array
+{
+    $settings = paddleSandboxSettings();
+    if ($settings === null) return null;
+    $checkout = billingCheckoutSettings($settings);
+    return $checkout['gateway'] === 'paddle' && $checkout['mode'] === 'sandbox' && $checkout['enabled'] ? $settings : null;
+}
+
 function paddleSandboxConfiguration(): ?array
 {
     static $loaded = false, $settings = null;
@@ -147,7 +171,7 @@ function paddleSandboxExistingCheckout(array $account, string $price, array $set
 
 function paddleSandboxCheckout(int $userId, string $plan, ?callable $request = null, string $country = ''): array
 {
-    $settings = paddleSandboxSettings();
+    $settings = paddleSandboxNewCheckoutSettings();
     if ($settings === null) {
         throw new InputError('Page not found.', 404);
     }
