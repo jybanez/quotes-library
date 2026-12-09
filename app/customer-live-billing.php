@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/server-configuration.php';
+require_once __DIR__ . '/paddle-customer-portal.php';
 
 function customerLiveBillingCustomer(int $userId): ?string
 {
@@ -26,18 +27,7 @@ function customerLiveBillingPortal(int $userId, ?callable $request = null): stri
         throw new InputError('The billing portal is temporarily unavailable.', 503);
     }
 
-    $request ??= 'paddleCommerceRequest';
-    [$status, $response] = $request(
-        'live', '/customers/' . $customerId . '/portal-sessions',
-        ['api_key' => $key], new stdClass(), 4500, 'POST'
-    );
-    $url = $response['data']['urls']['general']['overview'] ?? null;
-    if ($status !== 201 || ($response['data']['customer_id'] ?? null) !== $customerId
-        || !is_string($url) || !customerLiveBillingPortalUrl($url)) {
-        error_log('Quotes Paddle Live portal session failed (HTTP ' . $status . ').');
-        throw new InputError('The billing portal is temporarily unavailable.', 503);
-    }
-    return $url;
+    return paddleCustomerPortalOverview('live', $customerId, ['api_key' => $key], $request);
 }
 
 function customerLiveBillingApiKey(): ?string
@@ -50,19 +40,4 @@ function customerLiveBillingApiKey(): ?string
     );
     $key = $credentials['api_key'] ?? null;
     return is_string($key) && str_starts_with($key, 'pdl_live_apikey_') ? $key : null;
-}
-
-function customerLiveBillingPortalUrl(string $url): bool
-{
-    if (preg_match('/[\x00-\x20\x7f]/', $url)) {
-        return false;
-    }
-    $parts = parse_url($url);
-    if (($parts['scheme'] ?? null) !== 'https' || ($parts['host'] ?? null) !== 'customer-portal.paddle.com'
-        || isset($parts['user']) || isset($parts['pass']) || isset($parts['port']) || isset($parts['fragment'])
-        || !preg_match('/\A\/cpl_[a-z0-9]{26}\z/D', $parts['path'] ?? '')) {
-        return false;
-    }
-    parse_str($parts['query'] ?? '', $query);
-    return ($query['action'] ?? null) === 'overview' && is_string($query['token'] ?? null) && $query['token'] !== '';
 }

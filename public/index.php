@@ -236,7 +236,7 @@ function e(string $value): string
         <link rel="stylesheet" href="/assets/admin-feature-library.css?v=7">
         <script type="module" src="/assets/admin-feature-library.js?v=0.21.343-navbar"></script>
     <?php endif ?>
-    <?php if ($customerSection === 'billing'): ?><script type="module" src="/assets/customer-billing.js?v=0.21.343-navbar"></script><?php endif ?>
+    <?php if ($customerSection === 'billing'): ?><script type="module" src="/assets/customer-billing.js?v=portal-overview"></script><?php endif ?>
     <?php if (isset($collectionPage)): ?>
         <link rel="stylesheet" href="/assets/quote-player.css?v=12">
         <script type="module" src="/assets/collection-slideshow.js?v=0.21.343-navbar"></script>
