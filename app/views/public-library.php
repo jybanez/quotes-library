@@ -233,7 +233,7 @@ if ($visitor) {
         $customerId = (int) $visitor['id'];
         $navbarConfig['profile']['googleConnection'] = quotesGoogleConnection($visitor);
         $navbarConfig['profile']['memberProfilePath'] = enabledMemberProfilePath($customerId);
-        $navbarConfig['profile'] += customerPlanActions($customerId, $accountPlan);
+        $navbarConfig['profile'] += customerPlanActions($customerId);
         if (!commerceUsesDefaultPlan($accountPlan)) {
             $navbarConfig['profile']['mediaQuotaBytes'] = customerMediaQuotaBytes($customerId);
         }

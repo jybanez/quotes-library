@@ -170,7 +170,7 @@ try {
         $customerCounts = customerActivityCounts($activityScope, $customerId);
         if ($customerSection === 'billing') {
             $billingCheckoutLive = customerLivePurchasePlans($customerId) ? paddleLiveNewCheckoutSettings() : null;
-            $billingCheckoutSandbox = commerceUsesDefaultPlan(customerPlan($customerId)) ? paddleSandboxNewCheckoutSettings() : null;
+            $billingCheckoutSandbox = commerceUsesDefaultPlan(customerBasePlan($customerId)) ? paddleSandboxNewCheckoutSettings() : null;
             if ($billingCheckoutSandbox !== null && !paddleSandboxRequestOriginMatches($billingCheckoutSandbox)) {
                 $billingCheckoutSandbox = null;
             }
@@ -264,7 +264,7 @@ function e(string $value): string
             <?php if ($accountPlan !== 'free'): ?>
                 data-account-media-quota-bytes="<?= customerMediaQuotaBytes((int) $user['id']) ?>"
             <?php endif ?>
-            <?php $planActions = customerPlanActions($customerId, $accountPlan); ?>
+            <?php $planActions = customerPlanActions($customerId); ?>
             data-account-can-upgrade="<?= $planActions['canUpgrade'] ? '1' : '0' ?>"
             data-account-can-manage-subscription="<?= $planActions['canManageSubscription'] ? '1' : '0' ?>"
             data-account-google-connection="<?= e(quotesGoogleConnection($user) ?? '') ?>"

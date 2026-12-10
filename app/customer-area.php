@@ -5,6 +5,7 @@ require_once __DIR__ . '/paddle-sandbox.php';
 require_once __DIR__ . '/product-catalog.php';
 require_once __DIR__ . '/paddle-sandbox-changes.php';
 require_once __DIR__ . '/paddle-live-checkout.php';
+require_once __DIR__ . '/complimentary-access.php';
 
 function customerSandboxPurchasePaths(?string $current, ?int $userId = null): array
 {
@@ -91,6 +92,15 @@ function customerConfiguredPlan(int $userId): ?string
 
 function customerPlan(int $userId): ?string
 {
+    $base = customerBasePlan($userId);
+    if (!commerceUsesDefaultPlan($base)) {
+        return $base;
+    }
+    return complimentaryCurrentAccess($userId)['plan_id'] ?? $base;
+}
+
+function customerBasePlan(int $userId): ?string
+{
     $live = paddleLiveEntitlement($userId);
     if ($live !== null) {
         return $live['plan_product_id'];
@@ -100,10 +110,11 @@ function customerPlan(int $userId): ?string
         : ($entitlement['plan_product_id'] ?? commerceDefaultPlanId());
 }
 
-function customerPlanActions(int $userId, ?string $plan): array
+function customerPlanActions(int $userId): array
 {
-    $choices = customerLivePurchasePlans($userId) + array_diff_key(customerSandboxPurchasePaths($plan, $userId), ['@storage' => true]);
-    return ['canUpgrade' => $choices !== [], 'canManageSubscription' => !commerceUsesDefaultPlan($plan)];
+    $base = customerBasePlan($userId);
+    $choices = customerLivePurchasePlans($userId) + array_diff_key(customerSandboxPurchasePaths($base, $userId), ['@storage' => true]);
+    return ['canUpgrade' => $choices !== [], 'canManageSubscription' => !commerceUsesDefaultPlan($base)];
 }
 
 function customerPlanLabel(?string $plan, int $userId): string
@@ -111,6 +122,10 @@ function customerPlanLabel(?string $plan, int $userId): string
     $live = paddleLiveEntitlement($userId);
     if ($live !== null) {
         return paddleCommerceCatalog('live')['offers'][$live['plan_offer_id']]['label'] ?? 'Live subscription';
+    }
+    if (commerceUsesDefaultPlan(customerBasePlan($userId)) && $plan === (complimentaryCurrentAccess($userId)['plan_id'] ?? null)
+        && isset(complimentaryPlans()[$plan])) {
+        return complimentaryPlans()[$plan]['label'];
     }
     if (paddleSandboxSettings() !== null) {
         return sandboxPlanOffer($plan, customerSandboxPlanOfferId($userId))['label'] ?? currentProducts()[$plan]['label'] ?? 'Free';
@@ -139,9 +154,13 @@ function customerHasCapability(int $userId, string $capability): bool
         return in_array($capability, commercePlanCapabilities($offer), true);
     }
     $entitlement = paddleSandboxEntitlement($userId);
+    $grant = complimentaryCurrentAccess($userId);
+    if ($grant !== null && commerceUsesDefaultPlan(customerBasePlan($userId))) {
+        return in_array($capability, commercePlanCapabilities(complimentaryPlans()[$grant['plan_id']] ?? null), true);
+    }
     $offerId = $entitlement['plan_offer_id'] ?? null;
     $capabilities = $entitlement === null
-        ? customerLocalCapabilities(customerPlan($userId))
+        ? customerLocalCapabilities(customerBasePlan($userId))
         : commercePlanCapabilities(sandboxPlanOffer($entitlement['plan_product_id'], $offerId === null ? null : (int) $offerId));
     return in_array($capability, $capabilities, true);
 }
@@ -153,6 +172,10 @@ function customerMediaQuotaBytes(int $userId): int
         return 1_000_000_000 * ((int) $live['base_storage_gb'] + (int) $live['additional_storage_gb']);
     }
     $entitlement = paddleSandboxEntitlement($userId);
+    $grant = complimentaryCurrentAccess($userId);
+    if ($grant !== null && commerceUsesDefaultPlan(customerBasePlan($userId))) {
+        return commercePlanIncludedStorage($grant['plan_id'], complimentaryPlans()[$grant['plan_id']] ?? null) * 1_000_000_000;
+    }
     if ($entitlement === null) {
         $plan = customerConfiguredPlan($userId);
         return customerPlanQuotaBytes($plan);

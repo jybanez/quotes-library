@@ -47,7 +47,7 @@ try {
         reply(['plan' => $entitlement['plan_product_id'] ?? null, 'storageUnits' => (int) ($entitlement['storage_units'] ?? 0),
             'storageGB' => (int) ($entitlement['storage_gb'] ?? 0)]);
     }
-    $planKey = customerPlan($userId);
+    $planKey = customerBasePlan($userId);
     $change = input($_GET, 'change', 8);
     if ($change === '' && !isset($_GET['recover']) && paddleSandboxNewCheckoutSettings() === null) {
         throw new InputError('New checkout is currently unavailable.', 404);

@@ -16,7 +16,7 @@ function discountCampaignReserve(string $environment, int $userId, string $code,
     return transaction(static function () use ($environment, $userId, $code, $offerId, $price, $currency, $customer, $settings, $request): array {
         $campaign = query("SELECT c.*, m.discount_id, m.verified_version
             FROM discount_campaigns c JOIN discount_campaign_mappings m ON m.campaign_id=c.id AND m.environment=?
-            WHERE c.code=? AND c.eligibility<>'anyone' AND NOT c.archived
+            WHERE c.code=? AND c.campaign_type='paddle' AND c.eligibility<>'anyone' AND NOT c.archived
             AND c.starts_at<=UTC_TIMESTAMP() AND (c.expires_at IS NULL OR c.expires_at>UTC_TIMESTAMP())
             FOR UPDATE", [$environment,$code])->fetch();
         if (!$campaign || (int) $campaign['verified_version'] !== (int) $campaign['version']

@@ -8,7 +8,10 @@
                 count($visiblePlans) === 1 => 'Upgrade to ' . reset($visiblePlans),
                 default => 'Choose an upgrade',
             }) ?></h1>
-            <?php if (!$upgrade): ?><p>Compare Quotes Library plans.</p><?php endif ?>
+            <?php if (!$upgrade): ?>
+                <p>Compare Quotes Library plans.</p>
+                <p><a href="/complimentary/">Claim complimentary access</a></p>
+            <?php endif ?>
             <?php if ($upgrade && !$upgradeChoices): ?><p>Online upgrades are currently unavailable for your account.</p><?php endif ?>
         </div>
         <?php if ($upgrade): ?>
