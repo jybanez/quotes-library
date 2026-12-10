@@ -100,11 +100,12 @@ try {
         $adminPage = match ($adminSection) {
             'admin-users' => adminUsersPage($user, $method),
             'admin-products' => adminProductsPage($user, $method),
+            'admin-discounts' => adminDiscountsPage($user, $method),
             'admin-feature-library' => adminFeatureLibraryPage($user, $method),
             'admin-system-settings' => adminSystemSettingsPage($user, $method),
             default => throw new InputError('Admin page not found.', 404),
         };
-    } elseif (defined('QUOTES_DASHBOARD_PAGE') && in_array($_GET['section'] ?? null, ['admin-users', 'admin-products', 'admin-feature-library', 'admin-system-settings'], true)) {
+    } elseif (defined('QUOTES_DASHBOARD_PAGE') && in_array($_GET['section'] ?? null, ['admin-users', 'admin-products', 'admin-discounts', 'admin-feature-library', 'admin-system-settings'], true)) {
         throw new InputError('Administrator access is required.', 403);
     } elseif ($user && $user['role'] === 'customer') {
         $customerId = (int) $user['id'];
@@ -231,7 +232,7 @@ function e(string $value): string
     <meta name="csrf-token" content="<?= e(csrf()) ?>">
     <title><?= e(match ($adminSection) {
         'admin-users' => 'Users & Roles', 'admin-products' => 'Products',
-        'admin-feature-library' => 'Feature Library', 'admin-system-settings' => 'System Settings',
+        'admin-discounts' => 'Discounts', 'admin-feature-library' => 'Feature Library', 'admin-system-settings' => 'System Settings',
         default => $customerMenu[$customerSection]['label'] ?? 'Dashboard',
     }) ?> | Wizaya Quotes Library</title>
     <link rel="modulepreload" href="/assets/helpers/helpers.ui.bundle.min.js?v=0.21.343">

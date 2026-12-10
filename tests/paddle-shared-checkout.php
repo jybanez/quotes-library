@@ -47,7 +47,8 @@ try {
         }
     }
     $admin->exec("CREATE TABLE users (id BIGINT UNSIGNED PRIMARY KEY, email VARCHAR(254), full_name VARCHAR(150),
-        role VARCHAR(24), active BOOLEAN, access_version BIGINT UNSIGNED DEFAULT 1)");
+        role VARCHAR(24), active BOOLEAN, access_version BIGINT UNSIGNED DEFAULT 1) ENGINE=InnoDB");
+    $admin->exec(file_get_contents($root . '/database/migrations/105_discount_campaigns.sql'));
     mkdir($site . '/config', 0700, true);
     mkdir($site . '/app', 0700);
     foreach (glob($root . '/app/*.php') as $path) {
@@ -214,6 +215,9 @@ try {
             ['id'=>5,'role'=>'customer','active'=>true], 'sandbox', '', $provider)
             && adminPaddleCustomerLinks(5)['sandbox'] === $record['id'] && $methods === ['GET'],
             'Admin email check must link an existing record and preserve its name when Quotes has no name.');
+    }
+    if (getenv('QUOTES_TEST_DISCOUNT_CAMPAIGN') === '1') {
+        require $root . '/tests/fixtures/paddle-discount-campaign.php';
     }
     echo $real ? "Paddle Sandbox API: linked named customer, synced rename, verified unpaid draft\n"
         : "Paddle Sandbox fixture: mode guard, timeout recovery, draft, name sync, lookup and unique ownership passed\n";

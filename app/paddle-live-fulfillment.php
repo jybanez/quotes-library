@@ -63,7 +63,7 @@ function paddleLiveSelection(array $entity, array $catalog): array
     return $selection;
 }
 
-function paddleLiveBindCheckout(int $userId, int $offerId, string $reference, array $checkout, ?array $catalog = null): void
+function paddleLiveBindCheckout(int $userId, int $offerId, string $reference, array $checkout, ?array $catalog = null, ?array $discount = null): void
 {
     $catalog ??= paddleCommerceCatalog('live', refresh: true);
     $id = $checkout['id'] ?? null;
@@ -79,7 +79,7 @@ function paddleLiveBindCheckout(int $userId, int $offerId, string $reference, ar
     if (count($selection['items']) !== 1 || (int) $selection['parent'] !== $offerId) {
         throw new RuntimeException('Live checkout does not match the requested offer.');
     }
-    transaction(static function () use ($userId, $offerId, $reference, $id, $customer): void {
+    transaction(static function () use ($userId, $offerId, $reference, $id, $customer, $checkout, $discount): void {
         if (!query("SELECT id FROM users WHERE id = ? AND role = 'customer' AND active = TRUE FOR SHARE",
             [$userId])->fetchColumn()) {
             throw new RuntimeException('Live checkout requires an active customer account.');
@@ -95,6 +95,7 @@ function paddleLiveBindCheckout(int $userId, int $offerId, string $reference, ar
             }
             throw new RuntimeException('This account already has a live checkout or subscription.');
         }
+        discountCampaignBind('live', $userId, $discount, $checkout);
         if ($prior) {
             query('UPDATE paddle_live_accounts SET checkout_transaction = ?, checkout_ref = ?, checkout_offer_id = ?,
                 checkout_customer_id = ? WHERE user_id = ?', [$id, $reference, $offerId, $customer, $userId]);
@@ -173,6 +174,7 @@ function paddleLiveApply(string $eventId, string $eventType, string $occurred, a
                 max($occurred, $account['last_event_occurred_at'] ?? $occurred), $selection['parent'] ?? null,
                 $selection['base_storage_gb'] ?? 0, $selection['storage_gb'] ?? 0, $account['user_id']]);
             if ($checkout !== null) {
+                discountCampaignSettle('live', (int) $account['user_id'], $checkout, true);
                 query('UPDATE paddle_live_accounts SET checkout_transaction = NULL, checkout_ref = NULL,
                     checkout_offer_id = NULL, checkout_customer_id = NULL WHERE user_id = ?', [$account['user_id']]);
             }

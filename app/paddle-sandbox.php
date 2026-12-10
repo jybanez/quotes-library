@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/server-configuration.php';
 require_once __DIR__ . '/product-catalog.php';
+require_once __DIR__ . '/discount-campaign-checkout.php';
 
 const PADDLE_SANDBOX_STORAGE_MAX = 100;
 const PADDLE_SANDBOX_LIFECYCLE = [
@@ -142,7 +143,7 @@ function paddleCheckoutHasNoPendingPayment(array $entity): bool
 }
 
 function paddleSandboxExistingCheckout(array $account, string $price, array $settings, callable $request,
-    string $country = '', string $currency = 'USD'): ?string
+    string $country = '', string $currency = 'USD', ?string $discountRef = null): ?string
 {
     $id = $account['checkout_transaction'];
     $path = '/transactions/' . $id;
@@ -160,9 +161,10 @@ function paddleSandboxExistingCheckout(array $account, string $price, array $set
         throw new InputError('A Sandbox payment may still be processing. Check Billing before trying again.', 409);
     }
     if ($status === 'canceled') {
+        discountCampaignSettle('sandbox', (int) $account['user_id'], $existing, false);
         return null;
     }
-    if (!$legacyUnassigned && $account['checkout_price'] === $price && ($account['checkout_country'] ?? '') === $country
+    if (!$legacyUnassigned && discountCampaignReference($existing) === $discountRef && $account['checkout_price'] === $price && ($account['checkout_country'] ?? '') === $country
         && ($account['checkout_currency'] ?? 'USD') === $currency) {
         return $id;
     }
@@ -174,10 +176,12 @@ function paddleSandboxExistingCheckout(array $account, string $price, array $set
         paddleSandboxLogFailure('checkout cancellation', $http, $response);
         throw new InputError('Paddle Sandbox could not confirm the previous checkout was canceled. Try again after it finishes.', 409);
     }
+    discountCampaignSettle('sandbox', (int) $account['user_id'], $canceled, false);
     return null;
 }
 
-function paddleSandboxCheckout(int $userId, string $plan, ?callable $request = null, string $country = ''): array
+function paddleSandboxCheckout(int $userId, string $plan, ?callable $request = null, string $country = '',
+    ?array $discount = null): array
 {
     $settings = paddleSandboxNewCheckoutSettings();
     if ($settings === null) {
@@ -187,7 +191,7 @@ function paddleSandboxCheckout(int $userId, string $plan, ?callable $request = n
         throw new InputError('Choose an available subscription plan.');
     }
     $request ??= 'paddleSandboxRequest';
-    return transaction(static function () use ($userId, $plan, $settings, $request, $country): array {
+    return transaction(static function () use ($userId, $plan, $settings, $request, $country, $discount): array {
         if (query('SELECT status FROM commerce_products WHERE id=CAST(CAST(? AS CHAR) AS UNSIGNED) FOR SHARE', [$plan])->fetchColumn() !== 'active') {
             throw new InputError('Choose an available subscription plan.');
         }
@@ -214,18 +218,25 @@ function paddleSandboxCheckout(int $userId, string $plan, ?callable $request = n
             $prefill['customer']['address'] = ['countryCode' => $country];
         }
         if ($account['checkout_transaction'] !== null) {
-            $existing = paddleSandboxExistingCheckout($account, $price, $settings, $request, $country, $currency);
+            $existing = paddleSandboxExistingCheckout($account, $price, $settings, $request, $country, $currency, $discount['reference'] ?? null);
             if ($existing !== null) {
                 return ['transactionId' => $existing] + $prefill;
             }
         } elseif ($account['checkout_ref'] !== null) {
             throw new InputError('Paddle Sandbox could not verify your previous checkout. Check Billing before trying again.', 409);
         }
+        if (($discount['transaction_id'] ?? null) !== null) {
+            throw new InputError('The reserved discount checkout could not be reopened. Try again.', 409);
+        }
         $reference = bin2hex(random_bytes(32));
         $body = ['items' => [['price_id' => $price, 'quantity' => 1]], 'currency_code' => $currency,
             'custom_data' => ['quotes_sandbox_checkout' => $reference], 'collection_mode' => 'automatic'];
         if ($account['subscription_customer'] !== null) {
             $body['customer_id'] = $account['subscription_customer'];
+        }
+        if ($discount !== null) {
+            $body['discount_id'] = $discount['discount_id'];
+            $body['custom_data']['quotes_discount'] = $discount['reference'];
         }
         [$status, $response] = $request('/transactions', $settings, $body, 8000);
         $id = $response['data']['id'] ?? null;
@@ -235,6 +246,7 @@ function paddleSandboxCheckout(int $userId, string $plan, ?callable $request = n
             throw new InputError($status === 403 ? 'Sandbox checkout is temporarily unavailable.' :
                 'Paddle Sandbox could not prepare this checkout.', 503);
         }
+        discountCampaignBind('sandbox', $userId, $discount, $response['data']);
         $includedStorage = commercePlanIncludedStorage((string) $plan, $offer);
         query('UPDATE paddle_sandbox_accounts SET checkout_ref = ?, checkout_price = ?,
             checkout_transaction = ?, checkout_expires_at = NULL, checkout_storage_gb = ?, checkout_country = ?, checkout_currency = ?
@@ -540,6 +552,9 @@ function paddleSandboxApply(string $eventId, int $userId, array $subscription, ?
             $parent, (int) $needsReconciliation, $fingerprint, $fingerprint,
             $fingerprint, $fingerprint, (int) $clearCancellation, (int) $clearCancellation, $userId]);
         if ($checkout !== null) {
+            if (isset($checkout['discount_transaction'])) {
+                discountCampaignSettle('sandbox', $userId, $checkout['discount_transaction'], true);
+            }
             query('UPDATE paddle_sandbox_accounts SET checkout_ref = NULL, checkout_price = NULL, checkout_expires_at = NULL,
                 checkout_transaction = NULL, checkout_storage_gb = NULL, checkout_country = NULL, checkout_currency = NULL
                 WHERE user_id = ?', [$userId]);
@@ -590,7 +605,7 @@ function paddleSandboxReceive(string $body, string $signature, array $settings, 
             return 'ignored';
         }
         $checkout = ['id' => $id, 'reference' => $reference, 'price' => $account['checkout_price'],
-            'created_at' => paddleSandboxTime($paid['created_at'] ?? null)];
+            'created_at' => paddleSandboxTime($paid['created_at'] ?? null), 'discount_transaction' => $paid];
     } elseif (in_array($type, PADDLE_SANDBOX_LIFECYCLE, true) && paddleSandboxId($id, 'sub')) {
         $subscriptionId = $id;
         $account = query("SELECT a.user_id FROM paddle_sandbox_accounts a JOIN users u ON u.id = a.user_id

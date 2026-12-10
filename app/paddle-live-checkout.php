@@ -136,7 +136,7 @@ function paddleLiveRequireCheckoutCustomer(array $account, array $transaction, s
     throw new InputError('This payment link does not match the Quotes billing customer. Return to Billing.', 409);
 }
 
-function paddleLiveRecoverCheckout(array $account, int $offerId, string $email, array $settings): ?string
+function paddleLiveRecoverCheckout(array $account, int $offerId, string $email, array $settings, ?string $discountRef = null): ?string
 {
     $id = $account['checkout_transaction'];
     $path = '/transactions/' . $id;
@@ -155,7 +155,8 @@ function paddleLiveRecoverCheckout(array $account, int $offerId, string $email, 
         paddleLiveRequireCheckoutCustomer($account, $transaction, $email, $settings);
     }
     if ($status !== 'canceled') {
-        if ($account['checkout_customer_id'] !== null && (int) $account['checkout_offer_id'] === $offerId) {
+        if ($account['checkout_customer_id'] !== null && (int) $account['checkout_offer_id'] === $offerId
+            && discountCampaignReference($transaction) === $discountRef) {
             return $id;
         }
         // Paddle owns the race between payment and cancellation.
@@ -176,10 +177,11 @@ function paddleLiveRecoverCheckout(array $account, int $offerId, string $email, 
     if ($cleared !== 1) {
         throw new InputError('Billing changed while checkout was being prepared. Reload Billing and try again.', 409);
     }
+    discountCampaignSettle('live', (int) $account['user_id'], $canceled ?? $transaction, false);
     return null;
 }
 
-function paddleLiveIssueCheckout(int $userId, string $productId, ?callable $request = null): array
+function paddleLiveIssueCheckout(int $userId, string $productId, ?callable $request = null, string $discountCode = ''): array
 {
     $request ??= 'paddleCommerceRequest';
     $settings = paddleLiveNewCheckoutSettings();
@@ -207,17 +209,26 @@ function paddleLiveIssueCheckout(int $userId, string $productId, ?callable $requ
             throw new InputError('This account already has a live subscription.', 409);
         }
         $customer = paddleResolveCustomer($userId, 'live', $settings, create: true, request: $request);
+        $discount = $discountCode === '' ? null : discountCampaignReserve('live',$userId,strtoupper($discountCode),
+            (string) $offerId,$offer['provider_price'],'USD',$customer,$settings,$request);
         if (($account['checkout_transaction'] ?? null) !== null) {
-            $pending = paddleLiveRecoverCheckout($account, $offerId, $email, $settings);
+            $pending = paddleLiveRecoverCheckout($account, $offerId, $email, $settings, $discount['reference'] ?? null);
             if ($pending !== null) {
                 return ['transactionId' => $pending];
             }
         }
 
+        if (($discount['transaction_id'] ?? null) !== null) {
+            throw new InputError('The reserved discount checkout could not be reopened. Try again.', 409);
+        }
         $reference = bin2hex(random_bytes(32));
         $body = ['items' => [['price_id' => $offer['provider_price'], 'quantity' => 1]],
             'currency_code' => 'USD', 'collection_mode' => 'automatic', 'customer_id' => $customer,
             'custom_data' => ['quotes_live_checkout' => $reference]];
+        if ($discount !== null) {
+            $body['discount_id'] = $discount['discount_id'];
+            $body['custom_data']['quotes_discount'] = $discount['reference'];
+        }
         [$status, $result] = $request('live', '/transactions', $settings, $body, 8000, 'POST', 3000);
         $checkout = $result['data'] ?? null;
         if ($status !== 201 || !is_array($checkout)) {
@@ -227,7 +238,7 @@ function paddleLiveIssueCheckout(int $userId, string $productId, ?callable $requ
             || !paddleCheckoutIsUnpaid($checkout)) {
             throw new RuntimeException('The provider did not return the expected checkout draft.');
         }
-        paddleLiveBindCheckout($userId, $offerId, $reference, $checkout);
+        paddleLiveBindCheckout($userId, $offerId, $reference, $checkout, discount: $discount);
         return ['transactionId' => $checkout['id']];
     } finally {
         query('SELECT RELEASE_LOCK(?)', [$lock]);

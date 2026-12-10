@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/customer-area.php';
 
 function paddleIssueCheckout(int $userId, string $productId, string $expectedMode, string $country = '',
-    ?callable $request = null): array
+    ?callable $request = null, string $discountCode = ''): array
 {
     $checkout = billingCheckoutSettings(paddleSandboxConfiguration());
     $mode = $checkout['mode'];
@@ -15,7 +15,7 @@ function paddleIssueCheckout(int $userId, string $productId, string $expectedMod
         throw new InputError('Checkout mode changed. Reload the page and try again.', 409);
     }
     if ($mode === 'live') {
-        return paddleLiveIssueCheckout($userId, $productId, $request);
+        return paddleLiveIssueCheckout($userId, $productId, $request, $discountCode);
     }
     $settings = paddleSandboxNewCheckoutSettings();
     if ($settings === null || !paddleSandboxRequestOriginMatches($settings)) {
@@ -33,8 +33,15 @@ function paddleIssueCheckout(int $userId, string $productId, string $expectedMod
         throw new InputError('Cancel the existing Sandbox subscription before starting another checkout.', 409);
     }
     $request ??= 'paddleCommerceRequest';
-    paddleResolveCustomer($userId, $mode, $settings, create: true, request: $request);
+    $customer = paddleResolveCustomer($userId, $mode, $settings, create: true, request: $request);
+    $discount = null;
+    if ($discountCode !== '') {
+        $offer = sandboxPlanOffer($productId);
+        $currency = commerceOfferUnitPrice($offer, $country)['currency_code'];
+        $discount = discountCampaignReserve($mode,$userId,strtoupper($discountCode),(string) $offer['offer_id'],
+            $offer['provider_price'],$currency,$customer,$settings,$request);
+    }
     $draftRequest = static fn($path, $settings, $body, $timeout, $method = 'POST') =>
         $request($mode, $path, $settings, $body, $timeout, $body === null ? 'GET' : $method, 3000);
-    return paddleSandboxCheckout($userId, $productId, $draftRequest, $country);
+    return paddleSandboxCheckout($userId, $productId, $draftRequest, $country, $discount);
 }

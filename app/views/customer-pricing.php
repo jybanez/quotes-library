@@ -17,6 +17,9 @@
             <a class="ui-button" href="<?= webE($billingPath) ?>">View billing</a>
         <?php endif ?>
     </header>
+    <?php if (isset($pricingSandbox) || isset($pricingLive)): ?>
+        <label>Member discount code (optional) <input class="ui-input" data-member-discount maxlength="32" autocomplete="off"></label>
+    <?php endif ?>
     <?php if ($sandboxPricing): ?><p><strong>Test mode.</strong> Prices shown are for Paddle Sandbox.</p><?php endif ?>
     <?php if ($countryOptions && (!$upgrade || $upgradeChoices)): ?>
         <form method="get" action="/pricing/" class="pricing-country">
