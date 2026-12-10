@@ -133,6 +133,10 @@ function adminDiscountsPage(array $actor,string $method): array
                     if (!$current || (int)$current['version'] !== $version || $current['archived']) {
                         throw new InputError('This campaign changed. Reload before editing.',409);
                     }
+                    if ($action === 'archive') {
+                        discountCampaignArchive($id);
+                        return;
+                    }
                     $mappings = query('SELECT environment,discount_id,provider_state FROM discount_campaign_mappings WHERE campaign_id=?',[$id])
                         ->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
                     if ($action === 'save') {
@@ -146,28 +150,6 @@ function adminDiscountsPage(array $actor,string $method): array
                         query('UPDATE discount_campaigns SET label=?,code=?,kind=?,amount=?,currency=?,offer_ids=?,recurring=?,
                             recurring_intervals=?,starts_at=?,expires_at=?,usage_limit=?,eligibility=?,member_ids=?,version=version+1
                             WHERE id=?',[...$fields,$id]);
-                        return;
-                    }
-                    if ($action === 'archive') {
-                        if (query("SELECT 1 FROM discount_campaign_redemptions WHERE campaign_id=? AND state='reserved'",[$id])->fetchColumn()) {
-                            throw new InputError('Resolve outstanding discounted checkouts before archiving.',409);
-                        }
-                        foreach ($mappings as $mapping) {
-                            if ($mapping['provider_state'] !== 'archived') {
-                                discountCampaignRequireWrites($mapping['environment']);
-                            }
-                        }
-                        foreach ($mappings as $mapping) {
-                            if ($mapping['provider_state'] === 'archived') {
-                                continue;
-                            }
-                            $archived = discountCampaignProvider($mapping['environment'],'/discounts/'.$mapping['discount_id'],'PATCH',['status'=>'archived']);
-                            if (($archived['id'] ?? null) !== $mapping['discount_id'] || ($archived['status'] ?? null) !== 'archived') {
-                                throw new InputError('Paddle did not confirm archival.',503);
-                            }
-                        }
-                        query("UPDATE discount_campaign_mappings SET provider_state='archived',verified_version=NULL WHERE campaign_id=?",[$id]);
-                        query('UPDATE discount_campaigns SET archived=TRUE,version=version+1 WHERE id=?',[$id]);
                         return;
                     }
                     if (!in_array($action,['verify','publish'],true)) {
@@ -247,6 +229,30 @@ function adminDiscountsPage(array $actor,string $method): array
     $mappings = $id === null ? [] : query('SELECT environment,discount_id,verified_version,provider_state,times_used
         FROM discount_campaign_mappings WHERE campaign_id=?',[$id])->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
     return compact('selected','duplicate','url','available','campaigns','mappings','notice','error');
+}
+
+/** Called while the campaign row is locked by the admin action. */
+function discountCampaignArchive(int $id, ?callable $provider = null): void
+{
+    if (query("SELECT 1 FROM discount_campaign_redemptions WHERE campaign_id=? AND state='reserved'", [$id])->fetchColumn()) {
+        throw new InputError('Resolve outstanding discounted checkouts before archiving.', 409);
+    }
+    $mappings = query('SELECT environment,discount_id,provider_state FROM discount_campaign_mappings WHERE campaign_id=?', [$id])
+        ->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
+    $active = array_filter($mappings, static fn(array $mapping): bool => $mapping['provider_state'] !== 'archived');
+    foreach (array_keys($active) as $environment) {
+        discountCampaignRequireWrites($environment);
+    }
+    $provider ??= 'discountCampaignProvider';
+    foreach ($active as $environment => $mapping) {
+        $idAtPaddle = $mapping['discount_id'];
+        $result = $provider($environment, '/discounts/' . $idAtPaddle, 'PATCH', ['status' => 'archived']);
+        if (($result['id'] ?? null) !== $idAtPaddle || ($result['status'] ?? null) !== 'archived') {
+            throw new InputError('Paddle did not confirm archival.', 503);
+        }
+    }
+    query("UPDATE discount_campaign_mappings SET provider_state='archived',verified_version=NULL WHERE campaign_id=?", [$id]);
+    query('UPDATE discount_campaigns SET archived=TRUE,version=version+1 WHERE id=?', [$id]);
 }
 
 function discountCampaignRequireWrites(string $environment): void

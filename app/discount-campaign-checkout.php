@@ -146,3 +146,33 @@ function discountCampaignMatchesProvider(array $record,array $expected): bool
         && ($record['usage_limit'] ?? null) === $expected['usage_limit']
         && ($expires === null ? null : strtotime($expires)) === ($expected['expires_at'] === null ? null : strtotime($expected['expires_at']));
 }
+
+/**
+ * Reconcile a reservation only after a trusted Paddle read confirms a terminal, unpaid cancellation.
+ * A missing local transaction ID can mean Paddle accepted the create before the request timed out.
+ */
+function discountCampaignReconcileCanceled(string $environment, string $reference, array $transaction, bool $apply): void
+{
+    if (!in_array($environment, ['sandbox', 'live'], true) || discountCampaignReference($transaction) !== $reference
+        || !paddleSandboxId($transaction['id'] ?? null, 'txn') || ($transaction['status'] ?? null) !== 'canceled'
+        || ($transaction['origin'] ?? null) !== 'api' || ($transaction['collection_mode'] ?? null) !== 'automatic'
+        || !paddleCheckoutIsUnpaid($transaction)) {
+        throw new InputError('Paddle did not confirm a canceled, unpaid API checkout for this reservation.', 409);
+    }
+    transaction(static function () use ($environment, $reference, $transaction, $apply): void {
+        $reservation = query("SELECT transaction_id, discount_id, provider_price, provider_customer
+            FROM discount_campaign_redemptions WHERE environment=? AND reference=? AND state='reserved' FOR UPDATE",
+            [$environment, $reference])->fetch();
+        if (!$reservation || ($reservation['transaction_id'] !== null && $reservation['transaction_id'] !== $transaction['id'])
+            || $reservation['discount_id'] !== ($transaction['discount_id'] ?? null)
+            || $reservation['provider_price'] !== paddleSandboxPrice($transaction)
+            || $reservation['provider_customer'] !== ($transaction['customer_id'] ?? null)) {
+            throw new InputError('The Paddle transaction does not match the outstanding reservation.', 409);
+        }
+        if ($apply) {
+            query("UPDATE discount_campaign_redemptions SET state='released', transaction_id=?
+                WHERE environment=? AND reference=? AND state='reserved'",
+                [$transaction['id'], $environment, $reference]);
+        }
+    });
+}

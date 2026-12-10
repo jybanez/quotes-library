@@ -78,10 +78,53 @@ try {
             checkPaddle($error->status === 422,'Expected expired campaign denial.');
         }
     }
-    echo $real ? "Sandbox API: private recurring discount, verified draft and retry passed\n"
-        : "Discount fixture: ineligible and expired denials, environment isolation, retry, and completion passed\n";
+    if ($real) {
+        [$http, $response] = paddleCommerceRequest('sandbox', '/transactions/' . $checkout6['transactionId'],
+            $settings, ['status' => 'canceled'], 8000, 'PATCH', 3000);
+        checkPaddle($http === 200, 'Sandbox draft cancellation failed.');
+        discountCampaignReconcileCanceled('sandbox', $saved['reference'], $response['data'], false);
+        discountCampaignReconcileCanceled('sandbox', $saved['reference'], $response['data'], true);
+    } else {
+        $ambiguousRef = str_repeat('a', 64);
+        query("INSERT INTO discount_campaign_redemptions
+            (campaign_id,environment,user_id,reference,discount_id,provider_price,provider_customer,state)
+            VALUES (?,'sandbox',4,?,?,?,?,'reserved')", [$campaignId,$ambiguousRef,$discountId,$offer['provider_price'],$customer6]);
+        $canceled = array_replace($tx, ['id'=>'txn_'.str_repeat('z',26), 'status'=>'canceled',
+            'custom_data'=>['quotes_discount'=>$ambiguousRef]]);
+        $wrong = array_replace($canceled, ['customer_id'=>'ctm_'.str_repeat('z',26)]);
+        try {
+            discountCampaignReconcileCanceled('sandbox',$ambiguousRef,$wrong,true);
+            throw new RuntimeException('A different Paddle customer was accepted for release.');
+        } catch (InputError $error) {
+            checkPaddle($error->status === 409,'A nonmatching canceled transaction must be denied.');
+        }
+        discountCampaignReconcileCanceled('sandbox',$ambiguousRef,$canceled,false);
+        checkPaddle(query('SELECT state FROM discount_campaign_redemptions WHERE reference=?',[$ambiguousRef])->fetchColumn() === 'reserved',
+            'Read-only verification must leave the reservation held.');
+        discountCampaignReconcileCanceled('sandbox',$ambiguousRef,$canceled,true);
+        checkPaddle(query('SELECT state FROM discount_campaign_redemptions WHERE reference=?',[$ambiguousRef])->fetchColumn() === 'released',
+            'A matching canceled Paddle transaction should release an ambiguous reservation.');
+    }
+    $archiveCalls = [];
+    $archiveProvider = static function ($environment, $path, $method, $body) use (&$archiveCalls, $discountId): array {
+        $archiveCalls[] = [$environment, $path, $method, $body];
+        return ['id' => $discountId, 'status' => 'archived'];
+    };
+    transaction(static function () use ($campaignId, $real, $archiveProvider): void {
+        query('SELECT id FROM discount_campaigns WHERE id=? FOR UPDATE', [$campaignId]);
+        discountCampaignArchive($campaignId, $real ? null : $archiveProvider);
+    });
+    checkPaddle($real || $archiveCalls === [['sandbox', '/discounts/' . $discountId, 'PATCH', ['status' => 'archived']]],
+        'Archived mapped campaign must use the Sandbox environment from the PDO key.');
+    $mappingState = query("SELECT provider_state, verified_version FROM discount_campaign_mappings
+        WHERE campaign_id=? AND environment='sandbox'", [$campaignId])->fetch();
+    checkPaddle($mappingState === ['provider_state'=>'archived', 'verified_version'=>null]
+        && (bool) query('SELECT archived FROM discount_campaigns WHERE id=?', [$campaignId])->fetchColumn(),
+        'Both the mapping and the campaign should be archived.');
+    echo $real ? "Sandbox API: private recurring discount, verified draft, retry, reconciliation and mapped archival passed\n"
+        : "Discount fixture: ineligible and expired denials, environment isolation, retry, completion, reconciliation and mapped archival passed\n";
 } finally {
-    if ($real && paddleSandboxId($discountId,'dsc')) {
+    if ($real && paddleSandboxId($discountId,'dsc') && !query('SELECT archived FROM discount_campaigns WHERE id=?',[$campaignId])->fetchColumn()) {
         $cleanup=discountCampaignProvider('sandbox','/discounts/'.$discountId,'PATCH',['status'=>'archived']);
         checkPaddle(($cleanup['status'] ?? '')==='archived','Sandbox fixture discount archival failed.');
     }
