@@ -84,9 +84,18 @@ function discountCampaignSettle(string $environment,int $userId,array $transacti
 {
     $ref = discountCampaignReference($transaction);
     if ($ref === null) {
+        $discount = $transaction['discount_id'] ?? null;
+        if ($paid && paddleSandboxId($discount, 'dsc')) {
+            $campaign = query("SELECT m.campaign_id FROM discount_campaign_mappings m
+                JOIN discount_campaigns c ON c.id=m.campaign_id
+                WHERE m.environment=? AND m.discount_id=? AND c.eligibility='anyone'", [$environment, $discount])->fetchColumn();
+            if ($campaign !== false) {
+                discountCampaignRecordClaim($environment, (int) $campaign, $userId, $transaction);
+            }
+        }
         return;
     }
-    $row = query("SELECT discount_id,provider_customer FROM discount_campaign_redemptions
+    $row = query("SELECT campaign_id,discount_id,provider_customer FROM discount_campaign_redemptions
         WHERE environment=? AND user_id=? AND reference=? AND transaction_id=? AND state='reserved' FOR UPDATE",
         [$environment,$userId,$ref,$transaction['id']])->fetch();
     if (!$row || ($transaction['customer_id'] ?? null) !== $row['provider_customer']) {
@@ -94,11 +103,28 @@ function discountCampaignSettle(string $environment,int $userId,array $transacti
     }
     $state = $paid && ($transaction['discount_id'] ?? null) === $row['discount_id'] ? 'redeemed' : 'released';
     query('UPDATE discount_campaign_redemptions SET state=? WHERE reference=?',[$state,$ref]);
+    if ($state === 'redeemed') {
+        discountCampaignRecordClaim($environment, (int) $row['campaign_id'], $userId, $transaction);
+    }
 }
 
+/** Called from fulfillment after verifying the completed, account-bound initial checkout. */
+function discountCampaignRecordClaim(string $environment, int $campaign, int $userId, array $transaction): void
+{
+    if (($transaction['status'] ?? null) !== 'completed' || !paddleSandboxId($transaction['id'] ?? null, 'txn')) {
+        return;
+    }
+    $redeemedAt = isset($transaction['updated_at']) ? paddleSandboxTime($transaction['updated_at']) : null;
+    query('INSERT INTO discount_campaign_claims (environment,transaction_id,campaign_id,user_id,redeemed_at)
+        VALUES (?,?,?,?,COALESCE(?,UTC_TIMESTAMP(6))) ON DUPLICATE KEY UPDATE redeemed_at=discount_campaign_claims.redeemed_at',
+        [$environment, $transaction['id'], $campaign, $userId, $redeemedAt]);
+}
 
 function discountCampaignProviderFields(array $campaign,string $environment): array
 {
+    if ($campaign['eligibility'] === 'selected' && !json_decode($campaign['member_ids'], true, flags: JSON_THROW_ON_ERROR)) {
+        throw new InputError('Choose selected members on the campaign details page first.', 409);
+    }
     $catalog = paddleCommerceCatalog($environment,refresh:true)['offers'];
     $prices = [];
     foreach (json_decode($campaign['offer_ids'],true,flags:JSON_THROW_ON_ERROR) as $id) {

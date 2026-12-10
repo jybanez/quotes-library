@@ -48,7 +48,7 @@ $newCheckout = $billingCheckoutLive ?? $billingCheckoutSandbox ?? null;
         <?php if ($complimentaryAccess !== null): ?>
             <p>Complimentary access ends <strong><?= e(complimentaryAccessEndLabel($complimentaryAccess['ends_at'])) ?></strong>.</p>
         <?php else: ?>
-            <p><a href="/complimentary/">Claim complimentary access</a></p>
+            <p><a href="/pricing/?claim=1" data-complimentary-claim>Claim complimentary access</a></p>
         <?php endif ?>
         <?php if (!empty($sandboxBilling['catalog_reconciliation'])): ?>
             <p role="status">A subscription item needs catalog review. Storage includes verified items.</p>

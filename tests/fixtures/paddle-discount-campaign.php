@@ -24,6 +24,14 @@ checkPaddle(($discount['enabled_for_checkout'] ?? null) === false && array_key_e
     && discountCampaignMatchesProvider($discount,$expected), 'Restricted record must have a disabled checkout toggle and no Paddle code.');
 query("INSERT INTO discount_campaign_mappings (campaign_id,environment,discount_id,verified_version,provider_state)
     VALUES (?,'sandbox',?,1,'active')",[$campaignId,$discountId]);
+syncCustomerCampaignNotifications(6);
+syncCustomerCampaignNotifications(6);
+syncCustomerCampaignNotifications(4);
+$discountNotices = query("SELECT recipient_id, kind FROM customer_notifications WHERE campaign_id=?", [$campaignId])->fetchAll();
+$pricingOffer = customerCampaignOffers(6, $campaignId)[0] ?? null;
+checkPaddle(count($discountNotices) === 1 && (int) $discountNotices[0]['recipient_id'] === 6
+    && $discountNotices[0]['kind'] === 'discount_campaign' && isset($pricingOffer['eligible_plans'][$product])
+    && customerCampaignOffers(4, $campaignId) === [], 'Only eligible members receive the discount notification and its Pricing offer.');
 $customer6 = 'ctm_'.str_repeat('q',26);
 $draft6 = null;
 $posts = 0;
@@ -67,9 +75,55 @@ try {
     checkPaddle($saved['state'] === 'reserved' && $saved['transaction_id'] === $checkout6['transactionId'],
         'Draft reservation must be bound without recording a redemption before payment.');
     if (!$real) {
-        transaction(static fn()=>discountCampaignSettle('sandbox',6,$tx,true));
+        $completed = array_replace($tx, ['status' => 'completed', 'updated_at' => '2026-12-10T12:00:00Z']);
+        $before = adminDiscountMemberList($campaign, 'sandbox', 0);
+        checkPaddle($before['rows'][0]['id'] === '6' && !$before['rows'][0]['redeemed'], 'A reservation is not a redemption.');
+        transaction(static fn()=>discountCampaignSettle('sandbox',6,$completed,true));
+        transaction(static fn()=>discountCampaignSettle('sandbox',6,$completed,true));
         checkPaddle(query('SELECT state FROM discount_campaign_redemptions WHERE reference=?',[$saved['reference']])->fetchColumn() === 'redeemed',
             'A verified completion must consume its reservation.');
+        $members = adminDiscountMemberList($campaign, 'sandbox', 0);
+        $liveMembers = adminDiscountMemberList($campaign, 'live', 0);
+        checkPaddle($members['rows'][0]['redemptions'] === 1 && str_starts_with($members['rows'][0]['redeemedAt'], '2026-12-10 12:00')
+            && !$liveMembers['rows'][0]['redeemed'] && !adminDiscountMemberList($campaign, 'sandbox', 6)['rows'],
+            'The member activity must expose one dated Sandbox redemption and retain the separate Live and cursor state.');
+
+        $publicFields = $fields;
+        $publicFields[1] .= 'P';
+        $publicFields[11] = 'anyone';
+        $publicFields[12] = '[]';
+        query('INSERT INTO discount_campaigns (label,code,kind,amount,currency,offer_ids,recurring,recurring_intervals,
+            starts_at,expires_at,usage_limit,eligibility,member_ids) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)', $publicFields);
+        $publicId = (int) db()->lastInsertId();
+        $publicDiscountId = 'dsc_' . str_repeat('p', 26);
+        query("INSERT INTO discount_campaign_mappings (campaign_id,environment,discount_id,verified_version,provider_state)
+            VALUES (?,'sandbox',?,1,'active')", [$publicId, $publicDiscountId]);
+        $publicTx = array_replace($completed, ['id'=>'txn_'.str_repeat('p',26), 'discount_id'=>$publicDiscountId, 'custom_data'=>[]]);
+        $publicCampaign = ['id'=>$publicId, 'eligibility'=>'anyone'];
+        checkPaddle(!adminDiscountMemberList($publicCampaign, 'sandbox', 0)['rows'], 'Public campaigns start with an empty member list.');
+        transaction(static fn()=>discountCampaignSettle('sandbox',6,$publicTx,true));
+        transaction(static fn()=>discountCampaignSettle('sandbox',6,$publicTx,true));
+        checkPaddle(adminDiscountMemberList($publicCampaign, 'sandbox', 0)['rows'][0]['redemptions'] === 1
+            && !adminDiscountMemberList($publicCampaign, 'live', 0)['rows'], 'Mapped public completions are idempotent and scoped by environment.');
+        $eligibleIds = range(101, 126);
+        foreach (range(101, 155) as $eligibleId) {
+            query("INSERT INTO users (id,email,full_name,role,active) VALUES (?,?,NULL,'customer',TRUE)",
+                [$eligibleId, "picker-member-{$eligibleId}@example.com"]);
+        }
+        $directory = adminDiscountMemberDirectory('picker-member-', 0);
+        $directoryTail = adminDiscountMemberDirectory('picker-member-', (int) $directory['next']);
+        checkPaddle(count($directory['rows']) === 50 && $directory['next'] === '150'
+            && array_column($directoryTail['rows'], 'id') === ['151','152','153','154','155'] && $directoryTail['next'] === null,
+            'The member picker must page search results without gaps.');
+        checkPaddle(count(adminDiscountMemberDirectory('', 0)['rows']) === 50
+            && !adminDiscountMemberDirectory('quotes-staff@example.com', 0)['rows'],
+            'The member picker must load without a search term and exclude staff accounts.');
+        $largeCampaign = array_replace($campaign, ['member_ids'=>jsonValue($eligibleIds)]);
+        $firstPage = adminDiscountMemberList($largeCampaign, 'live', 0);
+        $lastPage = adminDiscountMemberList($largeCampaign, 'live', (int) $firstPage['next']);
+        checkPaddle(count($firstPage['rows']) === 25 && $firstPage['next'] === '125'
+            && array_column($lastPage['rows'], 'id') === ['126'] && $lastPage['next'] === null,
+            'The selected-member list must return distinct members in cursor batches before any redemption.');
         query('UPDATE discount_campaigns SET expires_at=UTC_TIMESTAMP() - INTERVAL 1 MINUTE WHERE id=?',[$campaignId]);
         try {
             discountCampaignReserve('sandbox',6,$code,(string)$offer['offer_id'],$offer['provider_price'],'USD',$customer6,$settings,$fixtureTransport);

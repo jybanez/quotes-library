@@ -184,5 +184,6 @@ $admin->exec("GRANT EXECUTE ON PROCEDURE $database.quotes_admin_save_system_conf
 foreach (['discount_campaigns', 'discount_campaign_mappings', 'discount_campaign_redemptions'] as $table) {
     $admin->exec("GRANT SELECT, INSERT, UPDATE ON $database.$table TO $account");
 }
+$admin->exec("GRANT SELECT, INSERT, UPDATE (redeemed_at) ON $database.discount_campaign_claims TO $account");
 $admin->exec("GRANT SELECT, INSERT ON $database.complimentary_access_claims TO $account");
 fwrite(STDOUT, "Quotes intake schema and application grants are ready.\n");

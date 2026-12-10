@@ -10,7 +10,7 @@
             }) ?></h1>
             <?php if (!$upgrade): ?>
                 <p>Compare Quotes Library plans.</p>
-                <p><a href="/complimentary/">Claim complimentary access</a></p>
+                <p><a href="/pricing/?claim=1" data-complimentary-claim>Claim complimentary access</a></p>
             <?php endif ?>
             <?php if ($upgrade && !$upgradeChoices): ?><p>Online upgrades are currently unavailable for your account.</p><?php endif ?>
         </div>
@@ -20,12 +20,33 @@
             <a class="ui-button" href="<?= webE($billingPath) ?>">View billing</a>
         <?php endif ?>
     </header>
+    <?php if (isset($_GET['offer'])): ?>
+        <?php if ($pricingOffer === null): ?>
+            <p role="status">This discount is no longer available.</p>
+        <?php else: ?>
+            <?php
+            $discountLabel = $pricingOffer['kind'] === 'percentage' ? $pricingOffer['amount'] . '%'
+                : commerceMoneyLabel($pricingOffer['currency'], $pricingOffer['amount']);
+            $discountTerm = !$pricingOffer['recurring'] ? 'Applies to the first bill.'
+                : ($pricingOffer['recurring_intervals'] === null ? 'Applies to every renewal.'
+                    : 'Applies for ' . (int) $pricingOffer['recurring_intervals'] . ' billing intervals.');
+            ?>
+            <section class="customer-card">
+                <h2><?= webE($pricingOffer['label']) ?></h2>
+                <p>Get <?= webE($discountLabel) ?> off <?= webE(implode(', ', array_column($pricingOffer['eligible_plans'], 'label'))) ?>. <?= webE($discountTerm) ?></p>
+                <?php if ($pricingOffer['expires_at'] !== null): ?><p>Claim by <?= webE(complimentaryAccessEndLabel($pricingOffer['expires_at'])) ?>.</p><?php endif ?>
+            </section>
+        <?php endif ?>
+    <?php endif ?>
     <?php if (isset($pricingSandbox) || isset($pricingLive)): ?>
-        <label>Member discount code (optional) <input class="ui-input" data-member-discount maxlength="32" autocomplete="off"></label>
+        <label>Member discount code (optional) <input class="ui-input" data-member-discount maxlength="32" autocomplete="off"
+            <?php if ($pricingOffer !== null): ?>data-offer-plans="<?= webE(implode(',', array_keys($pricingOffer['eligible_plans']))) ?>"<?php endif ?>
+            value="<?= webE($pricingOffer['code'] ?? '') ?>"></label>
     <?php endif ?>
     <?php if ($sandboxPricing): ?><p><strong>Test mode.</strong> Prices shown are for Paddle Sandbox.</p><?php endif ?>
     <?php if ($countryOptions && (!$upgrade || $upgradeChoices)): ?>
         <form method="get" action="/pricing/" class="pricing-country">
+            <?php if (isset($pricingOfferNotice)): ?><input type="hidden" name="offer" value="<?= (int) $pricingOfferNotice ?>"><?php endif ?>
             <?php if ($upgrade): ?><input type="hidden" name="upgrade" value="1"><?php endif ?>
             <label>Pricing country
                 <select name="country" class="ui-input">

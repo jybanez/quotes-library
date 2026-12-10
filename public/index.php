@@ -243,7 +243,7 @@ function e(string $value): string
     <?php if (($customerSection ?? null) === 'collections'): ?>
         <link rel="stylesheet" href="/assets/collection-cover.css?v=1">
     <?php endif ?>
-    <?php if ($adminSection !== null): ?><link rel="stylesheet" href="/assets/admin-area.css?v=checkout-settings"><?php endif ?>
+    <?php if ($adminSection !== null): ?><link rel="stylesheet" href="/assets/admin-area.css?v=discount-member-remove"><?php endif ?>
     <?php if ($adminSection === 'admin-feature-library'): ?>
         <link rel="stylesheet" href="/assets/admin-feature-library.css?v=7">
         <script type="module" src="/assets/admin-feature-library.js?v=0.21.343-navbar"></script>
@@ -254,7 +254,8 @@ function e(string $value): string
         <script type="module" src="/assets/collection-slideshow.js?v=0.21.343-navbar"></script>
     <?php endif ?>
     <?php if ($customerSection === 'media-storage'): ?><link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1"><?php endif ?>
-    <script type="module" src="/assets/office.js?v=checkout-mode-paddle-links"></script>
+    <script type="module" src="/assets/office.js?v=complimentary-targeting"></script>
+    <script type="module" src="/assets/complimentary-claim.js?v=1"></script>
 </head>
 <body data-access="<?= !$user ? 'guest' : e($user['role']) ?>"
     <?php if ($user): ?>data-account-name="<?= e($user['full_name'] ?? '') ?>" data-account-email="<?= e($user['email']) ?>"
@@ -280,6 +281,7 @@ function e(string $value): string
 <main class="workspace<?= match ($adminSection) {
     'admin-system-settings' => ' workspace--system-settings',
     'admin-feature-library' => ' workspace--feature-library',
+    'admin-discounts' => empty($adminPage['selected']) || $adminPage['duplicate'] ? ' workspace--admin-records' : ' workspace--discount-details',
     'admin-products' => ($adminPage['selected'] ?? null) === null ? ' workspace--products-catalog' : ' workspace--product-details',
     default => '',
 } ?>">

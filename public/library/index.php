@@ -425,6 +425,19 @@ try {
         $canonicalPath = $staticPath;
         $monthlyPrices = customerApprovedMonthlyPrices();
         $visitor = $scope['visitor'] ?? null;
+        $pricingOffer = null;
+        $offerNotice = $_GET['offer'] ?? '';
+        if ($pricingDetail === null && ($visitor['role'] ?? null) === 'customer'
+            && is_string($offerNotice) && ctype_digit($offerNotice) && strlen($offerNotice) < 19) {
+            $pricingOfferNotice = (int) $offerNotice;
+            $customerId = (int) $visitor['id'];
+            $campaignId = query("SELECT source_id FROM customer_notifications WHERE id=? AND recipient_id=?
+                AND kind='discount_campaign'", [$pricingOfferNotice, $customerId])->fetchColumn();
+            if ($campaignId) {
+                $pricingOffer = customerCampaignOffers($customerId, (int) $campaignId)[0] ?? null;
+            }
+            header('Cache-Control: private, no-store');
+        }
         require $root . '/app/views/pricing-data.php';
     } elseif ($manualPage) {
         require $root . '/app/customer-manual.php';

@@ -8,6 +8,58 @@ import { mountAdminAddonSubscriptionPlans } from './admin-addon-subscription-pla
 import { mountAdminCountryPrices } from './admin-country-prices.js?v=2';
 import { mountAdminProductCopy, refreshAdminProductCopyRevisions } from './admin-product-copy.js?v=3';
 import { mountAdminPlanCapabilities } from './admin-plan-capabilities.js?v=3';
+import { mountAdminDiscountMembers } from './admin-discount-members.js?v=complimentary-targeting';
+
+async function withAdminSaveBusy(loader, text, save) {
+    const createBusy = await loader.get('ui.busy.overlay');
+    const busy = createBusy({ fullscreen: true, visible: false, ariaLabel: text, text: text + '…' });
+    try {
+        busy.show();
+        return await save();
+    } finally {
+        busy.destroy();
+    }
+}
+
+async function showDiscountSaveAlert(loader, reportError, message, title, variant) {
+    try {
+        const alert = await loader.get('ui.dialog.alert');
+        await alert(message, { title, variant, workspaceBridge: false });
+    } catch (error) {
+        reportError(message + ' ' + error.message);
+    }
+}
+
+function mountDiscountTargetingSave(form, loader, reportError) {
+    let saving = false;
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (saving) return;
+        saving = true;
+        const button = event.submitter;
+        if (button) button.disabled = true;
+        try {
+            await withAdminSaveBusy(loader, 'Saving targeting', async () => {
+                const body = new FormData(form);
+                body.set('intent', 'targets');
+                const response = await fetch(form.action, { method: 'POST', headers: { Accept: 'application/json' }, body });
+                if (response.redirected) throw new Error('Your session changed. Reload the page and sign in again.');
+                const result = await response.json();
+                if (!response.ok || !result.ok) throw new Error(result.error || 'Campaign targeting could not be saved.');
+                const destination = new URL(result.location, location.origin);
+                if (destination.origin !== location.origin || destination.pathname !== '/dashboard/') {
+                    throw new Error('Targeting was saved. Reload the page to see it.');
+                }
+                location.assign(destination);
+            });
+        } catch (error) {
+            await showDiscountSaveAlert(loader, reportError, error.message, 'Could not save targeting', 'danger');
+        } finally {
+            if (button) button.disabled = false;
+            saving = false;
+        }
+    });
+}
 
 export async function mountAdminEditors(workspace, loader, reportError) {
     const createModal = await loader.get('ui.action.modal');
@@ -119,10 +171,20 @@ export async function mountAdminEditors(workspace, loader, reportError) {
     }
 
     async function openEditor(template, createEditorModal = createModal, onSaved) {
-        if (!template) throw new Error('The account or product editor could not load.');
+        if (!template) throw new Error('The editor could not load.');
         const content = document.createElement('div');
         content.append(template.content.cloneNode(true));
         const form = content.querySelector('form:not([data-admin-paddle-form])');
+        const occurrence = form?.querySelector('[data-discount-occurrence]');
+        if (occurrence) {
+            const intervals = form.elements.namedItem('intervals');
+            const intervalLabel = intervals.closest('label');
+            occurrence.addEventListener('change', () => {
+                const recurring = occurrence.value === '1';
+                intervals.disabled = !recurring;
+                intervalLabel.hidden = !recurring;
+            });
+        }
         const paddleForms = content.querySelectorAll('[data-admin-paddle-form]');
         for (const paddleForm of paddleForms) {
             paddleForm.addEventListener('submit', async event => {
@@ -174,12 +236,17 @@ export async function mountAdminEditors(workspace, loader, reportError) {
                 if (onSaved) body.set('product_overlay', '1');
                 if (unlockToken) body.set('unlock_token', unlockToken);
                 if (keepOpen) body.set('keep_open', '1');
-                const response = await fetch(form.action, {
-                    method: 'POST', headers: { Accept: 'application/json' }, body,
-                });
-                if (response.redirected) throw new Error('Your session changed. Reload the page and sign in again.');
-                const result = await response.json();
-                if (!response.ok || !result.ok) throw new Error(result.error || 'The changes could not be saved.');
+                const save = async () => {
+                    const response = await fetch(form.action, {
+                        method: 'POST', headers: { Accept: 'application/json' }, body,
+                    });
+                    if (response.redirected) throw new Error('Your session changed. Reload the page and sign in again.');
+                    const result = await response.json();
+                    if (!response.ok || !result.ok) throw new Error(result.error || 'The changes could not be saved.');
+                    return result;
+                };
+                const result = form.hasAttribute('data-admin-discount-save')
+                    ? await withAdminSaveBusy(loader, 'Saving campaign', save) : await save();
                 const destination = new URL(result.location, location.origin);
                 if (destination.origin !== location.origin || destination.pathname !== '/dashboard/') {
                     throw new Error('The changes were saved. Reload the page to see them.');
@@ -198,7 +265,9 @@ export async function mountAdminEditors(workspace, loader, reportError) {
                 return true;
             } catch (error) {
                 const cadenceError = form.querySelector('[data-addon-cadence-error]:not([hidden])');
-                if (cadenceError?.textContent.trim() === error.message) {
+                if (form.hasAttribute('data-admin-discount-save')) {
+                    await showDiscountSaveAlert(loader, reportError, error.message, 'Could not save campaign', 'danger');
+                } else if (cadenceError?.textContent.trim() === error.message) {
                     cadenceError.focus();
                 } else {
                     showAuthFeedback(feedback, error.message);
@@ -211,7 +280,7 @@ export async function mountAdminEditors(workspace, loader, reportError) {
 
         const editor = createEditorModal({
             title: template.dataset.title,
-            size: tabs || paddleForms.length ? 'lg' : 'md',
+            size: tabs || paddleForms.length || template.dataset.size === 'lg' ? 'lg' : 'md',
             content,
             workspaceBridge: false,
             actions: tabs ? [
@@ -303,6 +372,15 @@ export async function mountAdminEditors(workspace, loader, reportError) {
     }
     workspace.addEventListener('click', openEditorLink);
 
+    const discountDetails = workspace.querySelector('[data-admin-discount-splitter]');
+    if (discountDetails) {
+        const targeting = workspace.querySelector('#discount-targeting');
+        if (targeting) mountDiscountTargetingSave(targeting, loader, reportError);
+        const [{ createIcon }] = await Promise.all([loader.get('ui.icons'), mountAdminDiscountDetails(discountDetails, loader)]);
+        mountAdminDiscountMembers(discountDetails.querySelector('[data-discount-members-pane]'),
+            workspace.querySelector('[data-discount-member-selection]'), loader, createModal, createIcon);
+    }
+
     const productTabs = workspace.querySelector('[data-admin-products-tabs]');
     const productDetails = workspace.querySelector('[data-admin-product-splitter]');
     if (productDetails) {
@@ -344,6 +422,48 @@ export async function mountAdminEditors(workspace, loader, reportError) {
     }
     const initialEditor = workspace.querySelector('template[data-admin-editor]');
     if (initialEditor) await openEditor(initialEditor);
+    const discountFeedback = workspace.querySelector('template[data-admin-discount-feedback]');
+    if (discountFeedback) {
+        const { title, variant } = discountFeedback.dataset;
+        const message = discountFeedback.content.textContent.trim();
+        discountFeedback.remove();
+        await showDiscountSaveAlert(loader, reportError, message, title, variant);
+    }
+}
+
+async function mountAdminDiscountDetails(host, loader) {
+    const [createSplitter, createToggle] = await Promise.all(['ui.splitter', 'ui.toggle.button'].map(name => loader.get(name)));
+    const details = host.querySelector('[data-discount-details-pane]');
+    const offers = host.querySelector('[data-discount-offers-pane]');
+    const members = host.querySelector('[data-discount-members-pane]');
+    const readonly = offers.querySelector('.admin-discount-offers')?.hasAttribute('data-readonly');
+    for (const item of offers.querySelectorAll('[data-discount-offer]')) {
+        const input = item.querySelector('input');
+        createToggle(item.querySelector('[data-discount-offer-toggle]'), {
+            label: item.dataset.label,
+            pressed: item.dataset.pressed === 'true',
+            disabled: readonly,
+            leadingDot: true,
+            className: 'admin-discount-offer-toggle',
+            onChange({ pressed }) { input.disabled = readonly || !pressed; },
+        });
+    }
+
+    const narrow = matchMedia('(max-width: 760px)');
+    const layout = () => ({ orientation: narrow.matches ? 'vertical' : 'horizontal' });
+    const settings = { chrome: false, panePadding: 0, minRatio: .22, maxRatio: .72 };
+    const targeting = members ? document.createElement('div') : offers;
+    if (members) targeting.className = 'admin-discount-splitter';
+    const detailsLayout = () => ({ ...layout(), initialRatio: members ? (narrow.matches ? .40 : .37) : .52 });
+    const targetingLayout = () => ({ ...layout(), initialRatio: narrow.matches ? .50 : .40 });
+    const splitter = createSplitter(host, { ...settings, ...detailsLayout(), paneA: details, paneB: targeting });
+    const targetSplitter = members && createSplitter(targeting, {
+        ...settings, ...targetingLayout(), paneA: offers, paneB: members,
+    });
+    narrow.addEventListener('change', () => {
+        splitter.update(detailsLayout());
+        targetSplitter?.update(targetingLayout());
+    });
 }
 
 async function mountAdminProductDetails(workspace, host, loader, createModal, requestedTab, refresh) {

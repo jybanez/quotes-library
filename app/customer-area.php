@@ -6,6 +6,7 @@ require_once __DIR__ . '/product-catalog.php';
 require_once __DIR__ . '/paddle-sandbox-changes.php';
 require_once __DIR__ . '/paddle-live-checkout.php';
 require_once __DIR__ . '/complimentary-access.php';
+require_once __DIR__ . '/campaign-notifications.php';
 
 function customerSandboxPurchasePaths(?string $current, ?int $userId = null): array
 {
@@ -309,11 +310,16 @@ function customerActivityScope(): array
 
 function customerActivityCounts(array $scope, int $userId): array
 {
+    syncCustomerCampaignNotifications($userId);
     return query(webListingsSql($scope) . ' SELECT
         (SELECT COUNT(*) FROM quote_reactions r JOIN web_listed q ON q.id = r.quote_id WHERE r.user_id = ?) AS reacted,
         (SELECT COUNT(*) FROM quote_reflections r JOIN web_listed q ON q.id = r.quote_id WHERE r.user_id = ?) AS reflections,
-        (SELECT COUNT(*) FROM customer_notifications n JOIN web_listed q ON q.id = n.quote_id
-            WHERE n.recipient_id = ? AND n.read_at IS NULL) AS unread', [...webListingsParams($scope), $userId, $userId, $userId])->fetch();
+        (SELECT COUNT(*) FROM customer_notifications n
+            LEFT JOIN web_listed q ON q.id = n.quote_id
+            LEFT JOIN customer_collections c ON c.id = n.collection_id
+            WHERE n.recipient_id = ? AND n.read_at IS NULL
+                AND (q.id IS NOT NULL OR c.public_token IS NOT NULL OR n.kind IN (\'complimentary_campaign\', \'discount_campaign\'))) AS unread',
+        [...webListingsParams($scope), $userId, $userId, $userId])->fetch();
 }
 
 function customerActivityRows(array $scope, int $userId, string $section, int $page): array
@@ -340,19 +346,45 @@ function customerNotificationRows(array $scope, int $userId, int $page = 1, bool
         $params[] = $id;
     }
     $offset = ($page - 1) * 20;
+    $commentsPerPage = COLLECTION_COMMENTS_PER_PAGE;
     return query(webListingsSql($scope) . " SELECT q.id, q.exact_text, q.author, n.id AS notification_id,
-        n.kind, n.read_at, n.created_at, n.reply_id, actor.full_name AS actor,
+        n.kind, n.read_at, n.created_at, n.reply_id, c.name AS collection_name, c.public_token,
+        campaign.id AS campaign_id, campaign.label AS campaign_label, campaign.access_months AS campaign_months,
+        c.user_id = n.recipient_id AS own_collection, n.collection_comment_id,
+        CASE WHEN n.collection_comment_id IS NOT NULL THEN 1 + (SELECT COUNT(*) FROM public_collection_comments comment
+            WHERE comment.collection_id = n.collection_id AND comment.id > n.collection_comment_id) DIV $commentsPerPage END AS comment_page,
+        CASE WHEN n.collection_id IS NULL THEN actor.full_name ELSE COALESCE(CONCAT('@', profile.handle),
+            CASE WHEN LOWER(TRIM(actor.full_name)) <> LOWER(actor.email) THEN actor.full_name END) END AS actor,
         LOWER(HEX(COALESCE(n.reflection_id, reply.reflection_id))) AS reflection_id,
         parent.user_id = n.recipient_id AS own_reflection
-        FROM customer_notifications n JOIN web_listed q ON q.id = n.quote_id
+        FROM customer_notifications n
+        LEFT JOIN web_listed q ON q.id = n.quote_id
+        LEFT JOIN customer_collections c ON c.id = n.collection_id
+        LEFT JOIN discount_campaigns campaign ON campaign.id=n.source_id
+            AND n.kind IN ('complimentary_campaign', 'discount_campaign')
         LEFT JOIN users actor ON actor.id = n.actor_id AND actor.active = TRUE
+        LEFT JOIN public_member_profiles profile ON profile.user_id = actor.id AND profile.profile_enabled AND n.collection_id IS NOT NULL
         LEFT JOIN reflection_replies reply ON reply.id = n.reply_id
         LEFT JOIN quote_reflections parent ON parent.public_id = reply.reflection_id
-        WHERE n.recipient_id = ? $filter ORDER BY n.created_at DESC, n.id DESC LIMIT 21 OFFSET $offset", $params)->fetchAll();
+        WHERE n.recipient_id = ? AND (q.id IS NOT NULL OR c.public_token IS NOT NULL OR campaign.id IS NOT NULL)
+        $filter ORDER BY n.created_at DESC, n.id DESC LIMIT 21 OFFSET $offset", $params)->fetchAll();
 }
 
 function customerNotificationTarget(array $row): string
 {
+    if ($row['kind'] === 'discount_campaign') {
+        return '/pricing/?offer=' . $row['notification_id'];
+    }
+    if ($row['kind'] === 'complimentary_campaign') {
+        return '/dashboard/?section=notifications&claim=' . $row['notification_id'];
+    }
+    if ($row['public_token'] !== null) {
+        $path = customerCollectionPublicPath($row['public_token']);
+        if ($row['collection_comment_id'] !== null) {
+            $path .= '?comments_page=' . $row['comment_page'] . '#collection-comment-' . $row['collection_comment_id'];
+        }
+        return $path;
+    }
     $path = webQuotePath($row['id']);
     if ($row['reflection_id'] !== null) {
         $path .= '#reflection-' . $row['reflection_id'];

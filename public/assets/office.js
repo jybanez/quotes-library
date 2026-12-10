@@ -8,7 +8,7 @@ import { mountDiscussionReports } from './reflection-reports.js?v=collection-com
 import { mountNotificationTimeline } from './customer-area.js?v=5';
 import { mountMyReflections } from './quote-engagement.js?v=0.21.343-navbar';
 import { mountCustomerCollections } from './customer-collections.js?v=collection-editor-layout-helper343';
-import { mountAdminEditors } from './admin-area.js?v=checkout-mode-paddle-links';
+import { mountAdminEditors } from './admin-area.js?v=complimentary-targeting';
 
 const find = selector => document.querySelector(selector);
 let csrf = find('meta[name="csrf-token"]').content;

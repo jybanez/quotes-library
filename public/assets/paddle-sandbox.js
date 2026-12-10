@@ -96,11 +96,16 @@
             if (button === recovery) {
                 options = { transactionId: recovery.dataset.checkoutRecovery };
             } else {
+                const discount = checkout.querySelector('[data-member-discount]');
+                const code = discount?.value.trim() ?? '';
+                const offerPlans = discount?.dataset.offerPlans;
+                const discountCode = offerPlans && code === discount.defaultValue
+                    && !offerPlans.split(',').includes(button.dataset.checkoutPlan) ? '' : code;
                 const response = await fetch('/billing/checkout/', {
                     method: 'POST',
                     headers: { 'X-CSRF-Token': checkout.dataset.csrf, Accept: 'application/json' },
                     body: new URLSearchParams({ plan: button.dataset.checkoutPlan, mode: live ? 'live' : 'sandbox',
-                        discount_code: checkout.querySelector('[data-member-discount]')?.value.trim() ?? '', ...(!live && checkout.dataset.pricingCountry
+                        discount_code: discountCode, ...(!live && checkout.dataset.pricingCountry
                         ? { country: checkout.dataset.pricingCountry } : {}) }),
                     signal: attempt.request.signal,
                 });

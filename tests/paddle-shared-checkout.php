@@ -49,7 +49,17 @@ try {
     $admin->exec("CREATE TABLE users (id BIGINT UNSIGNED PRIMARY KEY, email VARCHAR(254), full_name VARCHAR(150),
         role VARCHAR(24), active BOOLEAN, access_version BIGINT UNSIGNED DEFAULT 1) ENGINE=InnoDB");
     $admin->exec(file_get_contents($root . '/database/migrations/105_discount_campaigns.sql'));
+    $admin->exec(file_get_contents($root . '/database/migrations/106_discount_campaign_claims.sql'));
+    $admin->exec(file_get_contents($root . '/database/migrations/107_discount_sync_reservations.sql'));
     $admin->exec(file_get_contents($root . '/database/migrations/106_complimentary_campaigns.sql'));
+    $admin->exec(file_get_contents($root . '/database/migrations/108_complimentary_campaign_targeting.sql'));
+    $admin->exec("CREATE TABLE customer_notifications (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, recipient_id BIGINT UNSIGNED NOT NULL,
+        actor_id BIGINT UNSIGNED NOT NULL, source_id BIGINT UNSIGNED NOT NULL,
+        kind ENUM('quote_reaction','reflection_reply','reflection_like','collection_like','collection_comment','collection_quote_added') NOT NULL,
+        read_at DATETIME(6) NULL
+    ) ENGINE=InnoDB");
+    $admin->exec(file_get_contents($root . '/database/migrations/109_campaign_notifications.sql'));
     mkdir($site . '/config', 0700, true);
     mkdir($site . '/app', 0700);
     foreach (glob($root . '/app/*.php') as $path) {
@@ -135,6 +145,11 @@ try {
             && $calls === ['GET','POST','POST']
             && adminPaddleCustomerLinks(1) === ['sandbox'=>null, 'live'=>$customer],
             'Live simulation must return an unpaid draft and write only the Live link.');
+        if (getenv('QUOTES_TEST_DISCOUNT_SYNC') === '1') {
+            $syncMode = 'live';
+            $syncOfferId = (int) $offer['offer_id'];
+            require $root . '/tests/fixtures/paddle-discount-sync.php';
+        }
         echo "Paddle Live simulation: shared route, matching credential, customer link and draft passed\n";
         return;
     }
@@ -222,6 +237,11 @@ try {
     }
     if (getenv('QUOTES_TEST_DISCOUNT_CAMPAIGN') === '1') {
         require $root . '/tests/fixtures/paddle-discount-campaign.php';
+    }
+    if (getenv('QUOTES_TEST_DISCOUNT_SYNC') === '1') {
+        $syncMode = 'sandbox';
+        $syncOfferId = (int) sandboxPlanOffer($product)['offer_id'];
+        require $root . '/tests/fixtures/paddle-discount-sync.php';
     }
     echo $real ? "Paddle Sandbox API: linked named customer, synced rename, verified unpaid draft\n"
         : "Paddle Sandbox fixture: mode guard, timeout recovery, draft, name sync, lookup and unique ownership passed\n";

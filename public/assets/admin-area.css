@@ -183,6 +183,8 @@
     outline-offset: -2px;
 }
 
+.workspace--discount-details,
+.workspace--admin-records,
 .workspace--products-catalog,
 .workspace--product-details {
     box-sizing: border-box;
@@ -846,4 +848,241 @@
 .admin-paddle-fieldset legend { padding-inline: .375rem; color: var(--ui-text); font-weight: 700; }
 @media (max-width: 640px) {
     .admin-checkout-settings { grid-template-columns: minmax(0, 1fr); }
+}
+
+.admin-record-card {
+    text-decoration: none;
+}
+
+.admin-record-filters {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+    align-items: end;
+}
+
+.admin-record-cards {
+    display: grid;
+    gap: .55rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.admin-record-card {
+    grid-template-columns: minmax(0, 1fr) minmax(5rem, 18%);
+    min-height: 66px;
+    border: 1px solid var(--ui-border);
+    border-radius: .6rem;
+}
+
+.admin-users-sentinel {
+    height: 1px;
+}
+
+.admin-record-card small {
+    display: block;
+    font-weight: normal;
+}
+
+.admin-discounts-list {
+    flex: 1;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    border-color: var(--ui-border-strong);
+}
+
+.admin-discount-card {
+    grid-template-columns: minmax(0, 1fr) minmax(5rem, 22%) minmax(6rem, 18%);
+}
+
+.workspace--discount-details {
+    overflow: auto;
+}
+
+.admin-discount-back {
+    margin: 0 0 .5rem;
+}
+
+.admin-discount-splitter {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.workspace--discount-details > .admin-discount-splitter {
+    min-height: min(24rem, 60dvh);
+}
+
+.admin-discount-splitter .admin-discount-splitter,
+.admin-discount-splitter > .ui-splitter,
+.admin-discount-pane {
+    height: 100%;
+}
+
+.admin-discount-splitter > .ui-splitter {
+    min-height: 0;
+}
+
+.admin-discount-splitter .ui-splitter-pane {
+    overflow: hidden;
+}
+
+.admin-discount-pane {
+    box-sizing: border-box;
+    min-width: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+    background: var(--ui-bg);
+    border: 1px solid var(--ui-border);
+    border-radius: .65rem;
+}
+
+.admin-discount-pane .panel + .panel {
+    border-top: 1px solid var(--ui-border);
+}
+
+.admin-discount-pane h2 {
+    font-size: 1.05rem;
+}
+
+.admin-discount-pane .admin-paddle-environments {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.admin-discount-offers .admin-discount-offer-toggle {
+    inline-size: 100%;
+    justify-content: flex-start;
+    text-align: start;
+    white-space: normal;
+}
+
+.admin-discount-member-environment,
+.admin-discount-member-search label {
+    display: grid;
+    gap: .25rem;
+    min-width: 0;
+}
+
+.admin-discount-member-search {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: .4rem;
+}
+
+.admin-discount-member-add {
+    margin-top: .75rem;
+}
+
+.admin-discount-picker-modal > .ui-modal.is-size-lg {
+    height: min(780px, calc(100dvh - 2rem));
+}
+
+.admin-discount-picker-modal > .ui-modal > .ui-modal-body,
+.admin-discount-member-picker {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: .6rem;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.admin-discount-member-directory {
+    flex: 1;
+    min-height: 0;
+}
+
+.admin-discount-picker-row {
+    display: flex;
+    flex: 1;
+    height: 100%;
+    min-width: 0;
+    justify-content: space-between;
+    align-items: center;
+    gap: .65rem;
+    padding-inline: .55rem;
+}
+
+.admin-discount-picker-row > div {
+    min-width: 0;
+}
+
+.admin-discount-picker-row > button {
+    flex: none;
+}
+
+.admin-discount-picker-row :is(strong, small) {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.admin-discount-members :is([hidden], ul:empty),
+.admin-discount-member-picker :is([hidden], p:empty) {
+    display: none;
+}
+
+.admin-discount-members [role="status"],
+.admin-discount-member-picker [role="status"] {
+    margin: 0;
+}
+
+.admin-discount-member-list {
+    display: grid;
+    gap: .4rem;
+    list-style: none;
+    padding: 0;
+    margin-block: .75rem;
+}
+
+.admin-discount-member-list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .5rem;
+    padding: .5rem;
+    border: 1px solid var(--ui-border);
+    border-radius: .5rem;
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 3.5rem;
+}
+
+.admin-discount-member-list small {
+    display: block;
+}
+
+.admin-discount-member-list .admin-discount-member-remove {
+    flex: none;
+}
+
+.admin-discount-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: .75rem;
+}
+
+.admin-discount-fields--identity {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+.admin-discount-fields--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.admin-discount-fields--occurrence {
+    align-items: start;
+}
+
+.admin-discount-fields--occurrence small {
+    font-weight: normal;
+}
+
+@media (max-width: 600px) {
+    .admin-discount-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }

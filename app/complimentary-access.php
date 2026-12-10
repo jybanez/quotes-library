@@ -17,6 +17,19 @@ function complimentaryPlans(): array
     return $plans;
 }
 
+function complimentaryCampaignPlans(array $campaign, array $plans): array
+{
+    $offerIds = json_decode($campaign['offer_ids'], true, flags: JSON_THROW_ON_ERROR);
+    if (!$offerIds) {
+        $planId = (string) ($campaign['access_plan_id'] ?? '');
+        return isset($plans[$planId]) ? [$planId => $plans[$planId]] : [];
+    }
+    $placeholders = implode(',', array_fill(0, count($offerIds), '?'));
+    $productIds = query("SELECT v.product_id FROM commerce_offers o JOIN commerce_variants v ON v.id=o.variant_id
+        WHERE o.id IN ($placeholders)", $offerIds)->fetchAll(PDO::FETCH_COLUMN);
+    return array_intersect_key($plans, array_flip($productIds));
+}
+
 function complimentaryCurrentAccess(int $userId): ?array
 {
     $row = query("SELECT CAST(g.plan_product_id AS CHAR) AS plan_id, g.ends_at
@@ -42,7 +55,7 @@ function complimentaryHasPaidHistory(int $userId, bool $activeOnly = false): boo
     return false;
 }
 
-function complimentaryClaim(int $userId, string $code): array
+function complimentaryClaim(int $userId, string $code, ?string $chosenPlan = null, bool $preview = false): array
 {
     $code = strtoupper(trim($code));
     if (!preg_match('/\A[A-Z0-9]{1,32}\z/D', $code)) {
@@ -53,7 +66,7 @@ function complimentaryClaim(int $userId, string $code): array
         throw new InputError('A claim is already being processed. Try again shortly.', 409);
     }
     try {
-        return transaction(static function () use ($userId, $code): array {
+        return transaction(static function () use ($userId, $code, $chosenPlan, $preview): array {
             if (!query("SELECT 1 FROM users WHERE id=? AND role='customer' AND active FOR SHARE", [$userId])->fetchColumn()) {
                 throw new InputError('Sign in with an active customer account to claim access.', 403);
             }
@@ -71,11 +84,14 @@ function complimentaryClaim(int $userId, string $code): array
                 }
                 return ['plan_id' => $prior['plan_id'], 'ends_at' => $prior['ends_at'], 'already_claimed' => true];
             }
-            $planId = (string) $campaign['access_plan_id'];
-            if ($campaign['archived'] || !$campaign['in_window'] || !isset(complimentaryPlans()[$planId])
+            if ($campaign['archived'] || !$campaign['in_window']
                 || ($campaign['eligibility'] === 'selected'
                     && !in_array($userId, json_decode($campaign['member_ids'], true, flags: JSON_THROW_ON_ERROR), true))
                 || ($campaign['eligibility'] === 'first_paid' && complimentaryHasPaidHistory($userId))) {
+                throw new InputError('This complimentary offer is unavailable.');
+            }
+            $plans = complimentaryCampaignPlans($campaign, complimentaryPlans());
+            if (!$plans) {
                 throw new InputError('This complimentary offer is unavailable.');
             }
             if (!commerceUsesDefaultPlan(customerBasePlan($userId)) || complimentaryHasPaidHistory($userId, activeOnly: true)
@@ -86,6 +102,14 @@ function complimentaryClaim(int $userId, string $code): array
                 [$campaignId])->fetchColumn() >= (int) $campaign['usage_limit']) {
                 throw new InputError('This complimentary offer is unavailable.');
             }
+            if ($preview || ($chosenPlan === null && count($plans) > 1)) {
+                return ['choices' => array_map(static fn(array $plan): string => $plan['label'], $plans),
+                    'months' => (int) $campaign['access_months']];
+            }
+            if ($chosenPlan !== null && !isset($plans[$chosenPlan])) {
+                throw new InputError('That plan is no longer available. Enter your campaign code again.', 409);
+            }
+            $planId = $chosenPlan ?? (string) array_key_first($plans);
             query('INSERT INTO complimentary_access_claims (campaign_id, user_id, plan_product_id, claimed_at, ends_at)
                 VALUES (?,?,?,UTC_TIMESTAMP(),DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? MONTH))',
                 [$campaignId, $userId, $planId, (int) $campaign['access_months']]);

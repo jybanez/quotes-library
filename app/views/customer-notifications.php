@@ -28,19 +28,38 @@ foreach (array_slice($customerRows, 0, 20) as $notice) {
         <ul class="customer-notification-feed">
             <?php foreach ($entries as [$notice, $date]): ?>
                 <?php
+                $collectionLabel = $notice['own_collection'] ? 'your collection.' : 'a collection you follow.';
+                $campaignNotice = $notice['campaign_id'] !== null;
+                $claimNotice = $notice['kind'] === 'complimentary_campaign';
                 [$action, $label, $icon] = match ($notice['kind']) {
                     'quote_reaction' => ['reacted to a quote you liked or reflected on.', 'View quote', 'actions.heart-filled'],
                     'reflection_like' => ['liked your reflection.', 'View reflection', 'actions.heart'],
                     'reflection_reply' => [$notice['own_reflection'] ? 'replied to your reflection.' : 'replied to a reflection.', 'View reply', 'comms.message'],
+                    'collection_like' => ['liked ' . $collectionLabel, 'View collection', 'actions.heart'],
+                    'collection_comment' => ['commented on ' . $collectionLabel, 'View comment', 'comms.message'],
+                    'collection_quote_added' => ['added a quote to ' . $collectionLabel, 'View collection', 'actions.add'],
+                    'complimentary_campaign' => ['You’re eligible for complimentary access.', 'Claim access', 'actions.add'],
+                    'discount_campaign' => ['You’re eligible for a subscription discount.', 'View offer', 'actions.add'],
                 };
                 $isUnread = $notice['read_at'] === null;
                 ?>
                 <li class="customer-notification" data-notification-id="<?= e((string) $notice['notification_id']) ?>"<?= $isUnread ? ' data-unread' : '' ?>>
                     <span class="customer-notification-icon" data-notification-icon="<?= e($icon) ?>" aria-hidden="true"></span>
                     <div>
-                        <p data-notification-title><strong><?= e(trim($notice['actor'] ?? '') ?: 'A reader') ?></strong> <?= e($action) ?></p>
-                        <p class="customer-notification-context"><?= webE(webQuoteDisplayText(mb_strimwidth($notice['exact_text'], 0, 145, '…'))) ?> · <?= webE($notice['author']) ?></p>
-                        <?php if ($isUnread): ?>
+                        <p data-notification-title><?php if (!$campaignNotice): ?><strong><?= e(trim($notice['actor'] ?? '') ?: 'A reader') ?></strong> <?php endif ?><?= e($action) ?></p>
+                        <p class="customer-notification-context">
+                            <?php if ($campaignNotice): ?>
+                                <?= e($notice['campaign_label']) ?><?php if ($claimNotice): ?> · <?= (int) $notice['campaign_months'] ?> <?= (int) $notice['campaign_months'] === 1 ? 'month' : 'months' ?><?php endif ?>
+                            <?php elseif ($notice['collection_name'] !== null): ?>
+                                <?= e($notice['collection_name']) ?>
+                            <?php else: ?>
+                                <?= webE(webQuoteDisplayText(mb_strimwidth($notice['exact_text'], 0, 145, '…'))) ?> · <?= webE($notice['author']) ?>
+                            <?php endif ?>
+                        </p>
+                        <?php if ($claimNotice): ?>
+                            <a class="customer-notification-destination" href="<?= e(customerNotificationTarget($notice)) ?>"
+                                data-complimentary-claim data-claim-notification="<?= (int) $notice['notification_id'] ?>"><?= e($label) ?></a>
+                        <?php elseif ($isUnread): ?>
                             <form method="post" action="<?= e($feedPath) ?>">
                                 <input type="hidden" name="intent" value="open-notification">
                                 <input type="hidden" name="notification_id" value="<?= e((string) $notice['notification_id']) ?>">

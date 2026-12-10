@@ -336,7 +336,8 @@ if ($canonical !== null) {
     <script type="module" src="/assets/library-navbar-start.js?v=shared-checkout"></script>
     <script type="module" src="/assets/public-library.js?v=collection-bookmarks-helper343"></script>
     <?php if ($section === 'collection'): ?><script type="module" src="/assets/public-collection-comments.js?v=2-helper343"></script><?php endif ?>
-    <?php if (isset($pricingSandbox) || isset($pricingLive)): ?><script defer src="/assets/paddle-sandbox.js?v=discount-campaigns"></script><?php endif ?>
+    <?php if ($section === 'pricing'): ?><script type="module" src="/assets/complimentary-claim.js?v=1"></script><?php endif ?>
+    <?php if (isset($pricingSandbox) || isset($pricingLive)): ?><script defer src="/assets/paddle-sandbox.js?v=campaign-notifications"></script><?php endif ?>
     <?php if (in_array($section, ['collection', 'member-profile', 'public-collections'], true)): ?>
         <script type="module" src="/assets/collection-slideshow.js?v=0.21.343-navbar"></script>
         <script type="module" src="/assets/public-collection-like.js?v=2"></script>

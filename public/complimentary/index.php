@@ -9,69 +9,56 @@ require $root . '/app/customer-area.php';
 header('Cache-Control: private, no-store');
 header('X-Robots-Tag: noindex, nofollow');
 header('X-Content-Type-Options: nosniff');
-header("Content-Security-Policy: default-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
 
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+if (in_array($method, ['GET', 'HEAD'], true)) {
+    header('Location: /pricing/?claim=1', true, 302);
+    exit;
+}
+if ($method !== 'POST') {
+    header('Allow: GET, HEAD, POST');
+    reply(['error' => 'Method not allowed.'], 405);
+}
 startQuotesSession();
 $user = currentUser();
-$isCustomer = ($user['role'] ?? null) === 'customer';
-$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-$token = csrf();
-$notice = $_SESSION['complimentary_notice'] ?? null;
-unset($_SESSION['complimentary_notice']);
-$error = null;
 try {
-    if ($method === 'POST') {
-        if (!$isCustomer) {
-            throw new InputError('Sign in with a customer account to claim access.', 403);
-        }
-        $provided = $_POST['csrf'] ?? null;
-        if (!is_string($provided) || !hash_equals($token, $provided)) {
-            throw new InputError('This session changed. Reload the page and try again.', 403);
-        }
-        $grant = complimentaryClaim((int) $user['id'], input($_POST, 'code', 32, true));
-        $_SESSION['complimentary_notice'] = $grant;
-        header('Location: /complimentary/', true, 303);
-        exit;
+    if (($user['role'] ?? null) !== 'customer') {
+        reply(['error' => 'Sign in with a customer account to claim access.', 'signIn' => $user === null], 403);
     }
-    if (!in_array($method, ['GET', 'HEAD'], true)) {
-        header('Allow: GET, HEAD, POST');
-        throw new InputError('Method not allowed.', 405);
+    $provided = $_POST['csrf'] ?? null;
+    if (!is_string($provided) || !hash_equals(csrf(), $provided)) {
+        throw new InputError('This session changed. Reload the page and try again.', 403);
     }
-} catch (InputError $exception) {
-    http_response_code($exception->status);
-    $error = $exception->getMessage();
+    $userId = (int) $user['id'];
+    $intent = input($_POST, 'intent', 7, true);
+    if (!in_array($intent, ['preview', 'claim'], true)) {
+        throw new InputError('Choose a claim action.');
+    }
+    $notification = input($_POST, 'notification', 20);
+    if ($notification !== '') {
+        $noticeId = positiveId($notification);
+        $code = query("SELECT c.code FROM customer_notifications n JOIN discount_campaigns c ON c.id=n.source_id
+            WHERE n.id=? AND n.recipient_id=? AND n.kind='complimentary_campaign' AND c.campaign_type='complimentary'",
+            [$noticeId, $userId])->fetchColumn();
+        if (!$code) {
+            throw new InputError('This complimentary offer is unavailable.', 404);
+        }
+        markCustomerNotificationsRead($userId, $noticeId);
+    } else {
+        $code = input($_POST, 'code', 32, true);
+    }
+    session_write_close();
+    $plan = input($_POST, 'plan', 20);
+    $grant = complimentaryClaim($userId, $code, $plan === '' ? null : $plan, preview: $intent === 'preview');
+    if (isset($grant['choices'])) {
+        $choices = [];
+        foreach ($grant['choices'] as $id => $label) {
+            $choices[] = ['id' => (string) $id, 'label' => $label];
+        }
+        reply(['choices' => $choices, 'months' => $grant['months']]);
+    }
+    $label = complimentaryPlans()[$grant['plan_id']]['label'] ?? 'Complimentary plan';
+    reply(['plan' => $label, 'ends' => complimentaryAccessEndLabel($grant['ends_at']), 'billing' => '/dashboard/?section=billing']);
+} catch (InputError $error) {
+    reply(['error' => $error->getMessage()], $error->status);
 }
-session_write_close();
-
-$escape = static fn(string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-$active = $isCustomer ? complimentaryCurrentAccess((int) $user['id']) : null;
-$planLabel = $active === null ? '' : (complimentaryPlans()[$active['plan_id']]['label'] ?? 'Complimentary plan');
-?><!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Claim complimentary access | Quotes Library</title>
-    <link rel="stylesheet" href="/assets/public-library.css">
-</head>
-<body><main class="wrap page">
-    <p><a href="/pricing/">Pricing</a></p>
-    <h1>Claim complimentary access</h1>
-    <?php if ($error !== null): ?><p role="alert"><?= $escape($error) ?></p><?php endif ?>
-    <?php if (!$isCustomer): ?>
-        <p><a href="/?auth=sign-in">Sign in to Quotes Library</a>, then return here to claim your access.</p>
-    <?php elseif ($active !== null): ?>
-        <?php if ($notice !== null && !$notice['already_claimed']): ?><p role="status">Complimentary access claimed.</p><?php endif ?>
-        <p><strong><?= $escape($planLabel) ?></strong> complimentary access ends
-            <strong><?= $escape(complimentaryAccessEndLabel($active['ends_at'])) ?></strong>.</p>
-        <p><a href="/dashboard/?section=billing">View Billing</a></p>
-    <?php else: ?>
-        <p>Enter your campaign code. No payment details are required.</p>
-        <form action="/complimentary/" method="post">
-            <input type="hidden" name="csrf" value="<?= $escape($token) ?>">
-            <label>Campaign code <input class="ui-input" name="code" required maxlength="32" autocomplete="off"></label>
-            <button class="ui-button ui-button-primary" type="submit">Claim access</button>
-        </form>
-    <?php endif ?>
-</main></body>
-</html>

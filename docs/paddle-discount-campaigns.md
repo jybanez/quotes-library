@@ -3,10 +3,11 @@
 ## Schedule public campaigns
 
 - Enter the campaign start and optional expiry in UTC in **Admin → Discounts**. Saving a future public campaign creates a Quotes campaign only.
-- At or after the start, use **Publish in Sandbox** or verify the existing environment-specific mapping. Quotes blocks publication or verification of public codes outside the date window. Only distribute the code once the mapping shows **Verified**.
+- Saving a campaign or its targeting syncs the discount to the mode selected in **Admin → System Settings → Billing**. At or after a public campaign's start, save it or use **Sync Sandbox** or **Sync Live**, according to the selected mode. Only distribute the code once the mapping shows **Verified**.
 - Leave future public codes disabled or absent in Paddle. Paddle supports expiry but does not schedule a future enable time. Public codes enabled directly in the Paddle dashboard can bypass the Quotes schedule.
 - Public redemption counts come from Paddle when the mapping is verified again. Paddle can admit overlapping checkouts above a public usage limit. Use a restricted Quotes campaign if the limit must include in-flight reservations.
-- Restricted campaigns use the Quotes start time at reservation and keep public Paddle checkout redemption disabled. Keep Live discount writes off until rollout is separately authorized.
+- Restricted campaigns use the Quotes start time at reservation and keep public Paddle checkout redemption disabled. Saving requires the selected environment's Paddle discount permissions. The Checkout toggle controls customer checkout separately.
+- A failed sync leaves the saved Quotes campaign available for review. If Paddle creation is unconfirmed, find the existing discount in the correct Paddle dashboard and verify its ID before retrying. Quotes reserves the creation locally to avoid issuing a second request after a timeout.
 
 ## Recover abandoned or ambiguous reservations
 
