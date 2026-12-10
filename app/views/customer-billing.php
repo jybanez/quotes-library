@@ -2,7 +2,12 @@
 $selectedPlan = $_GET['plan'] ?? null;
 $pricingCountry = commercePricingCountry($_GET['country'] ?? null);
 $billingPlan = customerPlan($customerId);
-$liveBillingStatus = paddleLiveBillingStatus($customerId);
+$liveEntitlement = paddleLiveEntitlement($customerId);
+$billingOffer = $liveEntitlement === null
+    ? sandboxPlanOffer($billingPlan, customerSandboxPlanOfferId($customerId))
+    : (paddleCommerceCatalog('live')['offers'][$liveEntitlement['plan_offer_id']] ?? null);
+$billingCopy = commerceProductCopy($billingOffer ?? (currentProducts()[$billingPlan] ?? null));
+$billingSummary = $billingCopy['summary'] !== '' ? $billingCopy['summary'] : $billingCopy['caption'];
 $purchasePaths = customerSandboxPurchasePaths($billingPlan, $customerId);
 $purchaseLabels = sandboxPlanLabels();
 $livePurchasePlans = customerLivePurchasePlans($customerId);
@@ -35,8 +40,8 @@ $newCheckout = $billingCheckoutLive ?? $billingCheckoutSandbox ?? null;
     <section class="customer-card customer-billing-panel customer-billing-plan" aria-labelledby="billing-plan-label" tabindex="0">
         <h2 id="billing-plan-label">Current plan</h2>
         <p><strong><?= e(customerPlanLabel($billingPlan, $customerId)) ?></strong></p>
-        <?php if ($liveBillingStatus !== null): ?>
-            <p>Paddle Live · <?= e($liveBillingStatus) ?></p>
+        <?php if ($billingSummary !== ''): ?>
+            <p><?= e($billingSummary) ?></p>
         <?php endif ?>
         <?php if (!empty($sandboxBilling['catalog_reconciliation'])): ?>
             <p role="status">A subscription item needs catalog review. Storage includes verified items.</p>
