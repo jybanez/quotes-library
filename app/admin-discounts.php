@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/paddle-sandbox.php';
 require_once __DIR__ . '/customer-live-billing.php';
+require_once __DIR__ . '/complimentary-access.php';
 
 function discountCampaignDate(string $value, bool $required): ?string
 {
@@ -48,6 +49,16 @@ function discountCampaignInput(array $data, array $available): array
     if (!in_array($eligibility,['anyone','first_paid','selected'],true)) {
         throw new InputError('Choose an eligibility rule.');
     }
+    $members = discountCampaignMembers($data, $eligibility);
+    [$starts, $expires, $limit] = discountCampaignWindow($data);
+    $recurs = ($data['recurring'] ?? '') === '1';
+    return [input($data,'label',120,true),$code,$kind,$amount,$kind === 'flat' ? $currency : null,
+        jsonValue($offerIds),(int) $recurs,$recurs ? discountCampaignLimit(input($data,'intervals',5),120) : null,
+        $starts,$expires,$limit,$eligibility,jsonValue($members)];
+}
+
+function discountCampaignMembers(array $data, string $eligibility): array
+{
     $members = $eligibility === 'selected' ? preg_split('/[\s,]+/',input($data,'members',8000,true),flags:PREG_SPLIT_NO_EMPTY) : [];
     $members = array_values(array_unique(array_map('positiveId',$members)));
     if ($eligibility === 'selected') {
@@ -57,15 +68,39 @@ function discountCampaignInput(array $data, array $available): array
             throw new InputError('Choose existing active customer IDs for this campaign.');
         }
     }
-    $starts = discountCampaignDate(input($data,'starts_at',16,true),true);
-    $expires = discountCampaignDate(input($data,'expires_at',16),false);
+    return $members;
+}
+
+function discountCampaignWindow(array $data): array
+{
+    $starts = discountCampaignDate(input($data, 'starts_at', 16, true), true);
+    $expires = discountCampaignDate(input($data, 'expires_at', 16), false);
     if ($expires !== null && $expires <= $starts) {
         throw new InputError('Expiry must be after the start time.');
     }
-    $recurs = ($data['recurring'] ?? '') === '1';
-    return [input($data,'label',120,true),$code,$kind,$amount,$kind === 'flat' ? $currency : null,
-        jsonValue($offerIds),(int) $recurs,$recurs ? discountCampaignLimit(input($data,'intervals',5),120) : null,
-        $starts,$expires,discountCampaignLimit(input($data,'usage_limit',9),999999999),$eligibility,jsonValue($members)];
+    return [$starts, $expires, discountCampaignLimit(input($data, 'usage_limit', 9), 999999999)];
+}
+
+function complimentaryCampaignInput(array $data): array
+{
+    $code = strtoupper(input($data, 'code', 32, true));
+    $plan = input($data, 'access_plan', 20, true);
+    $months = discountCampaignLimit(input($data, 'access_months', 3, true), 120);
+    $eligibility = input($data, 'eligibility', 12, true);
+    if (!preg_match('/\A[A-Z0-9]{1,32}\z/D', $code) || !isset(complimentaryPlans()[$plan])
+        || !in_array($eligibility, ['anyone', 'first_paid', 'selected'], true)) {
+        throw new InputError('Check the access plan, code, and eligibility.');
+    }
+    $members = discountCampaignMembers($data, $eligibility);
+    [$starts, $expires, $limit] = discountCampaignWindow($data);
+    return [input($data, 'label', 120, true), $code, $plan, $months, $starts, $expires, $limit, $eligibility, jsonValue($members)];
+}
+
+function complimentaryCampaignCreate(array $data): void
+{
+    query("INSERT INTO discount_campaigns (label,code,access_plan_id,access_months,starts_at,expires_at,
+        usage_limit,eligibility,member_ids,campaign_type,offer_ids,recurring)
+        VALUES (?,?,?,?,?,?,?,?,?,'complimentary',JSON_ARRAY(),FALSE)", complimentaryCampaignInput($data));
 }
 
 function discountCampaignAvailableOffers(): array
@@ -114,14 +149,19 @@ function adminDiscountsPage(array $actor,string $method): array
     if ($id !== null && !$selected) {
         throw new InputError('Campaign not found.',404);
     }
+    $complimentary = ($selected['campaign_type'] ?? ($_GET['type'] ?? null)) === 'complimentary';
     if ($method === 'POST') {
         try {
             adminVerifyForm();
             $action = input($_POST,'intent',12,true);
             if ($action === 'save' && ($selected === null || $duplicate)) {
-                $fields = discountCampaignInput($_POST,$available);
-                query('INSERT INTO discount_campaigns (label,code,kind,amount,currency,offer_ids,recurring,recurring_intervals,
-                    starts_at,expires_at,usage_limit,eligibility,member_ids) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',$fields);
+                if ($complimentary) {
+                    complimentaryCampaignCreate($_POST);
+                } else {
+                    $fields = discountCampaignInput($_POST,$available);
+                    query('INSERT INTO discount_campaigns (label,code,kind,amount,currency,offer_ids,recurring,recurring_intervals,
+                        starts_at,expires_at,usage_limit,eligibility,member_ids) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',$fields);
+                }
                 $id = (int)db()->lastInsertId();
             } else {
                 if ($selected === null || $duplicate) {
@@ -132,6 +172,23 @@ function adminDiscountsPage(array $actor,string $method): array
                     $current = query('SELECT * FROM discount_campaigns WHERE id=? FOR UPDATE',[$id])->fetch();
                     if (!$current || (int)$current['version'] !== $version || $current['archived']) {
                         throw new InputError('This campaign changed. Reload before editing.',409);
+                    }
+                    if ($current['campaign_type'] === 'complimentary') {
+                        if ($action === 'archive') {
+                            query('UPDATE discount_campaigns SET archived=TRUE,version=version+1 WHERE id=?', [$id]);
+                            return;
+                        }
+                        if ($action !== 'save') {
+                            throw new InputError('Complimentary access does not use a Paddle mapping.', 409);
+                        }
+                        $fields = complimentaryCampaignInput($_POST);
+                        $count = (int) query('SELECT COUNT(*) FROM complimentary_access_claims WHERE campaign_id=?', [$id])->fetchColumn();
+                        if ($fields[6] !== null && $fields[6] < $count) {
+                            throw new InputError('The claim limit cannot be lower than the number of claims already made.');
+                        }
+                        query('UPDATE discount_campaigns SET label=?,code=?,access_plan_id=?,access_months=?,starts_at=?,expires_at=?,
+                            usage_limit=?,eligibility=?,member_ids=?,version=version+1 WHERE id=?', [...$fields, $id]);
+                        return;
                     }
                     if ($action === 'archive') {
                         discountCampaignArchive($id);
@@ -223,12 +280,13 @@ function adminDiscountsPage(array $actor,string $method): array
         }
     }
     $campaigns = query("SELECT c.*,
+        (SELECT COUNT(*) FROM complimentary_access_claims g WHERE g.campaign_id=c.id) AS complimentary_uses,
         (SELECT COALESCE(SUM(m.times_used),0) FROM discount_campaign_mappings m WHERE m.campaign_id=c.id) AS provider_uses,
         (SELECT COUNT(*) FROM discount_campaign_redemptions r WHERE r.campaign_id=c.id AND r.state='redeemed') AS restricted_uses
         FROM discount_campaigns c ORDER BY c.archived,c.starts_at DESC,c.id DESC")->fetchAll();
     $mappings = $id === null ? [] : query('SELECT environment,discount_id,verified_version,provider_state,times_used
         FROM discount_campaign_mappings WHERE campaign_id=?',[$id])->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC);
-    return compact('selected','duplicate','url','available','campaigns','mappings','notice','error');
+    return compact('selected','duplicate','complimentary','url','available','campaigns','mappings','notice','error');
 }
 
 /** Called while the campaign row is locked by the admin action. */

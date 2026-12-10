@@ -408,7 +408,7 @@ try {
         }
         $pricingSandbox = $pricingLive = null;
         if (!$fragment && ($scope['visitor']['role'] ?? null) === 'customer'
-            && commerceUsesDefaultPlan(customerPlan((int) $scope['visitor']['id']))) {
+            && commerceUsesDefaultPlan(customerBasePlan((int) $scope['visitor']['id']))) {
             $settings = paddleSandboxNewCheckoutSettings();
             if ($settings !== null && paddleSandboxRequestOriginMatches($settings)) {
                 $pricingSandbox = $settings['client_token'];

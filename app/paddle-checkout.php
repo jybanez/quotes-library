@@ -14,6 +14,10 @@ function paddleIssueCheckout(int $userId, string $productId, string $expectedMod
     if ($expectedMode !== $mode) {
         throw new InputError('Checkout mode changed. Reload the page and try again.', 409);
     }
+    if ($discountCode !== '' && query("SELECT 1 FROM discount_campaigns WHERE code=? AND campaign_type='complimentary'",
+        [strtoupper(trim($discountCode))])->fetchColumn()) {
+        throw new InputError('Claim complimentary access in Quotes before opening checkout.');
+    }
     if ($mode === 'live') {
         return paddleLiveIssueCheckout($userId, $productId, $request, $discountCode);
     }
@@ -21,7 +25,7 @@ function paddleIssueCheckout(int $userId, string $productId, string $expectedMod
     if ($settings === null || !paddleSandboxRequestOriginMatches($settings)) {
         throw new InputError('New checkout is currently unavailable.', 404);
     }
-    if (!commerceUsesDefaultPlan(customerPlan($userId))) {
+    if (!commerceUsesDefaultPlan(customerBasePlan($userId))) {
         throw new InputError('Your plan already includes a subscription. Use Billing to manage it.', 409);
     }
     if (!isset(sandboxPlanOffers()[$productId])) {

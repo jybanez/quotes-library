@@ -3,19 +3,22 @@ $page = $adminPage;
 $url = $page['url'];
 $record = $page['selected'] ?? [];
 $duplicate = $page['duplicate'];
+$complimentary = $page['complimentary'];
 $archived = (bool) ($record['archived'] ?? false) && !$duplicate;
 $offerIds = json_decode($record['offer_ids'] ?? '[]',true,flags:JSON_THROW_ON_ERROR);
 $memberIds = json_decode($record['member_ids'] ?? '[]',true,flags:JSON_THROW_ON_ERROR);
-$editUrl = $url . (isset($record['id']) ? '&campaign='.$record['id'].($duplicate ? '&duplicate=1' : '') : '');
+$editUrl = $url . (isset($record['id']) ? '&campaign='.$record['id'].($duplicate ? '&duplicate=1' : '')
+    : ($complimentary ? '&type=complimentary' : ''));
 ?>
 <section class="admin-shell">
     <h1>Discounts</h1>
     <?php if ($page['notice'] !== null): ?><p role="status"><?= e($page['notice']) ?></p><?php endif ?>
     <?php if ($page['error'] !== null): ?><p role="alert"><?= e($page['error']) ?></p><?php endif ?>
-    <p><a href="<?= e($url) ?>">Create a campaign</a></p>
+    <p><a href="<?= e($url) ?>">Create Paddle discount</a>
+        · <a href="<?= e($url . '&type=complimentary') ?>">Create complimentary access</a></p>
     <?php if ($page['campaigns']): ?>
     <table class="admin-table">
-        <thead><tr><th scope="col">Campaign</th><th scope="col">Code</th><th scope="col">Status</th><th scope="col">Redemptions</th></tr></thead>
+        <thead><tr><th scope="col">Campaign</th><th scope="col">Type</th><th scope="col">Code</th><th scope="col">Status</th><th scope="col">Redemptions</th></tr></thead>
         <tbody>
         <?php foreach ($page['campaigns'] as $campaign):
             $now = gmdate('Y-m-d H:i:s');
@@ -27,20 +30,33 @@ $editUrl = $url . (isset($record['id']) ? '&campaign='.$record['id'].($duplicate
             };
         ?>
         <tr><th scope="row"><a href="<?= e($url.'&campaign='.$campaign['id']) ?>"><?= e($campaign['label']) ?></a></th>
+            <td><?= $campaign['campaign_type'] === 'complimentary' ? 'Complimentary access' : 'Paddle discount' ?></td>
             <td><?= e($campaign['code']) ?></td><td><?= e($status) ?></td>
-            <td><?= (int) ($campaign['eligibility'] === 'anyone' ? $campaign['provider_uses'] : $campaign['restricted_uses']) ?></td></tr>
+            <td><?= (int) ($campaign['campaign_type'] === 'complimentary' ? $campaign['complimentary_uses']
+                : ($campaign['eligibility'] === 'anyone' ? $campaign['provider_uses'] : $campaign['restricted_uses'])) ?></td></tr>
         <?php endforeach ?>
         </tbody>
     </table>
     <?php endif ?>
     <?php if (!$archived): ?>
     <form class="office-form" method="post" action="<?= e($editUrl) ?>">
-        <h2><?= $duplicate ? 'Duplicate campaign' : ($record ? 'Edit campaign' : 'New campaign') ?></h2>
+        <h2><?= $duplicate ? 'Duplicate' : ($record ? 'Edit' : 'Create') ?> <?= $complimentary ? 'complimentary access' : 'Paddle discount' ?></h2>
         <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">
         <input type="hidden" name="intent" value="save">
         <input type="hidden" name="version" value="<?= (int) ($record['version'] ?? 0) ?>">
         <label>Campaign name<input name="label" required maxlength="120" value="<?= e($record['label'] ?? '') ?>"></label>
         <label>Code<input name="code" required pattern="[A-Za-z0-9]{1,32}" maxlength="32" value="<?= e($duplicate ? '' : ($record['code'] ?? '')) ?>"></label>
+        <?php if ($complimentary): ?>
+            <label>Access plan<select name="access_plan" required>
+                <option value="">Choose a plan</option>
+                <?php foreach (complimentaryPlans() as $id => $plan): ?>
+                    <option value="<?= e((string) $id) ?>"<?= (string) ($record['access_plan_id'] ?? '') === (string) $id ? ' selected' : '' ?>><?= e($plan['label']) ?></option>
+                <?php endforeach ?>
+            </select></label>
+            <label>Access duration in months<input name="access_months" type="number" min="1" max="120" required
+                value="<?= e((string) ($record['access_months'] ?? 12)) ?>"></label>
+            <p>Access starts when the member claims it. Changes affect future claims.</p>
+        <?php else: ?>
         <label>Discount type<select name="kind">
             <option value="percentage">Percentage</option>
             <option value="flat"<?= ($record['kind'] ?? '') === 'flat' ? ' selected' : '' ?>>Fixed amount</option>
@@ -58,8 +74,9 @@ $editUrl = $url . (isset($record['id']) ? '&campaign='.$record['id'].($duplicate
         </fieldset>
         <label class="admin-check"><input type="checkbox" name="recurring" value="1" <?= !empty($record['recurring']) ? 'checked' : '' ?>>Recurring discount</label>
         <label>Maximum billing intervals<input name="intervals" type="number" min="1" max="120" value="<?= e((string)($record['recurring_intervals'] ?? '')) ?>"></label>
-        <label>Starts at (UTC)<input name="starts_at" type="datetime-local" required value="<?= e(str_replace(' ','T',substr($record['starts_at'] ?? '',0,16))) ?>"></label>
-        <label>Expires at (UTC)<input name="expires_at" type="datetime-local" value="<?= e(str_replace(' ','T',substr($record['expires_at'] ?? '',0,16))) ?>"></label>
+        <?php endif ?>
+        <label><?= $complimentary ? 'Claims open' : 'Starts at' ?> (UTC)<input name="starts_at" type="datetime-local" required value="<?= e(str_replace(' ','T',substr($record['starts_at'] ?? '',0,16))) ?>"></label>
+        <label><?= $complimentary ? 'Claims close' : 'Expires at' ?> (UTC)<input name="expires_at" type="datetime-local" value="<?= e(str_replace(' ','T',substr($record['expires_at'] ?? '',0,16))) ?>"></label>
         <label>Redemption limit<input name="usage_limit" type="number" min="1" value="<?= e((string)($record['usage_limit'] ?? '')) ?>"></label>
         <label>Eligibility<select name="eligibility">
             <?php foreach (['anyone'=>'Anyone','first_paid'=>'First-time paid subscribers','selected'=>'Selected members'] as $key=>$label): ?>
@@ -72,6 +89,9 @@ $editUrl = $url . (isset($record['id']) ? '&campaign='.$record['id'].($duplicate
     <?php endif ?>
     <?php if ($record && !$duplicate): ?>
         <p><a href="<?= e($url.'&campaign='.$record['id'].'&duplicate=1') ?>">Duplicate campaign</a></p>
+        <?php if ($complimentary): ?>
+            <p>Send eligible members to <a href="/complimentary/">Claim complimentary access</a> with the campaign code.</p>
+        <?php else: ?>
         <h2>Paddle mappings</h2>
         <?php if ($record['eligibility'] === 'anyone'): ?>
             <p>Publish a public code once the campaign starts. Paddle enforces expiry and reports public redemptions when the mapping is verified.</p>
@@ -102,6 +122,7 @@ $editUrl = $url . (isset($record['id']) ? '&campaign='.$record['id'].($duplicate
                 </form>
             <?php endif ?>
         <?php endforeach ?>
+        <?php endif ?>
         <?php if (!$archived): ?>
         <form method="post" action="<?= e($editUrl) ?>">
             <input type="hidden" name="csrf" value="<?= e(csrf()) ?>">

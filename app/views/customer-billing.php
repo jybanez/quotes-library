@@ -2,13 +2,15 @@
 $selectedPlan = $_GET['plan'] ?? null;
 $pricingCountry = commercePricingCountry($_GET['country'] ?? null);
 $billingPlan = customerPlan($customerId);
+$billingBasePlan = customerBasePlan($customerId);
+$complimentaryAccess = complimentaryCurrentAccess($customerId);
 $liveEntitlement = paddleLiveEntitlement($customerId);
 $billingOffer = $liveEntitlement === null
     ? sandboxPlanOffer($billingPlan, customerSandboxPlanOfferId($customerId))
     : (paddleCommerceCatalog('live')['offers'][$liveEntitlement['plan_offer_id']] ?? null);
 $billingCopy = commerceProductCopy($billingOffer ?? (currentProducts()[$billingPlan] ?? null));
 $billingSummary = $billingCopy['summary'] !== '' ? $billingCopy['summary'] : $billingCopy['caption'];
-$purchasePaths = customerSandboxPurchasePaths($billingPlan, $customerId);
+$purchasePaths = customerSandboxPurchasePaths($billingBasePlan, $customerId);
 $purchaseLabels = sandboxPlanLabels();
 $livePurchasePlans = customerLivePurchasePlans($customerId);
 $livePurchaseLabels = $livePurchasePlans ? array_column(paddleLivePlanOffers(), 'label', 'product_id') : [];
@@ -43,10 +45,15 @@ $newCheckout = $billingCheckoutLive ?? $billingCheckoutSandbox ?? null;
         <?php if ($billingSummary !== ''): ?>
             <p><?= e($billingSummary) ?></p>
         <?php endif ?>
+        <?php if ($complimentaryAccess !== null): ?>
+            <p>Complimentary access ends <strong><?= e(complimentaryAccessEndLabel($complimentaryAccess['ends_at'])) ?></strong>.</p>
+        <?php else: ?>
+            <p><a href="/complimentary/">Claim complimentary access</a></p>
+        <?php endif ?>
         <?php if (!empty($sandboxBilling['catalog_reconciliation'])): ?>
             <p role="status">A subscription item needs catalog review. Storage includes verified items.</p>
         <?php endif ?>
-        <?php if (commerceUsesDefaultPlan($billingPlan) && is_string($selectedPlan) && customerSignupPlan($selectedPlan)): ?>
+        <?php if (commerceUsesDefaultPlan($billingBasePlan) && is_string($selectedPlan) && customerSignupPlan($selectedPlan)): ?>
             <p>Selected plan <strong><?= e($livePurchaseLabels[$selectedPlan] ?? $purchaseLabels[$selectedPlan] ?? currentProducts()[$selectedPlan]['label']) ?></strong></p>
         <?php endif ?>
         <?php if (!empty($sandboxBilling['period']) || !empty($sandboxBilling['date'])): ?>
@@ -87,13 +94,13 @@ $newCheckout = $billingCheckoutLive ?? $billingCheckoutSandbox ?? null;
             </div>
         <?php endif ?>
         <?php if ($purchasePaths): ?>
-            <?php if (!commerceUsesDefaultPlan($billingPlan)): ?>
+            <?php if (!commerceUsesDefaultPlan($billingBasePlan)): ?>
                 <link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1">
                 <script type="module" src="/assets/sandbox-upgrade.js?v=0.21.343-navbar"></script>
             <?php endif ?>
             <div class="customer-billing-actions">
                 <?php foreach ($purchasePaths as $choice => $path): ?>
-                    <?php if (!commerceUsesDefaultPlan($billingPlan)): ?>
+                    <?php if (!commerceUsesDefaultPlan($billingBasePlan)): ?>
                         <div>
                             <button class="ui-button" type="button" data-sandbox-upgrade="<?= e((string) $choice) ?>">Upgrade to <?= e($purchaseLabels[$choice]) ?></button>
                             <p role="status" data-sandbox-upgrade-status></p>

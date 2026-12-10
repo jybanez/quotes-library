@@ -49,6 +49,7 @@ try {
     $admin->exec("CREATE TABLE users (id BIGINT UNSIGNED PRIMARY KEY, email VARCHAR(254), full_name VARCHAR(150),
         role VARCHAR(24), active BOOLEAN, access_version BIGINT UNSIGNED DEFAULT 1) ENGINE=InnoDB");
     $admin->exec(file_get_contents($root . '/database/migrations/105_discount_campaigns.sql'));
+    $admin->exec(file_get_contents($root . '/database/migrations/106_complimentary_campaigns.sql'));
     mkdir($site . '/config', 0700, true);
     mkdir($site . '/app', 0700);
     foreach (glob($root . '/app/*.php') as $path) {
@@ -89,6 +90,9 @@ try {
         (3,'quotes-staff@example.com','QA Admin','administrator',TRUE),
         (4,'quotes-no-match@example.com',NULL,'customer',TRUE),
         (5,'quotes-existing@example.com',NULL,'customer',TRUE)", [$email, $email]);
+    if (getenv('QUOTES_TEST_COMPLIMENTARY') === '1') {
+        require __DIR__ . '/fixtures/complimentary-access.php';
+    }
     if ($liveFixture) {
         $_SERVER['HTTP_HOST'] = 'quotes.wizaya.com';
         query('UPDATE managed_server_configuration SET paddle_live = ?, billing_checkout = ? WHERE id = 1', [
