@@ -35,7 +35,8 @@ try {
     }
     session_write_close();
     reply(paddleIssueCheckout((int) $user['id'], input($_POST, 'plan', 48, true),
-        input($_POST, 'mode', 7) ?: 'live', commercePricingCountry($_POST['country'] ?? null)));
+        input($_POST, 'mode', 7) ?: 'live', commercePricingCountry($_POST['country'] ?? null),
+        discountCode: input($_POST, 'discount_code', 32)));
 } catch (InputError $error) {
     reply(['error' => $error->getMessage()], $error->status);
 } catch (Throwable $error) {

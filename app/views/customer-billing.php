@@ -28,7 +28,7 @@ unset($purchasePaths['@storage']);
 $hasBillingHistory = $showBillingHistory ?? true;
 $newCheckout = $billingCheckoutLive ?? $billingCheckoutSandbox ?? null;
 ?>
-<?php if ($newCheckout !== null): ?><script defer src="/assets/paddle-sandbox.js?v=shared-checkout"></script><?php endif ?>
+<?php if ($newCheckout !== null): ?><script defer src="/assets/paddle-sandbox.js?v=discount-campaigns"></script><?php endif ?>
 <div class="customer-billing" data-customer-billing
     <?php if ($newCheckout !== null): ?>
         <?= isset($billingCheckoutLive) ? 'data-live-checkout' : 'data-sandbox-checkout' ?>
@@ -72,6 +72,9 @@ $newCheckout = $billingCheckoutLive ?? $billingCheckoutSandbox ?? null;
         <?php endif ?>
         <?php if (!$sandboxPayments && !$livePurchasePlans): ?>
             <p>Online checkout is pending.</p>
+        <?php endif ?>
+        <?php if ($livePurchasePlans || ($purchasePaths && isset($billingCheckoutSandbox))): ?>
+            <label>Member discount code (optional) <input class="ui-input" data-member-discount maxlength="32" autocomplete="off"></label>
         <?php endif ?>
         <?php if ($livePurchasePlans): ?>
             <div class="customer-billing-actions">

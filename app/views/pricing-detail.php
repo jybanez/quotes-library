@@ -57,6 +57,9 @@ $isPro = $pricingDetail === 'pro';
                         <link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1">
                         <script type="module" src="/assets/sandbox-upgrade.js?v=0.21.343-navbar"></script>
                     <?php endif ?>
+                    <?php if ($pricingDetail !== 'free' && (isset($pricingSandbox) || isset($pricingLive))): ?>
+                        <label>Member discount code (optional) <input class="ui-input" data-member-discount maxlength="32" autocomplete="off"></label>
+                    <?php endif ?>
                     <?php require __DIR__ . '/pricing-plan-actions.php'; ?>
                     <?php if ($pricingCustomerId !== null && $pricingDetail !== 'free' && !isset($purchasePaths[$plan])): ?>
                         <a class="ui-button" href="<?= webE($billingPath) ?>">View billing</a>

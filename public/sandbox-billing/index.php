@@ -176,7 +176,7 @@ try {
     <?php require dirname(__DIR__, 2) . '/app/views/quotation-head.php'; ?>
     <link rel="stylesheet" href="/assets/paddle-sandbox.css?v=2">
     <?php if ($hasOverlay): ?>
-        <script defer src="/assets/paddle-sandbox.js?v=shared-checkout"></script>
+        <script defer src="/assets/paddle-sandbox.js?v=discount-campaigns"></script>
     <?php endif ?>
 </head>
 <body>

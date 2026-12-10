@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/billing-mail.php';
 require_once __DIR__ . '/admin-paddle-customer.php';
+require_once __DIR__ . '/admin-discounts.php';
 require_once __DIR__ . '/admin-product-pricing.php';
 require_once __DIR__ . '/admin-catalog-sync.php';
 require_once __DIR__ . '/admin-product-list.php';
@@ -25,6 +26,7 @@ function adminNavigation(?array $user): ?array
     return [
         ['id' => 'admin-users', 'label' => 'Users & Roles', 'path' => '/dashboard/?section=admin-users'],
         ['id' => 'admin-products', 'label' => 'Products', 'path' => '/dashboard/?section=admin-products'],
+        ['id' => 'admin-discounts', 'label' => 'Discounts', 'path' => '/dashboard/?section=admin-discounts'],
         ['id' => 'admin-feature-library', 'label' => 'Feature Library', 'path' => '/dashboard/?section=admin-feature-library'],
         ['id' => 'admin-system-settings', 'label' => 'System Settings', 'path' => '/dashboard/?section=admin-system-settings'],
     ];
