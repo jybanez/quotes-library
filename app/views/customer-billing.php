@@ -30,7 +30,7 @@ unset($purchasePaths['@storage']);
 $hasBillingHistory = $showBillingHistory ?? true;
 $newCheckout = $billingCheckoutLive ?? $billingCheckoutSandbox ?? null;
 ?>
-<?php if ($newCheckout !== null): ?><script defer src="/assets/paddle-sandbox.js?v=discount-campaigns"></script><?php endif ?>
+<?php if ($newCheckout !== null): ?><script defer src="/assets/paddle-sandbox.js?v=discount-campaigns-helper344"></script><?php endif ?>
 <div class="customer-billing" data-customer-billing
     <?php if ($newCheckout !== null): ?>
         <?= isset($billingCheckoutLive) ? 'data-live-checkout' : 'data-sandbox-checkout' ?>
@@ -96,7 +96,7 @@ $newCheckout = $billingCheckoutLive ?? $billingCheckoutSandbox ?? null;
         <?php if ($purchasePaths): ?>
             <?php if (!commerceUsesDefaultPlan($billingBasePlan)): ?>
                 <link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1">
-                <script type="module" src="/assets/sandbox-upgrade.js?v=0.21.343-navbar"></script>
+                <script type="module" src="/assets/sandbox-upgrade.js?v=0.21.344-navbar"></script>
             <?php endif ?>
             <div class="customer-billing-actions">
                 <?php foreach ($purchasePaths as $choice => $path): ?>

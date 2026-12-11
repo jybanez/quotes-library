@@ -1,4 +1,4 @@
-import { prepareHelpers } from './helpers-ui.js?v=0.21.343-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.344-navbar';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 import { googleSignInAvailable, startGoogleSignIn } from './google-auth.js?v=1';
 
@@ -317,6 +317,13 @@ export function bindAuthModals({ onSignedIn, reportError, focusTarget = control 
                             return email?.value.trim() ? dialog.querySelector('input[name="password"]') : email;
                         },
                         workspaceBridge: false,
+                        forgotPassword: {
+                            label: 'Forgot password',
+                            href: '/reset-password/',
+                            async onActivate({ identifier, trigger }) {
+                                await openPasswordReset(trigger, identifier.trim(), token);
+                            },
+                        },
                         onClose() {
                             if (signedIn) focusTarget(trigger)?.focus({ preventScroll: true });
                             resolve();
@@ -340,25 +347,6 @@ export function bindAuthModals({ onSignedIn, reportError, focusTarget = control 
                     // An empty identifierPlaceholder falls back to the Helper's example address.
                     const emailField = signIn.refs.form.elements.namedItem('email');
                     emailField.removeAttribute('placeholder');
-                    const forgot = document.createElement('a');
-                    forgot.href = '/reset-password/';
-                    forgot.textContent = 'Forgot password';
-                    const passwordField = signIn.refs.form.elements.namedItem('password');
-                    const passwordGroup = passwordField.closest('.ui-field-group');
-                    (passwordGroup ?? passwordField).after(forgot);
-                    let resetOpening = false;
-                    forgot.addEventListener('click', async event => {
-                        event.preventDefault();
-                        if (resetOpening) return;
-                        resetOpening = true;
-                        try {
-                            await openPasswordReset(forgot, emailField.value.trim(), token);
-                        } catch (error) {
-                            showAuthFeedback(feedback, error.message);
-                        } finally {
-                            resetOpening = false;
-                        }
-                    });
                     const feedback = document.createElement('p');
                     feedback.setAttribute('role', 'alert');
                     feedback.hidden = true;

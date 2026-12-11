@@ -64,7 +64,7 @@
     <?php endif ?>
     <?php if ($pricingCustomerId !== null && !commerceUsesDefaultPlan($currentPlan) && $upgradeChoices): ?>
         <link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1">
-        <script type="module" src="/assets/sandbox-upgrade.js?v=0.21.343-navbar"></script>
+        <script type="module" src="/assets/sandbox-upgrade.js?v=0.21.344-navbar"></script>
     <?php endif ?>
     <div class="pricing-plans<?= $upgrade ? ' pricing-plans--upgrade' : '' ?><?= count($visiblePlans) > 3 ? ' pricing-plans--examples' : '' ?>">
         <?php foreach ($visiblePlans as $plan => $label):

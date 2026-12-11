@@ -322,8 +322,8 @@ if ($canonical !== null) {
         <link rel="preload" as="image" href="<?= webE(LIBRARY_PATH . '/scenes/' . $scene . '.webp') ?>"
             media="(max-width: 690px)" fetchpriority="high">
     <?php endif ?>
-    <link rel="modulepreload" href="/assets/helpers/helpers.ui.bundle.min.js?v=0.21.343">
-    <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.343" data-ui-bundle="ui">
+    <link rel="modulepreload" href="/assets/helpers/helpers.ui.bundle.min.js?v=0.21.344">
+    <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.344" data-ui-bundle="ui">
     <link rel="stylesheet" href="/assets/public-library.css?v=835.56">
     <link rel="stylesheet" href="/assets/quote-player.css?v=16-discover-type">
     <?php if (in_array($section, ['pricing', 'pricing-detail'], true)): ?><link rel="stylesheet" href="/assets/plan-details.css?v=1"><?php endif ?>
@@ -333,13 +333,13 @@ if ($canonical !== null) {
         <link rel="stylesheet" href="/assets/public-collections.css?v=collection-comment-menu">
     <?php endif ?>
     <?php if ($navbarConfig['search']): ?><link rel="stylesheet" href="/assets/public-search.css?v=3"><?php endif ?>
-    <script type="module" src="/assets/library-navbar-start.js?v=password-reset"></script>
-    <script type="module" src="/assets/public-library.js?v=collection-bookmarks-helper343"></script>
-    <?php if ($section === 'collection'): ?><script type="module" src="/assets/public-collection-comments.js?v=2-helper343"></script><?php endif ?>
-    <?php if ($section === 'pricing'): ?><script type="module" src="/assets/complimentary-claim.js?v=1"></script><?php endif ?>
-    <?php if (isset($pricingSandbox) || isset($pricingLive)): ?><script defer src="/assets/paddle-sandbox.js?v=campaign-notifications"></script><?php endif ?>
+    <script type="module" src="/assets/library-navbar-start.js?v=password-reset-helper344"></script>
+    <script type="module" src="/assets/public-library.js?v=collection-bookmarks-helper344"></script>
+    <?php if ($section === 'collection'): ?><script type="module" src="/assets/public-collection-comments.js?v=2-helper344"></script><?php endif ?>
+    <?php if ($section === 'pricing'): ?><script type="module" src="/assets/complimentary-claim.js?v=1-helper344"></script><?php endif ?>
+    <?php if (isset($pricingSandbox) || isset($pricingLive)): ?><script defer src="/assets/paddle-sandbox.js?v=campaign-notifications-helper344"></script><?php endif ?>
     <?php if (in_array($section, ['collection', 'member-profile', 'public-collections'], true)): ?>
-        <script type="module" src="/assets/collection-slideshow.js?v=0.21.343-navbar"></script>
+        <script type="module" src="/assets/collection-slideshow.js?v=0.21.344-navbar"></script>
         <script type="module" src="/assets/public-collection-like.js?v=2"></script>
         <script type="module" src="/assets/collection-bookmarks.js?v=1"></script>
     <?php endif ?>

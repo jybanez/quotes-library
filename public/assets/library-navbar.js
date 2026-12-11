@@ -1,6 +1,6 @@
-import { prepareHelpers } from './helpers-ui.js?v=0.21.343-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.344-navbar';
 import { quotationNavbarBrand } from './quotation-brand.js?v=835.3';
-import { accountMenu } from './account-menu.js?v=saved-cards-helper343';
+import { accountMenu } from './account-menu.js?v=saved-cards-helper344';
 import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgrade.js?v=saved-cards';
 
 function link(label, href) {

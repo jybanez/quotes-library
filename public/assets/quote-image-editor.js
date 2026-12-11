@@ -1,12 +1,12 @@
 import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgrade.js?v=saved-cards';
-import { prepareHelpers } from './helpers-ui.js?v=0.21.343-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.344-navbar';
 import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=1';
-import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper343';
-import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper343';
+import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper344';
+import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper344';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
-import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary } from './customer-image-library.js?v=saved-cards-helper343';
+import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary } from './customer-image-library.js?v=saved-cards-helper344';
 import { imageSourceButtons, mountDriveImagePicker } from './drive-image-picker.js?v=2';
 
 let opening = false;
