@@ -169,7 +169,7 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= $escape($title) ?> | Quotes Library</title>
-    <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.344">
+    <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.345">
     <link rel="stylesheet" href="/assets/public-library.css">
     <?php require $root . '/app/views/quotation-head.php'; ?>
 </head>

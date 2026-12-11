@@ -1,4 +1,4 @@
-import { cardNameLimit } from './saved-quote-cards-api.js?v=1-helper344';
+import { cardNameLimit } from './saved-quote-cards-api.js?v=1-helper345';
 
 function actionDialog(createModal, { title, content, feedback, initialFocus, returnTo, submitLabel, submit, danger = false }) {
     return new Promise((resolve, reject) => {

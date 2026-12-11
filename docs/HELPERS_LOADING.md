@@ -1,11 +1,11 @@
 # Helpers loading on the Quotes homepage and dashboard
 
-Quotes vendors the Helpers standalone build at commit `0c52b237045a9e8732656b3507b63562de74c8e4`. The app uses `v=0.21.344` for both its JS and stylesheet URLs. Product Details uses `ui.inline.textarea` for Summary and Details. The reflection composer opts into Helpers auto-grow with `maxRows: 10`.
+Quotes vendors the Helpers standalone build at commit `6f19983a4c1bcd35ab8d5e34035c8c51626084bb`. The app uses `v=0.21.345` for both its JS and stylesheet URLs. Product Details uses `ui.inline.textarea` for Summary and Details. The reflection composer opts into Helpers auto-grow with `maxRows: 10`.
 
 | File | SHA-256 |
 | --- | --- |
-| `helpers.ui.bundle.min.js` | `dd38ea7abf6e9ec4cff7cc8f26c40255bd2e14c049cd885b0a1fabb369d22296` |
-| `helpers.ui.bundle.min.css` | `7f3cb460acaf6510311cd7519652fe73bdbb2ed9d606a59b20bfed3b2c3a8f0c` |
+| `helpers.ui.bundle.min.js` | `67d0990b998031ee1a116d0a690a07643f09e9080235533d3b86cba991f0e5cd` |
+| `helpers.ui.bundle.min.css` | `b2e101a44d23dff094ff7d12e77b094f6f68464bbaa97c4a7125d07e5e7e0313` |
 
 ## Setup and cause
 

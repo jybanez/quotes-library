@@ -1,4 +1,4 @@
-import { prepareHelpers } from './helpers-ui.js?v=0.21.344-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.345-navbar';
 
 export async function mountCollectionCommentMenus(section) {
     const triggers = section?.querySelectorAll('[data-collection-comment-menu][hidden]');

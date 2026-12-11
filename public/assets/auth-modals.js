@@ -1,4 +1,4 @@
-import { prepareHelpers } from './helpers-ui.js?v=0.21.344-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.345-navbar';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 import { googleSignInAvailable, startGoogleSignIn } from './google-auth.js?v=1';
 
@@ -317,13 +317,13 @@ export function bindAuthModals({ onSignedIn, reportError, focusTarget = control 
                             return email?.value.trim() ? dialog.querySelector('input[name="password"]') : email;
                         },
                         workspaceBridge: false,
-                        forgotPassword: {
+                        postContent: [[{
+                            type: 'action',
                             label: 'Forgot password',
-                            href: '/reset-password/',
-                            async onActivate({ identifier, trigger }) {
-                                await openPasswordReset(trigger, identifier.trim(), token);
+                            async onClick({ email }, { trigger }) {
+                                await openPasswordReset(trigger, email.trim(), token);
                             },
-                        },
+                        }]],
                         onClose() {
                             if (signedIn) focusTarget(trigger)?.focus({ preventScroll: true });
                             resolve();

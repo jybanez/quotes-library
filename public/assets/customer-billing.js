@@ -1,4 +1,4 @@
-import { prepareHelpers } from './helpers-ui.js?v=0.21.344-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.345-navbar';
 
 (() => {
     const billing = document.querySelector('[data-customer-billing]');

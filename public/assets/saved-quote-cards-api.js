@@ -1,4 +1,4 @@
-import { customerImageUrl, loadImage } from './customer-image-library.js?v=saved-cards-helper344';
+import { customerImageUrl, loadImage } from './customer-image-library.js?v=saved-cards-helper345';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
 export const cardNameLimit = 100;
