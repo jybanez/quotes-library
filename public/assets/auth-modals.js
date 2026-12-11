@@ -116,6 +116,69 @@ export function showAuthFeedback(target, message, retry) {
     }
 }
 
+async function openPasswordReset(trigger, email, token) {
+    const loader = await prepareHelpers('ui.action.modal');
+    const createModal = await loader.get('ui.action.modal');
+    const form = document.createElement('form');
+    form.className = 'ui-form-modal-form';
+    const label = document.createElement('label');
+    label.className = 'ui-field-group';
+    label.textContent = 'Email address';
+    const input = document.createElement('input');
+    Object.assign(input, { type: 'email', name: 'email', value: email, maxLength: 254,
+        required: true, autocomplete: 'email', className: 'ui-input' });
+    label.append(input);
+    const feedback = document.createElement('p');
+    feedback.setAttribute('role', 'status');
+    feedback.hidden = true;
+    const submit = document.createElement('button');
+    submit.type = 'submit';
+    submit.className = 'ui-button ui-button-primary';
+    submit.textContent = 'Send reset link';
+    form.append(label, submit, feedback);
+    const request = new AbortController();
+    const modal = createModal({
+        title: 'Forgot password', content: form, size: 'sm', workspaceBridge: false,
+        initialFocus: 'input[name=email]',
+        actions: [{ id: 'close', label: 'Close' }],
+        onClose() {
+            request.abort();
+            modal.destroy();
+            trigger.focus({ preventScroll: true });
+        },
+    });
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (submit.disabled) return;
+        submit.disabled = true;
+        showAuthFeedback(feedback, 'Sending reset link…');
+        try {
+            const response = await fetch('/reset-password/', {
+                method: 'POST',
+                headers: { 'X-CSRF-Token': token, Accept: 'application/json' },
+                body: new URLSearchParams({ intent: 'request', email: input.value }),
+                signal: request.signal,
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || 'Could not request a reset link. Try again.');
+            label.hidden = true;
+            submit.hidden = true;
+            showAuthFeedback(feedback, 'If there’s a Quotes Library customer account for that email, you’ll receive a reset link shortly.');
+            feedback.tabIndex = -1;
+            feedback.focus();
+        } catch (error) {
+            if (!request.signal.aborted) {
+                showAuthFeedback(feedback, error.message);
+                submit.disabled = false;
+            }
+        }
+    });
+    if (!modal.open()) {
+        modal.destroy();
+        throw new Error('The password reset form could not open. Try again.');
+    }
+}
+
 export function bindAuthModals({ onSignedIn, reportError, focusTarget = control => control }) {
     const token = document.querySelector('meta[name="csrf-token"]')?.content;
     const canSignIn = token && document.querySelector('[data-auth="sign-in"]');
@@ -275,7 +338,27 @@ export function bindAuthModals({ onSignedIn, reportError, focusTarget = control 
                         },
                     });
                     // An empty identifierPlaceholder falls back to the Helper's example address.
-                    signIn.refs.form.elements.namedItem('email').removeAttribute('placeholder');
+                    const emailField = signIn.refs.form.elements.namedItem('email');
+                    emailField.removeAttribute('placeholder');
+                    const forgot = document.createElement('a');
+                    forgot.href = '/reset-password/';
+                    forgot.textContent = 'Forgot password';
+                    const passwordField = signIn.refs.form.elements.namedItem('password');
+                    const passwordGroup = passwordField.closest('.ui-field-group');
+                    (passwordGroup ?? passwordField).after(forgot);
+                    let resetOpening = false;
+                    forgot.addEventListener('click', async event => {
+                        event.preventDefault();
+                        if (resetOpening) return;
+                        resetOpening = true;
+                        try {
+                            await openPasswordReset(forgot, emailField.value.trim(), token);
+                        } catch (error) {
+                            showAuthFeedback(feedback, error.message);
+                        } finally {
+                            resetOpening = false;
+                        }
+                    });
                     const feedback = document.createElement('p');
                     feedback.setAttribute('role', 'alert');
                     feedback.hidden = true;

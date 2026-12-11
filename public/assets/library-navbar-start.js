@@ -1,4 +1,4 @@
-import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=0.21.343-navbar';
+import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=password-reset';
 import { mountQuoteEngagement } from './quote-engagement.js?v=0.21.343-navbar';
 import { updateQuotationLockup } from './quotation-brand.js?v=835.3';
 import { openQuoteCollectionPicker } from './quote-collections.js?v=saved-cards-helper343';
