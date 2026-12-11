@@ -1,5 +1,5 @@
 import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgrade.js?v=saved-cards';
-import { prepareHelpers } from './helpers-ui.js?v=0.21.343-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.345-navbar';
 import { el } from './office-form.js';
 
 let pickerOpen = false;

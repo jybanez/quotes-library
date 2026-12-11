@@ -55,7 +55,7 @@ $isPro = $pricingDetail === 'pro';
                     <?php endif ?>
                     <?php if (isset($purchasePaths[$plan]) && $pricingCustomerId !== null && !commerceUsesDefaultPlan($currentPlan)): ?>
                         <link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1">
-                        <script type="module" src="/assets/sandbox-upgrade.js?v=0.21.343-navbar"></script>
+                        <script type="module" src="/assets/sandbox-upgrade.js?v=0.21.345-navbar"></script>
                     <?php endif ?>
                     <?php if ($pricingDetail !== 'free' && (isset($pricingSandbox) || isset($pricingLive))): ?>
                         <label>Member discount code (optional) <input class="ui-input" data-member-discount maxlength="32" autocomplete="off"></label>

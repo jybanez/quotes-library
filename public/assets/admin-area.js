@@ -1,5 +1,5 @@
-import { showAuthFeedback } from './auth-modals.js?v=0.21.343-navbar';
-import { prepareHelpers } from './helpers-ui.js?v=0.21.343-navbar';
+import { showAuthFeedback } from './auth-modals.js?v=0.21.345-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.345-navbar';
 import { mountAdminProductCards } from './admin-product-cards.js?v=1';
 import { createAdminProductOverlay } from './admin-product-overlay.js?v=2';
 import { mountAdminProductFeatures } from './admin-product-features.js?v=2';

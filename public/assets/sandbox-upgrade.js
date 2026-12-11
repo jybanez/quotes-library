@@ -1,4 +1,4 @@
-import { prepareHelpers } from './helpers-ui.js?v=0.21.343-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.345-navbar';
 import { reloadWhenSandboxPlanMatches } from './sandbox-activation.js?v=1';
 
 const triggers = document.querySelectorAll('[data-sandbox-upgrade]');

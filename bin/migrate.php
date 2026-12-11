@@ -186,4 +186,6 @@ foreach (['discount_campaigns', 'discount_campaign_mappings', 'discount_campaign
 }
 $admin->exec("GRANT SELECT, INSERT, UPDATE (redeemed_at) ON $database.discount_campaign_claims TO $account");
 $admin->exec("GRANT SELECT, INSERT ON $database.complimentary_access_claims TO $account");
+$admin->exec("GRANT SELECT, INSERT, UPDATE, DELETE ON $database.customer_password_resets TO $account");
+$admin->exec("GRANT EXECUTE ON PROCEDURE $database.reset_quotes_customer_password TO $account");
 fwrite(STDOUT, "Quotes intake schema and application grants are ready.\n");
