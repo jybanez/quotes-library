@@ -255,7 +255,7 @@ function e(string $value): string
         <script type="module" src="/assets/collection-slideshow.js?v=0.21.345-navbar"></script>
     <?php endif ?>
     <?php if ($customerSection === 'media-storage'): ?><link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1"><?php endif ?>
-    <script type="module" src="/assets/office.js?v=direct-sources"></script>
+    <script type="module" src="/assets/office.js?v=source-results"></script>
     <script type="module" src="/assets/complimentary-claim.js?v=1-helper345"></script>
 </head>
 <body data-access="<?= !$user ? 'guest' : e($user['role']) ?>"

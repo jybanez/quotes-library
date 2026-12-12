@@ -385,7 +385,7 @@ if ($canonical !== null) {
     <?php if (in_array($section, ['sources', 'sources-category', 'sources-work'], true)): ?>
         <link rel="stylesheet" href="/assets/public-sources.css?v=source-title-artwork">
     <?php endif ?>
-    <script type="module" src="/assets/library-navbar-start.js?v=direct-sources"></script>
+    <script type="module" src="/assets/library-navbar-start.js?v=source-results"></script>
     <script type="module" src="/assets/public-library.js?v=collection-bookmarks-helper345"></script>
     <?php if ($section === 'collection'): ?><script type="module" src="/assets/public-collection-comments.js?v=2-helper345"></script><?php endif ?>
     <?php if ($section === 'pricing'): ?><script type="module" src="/assets/complimentary-claim.js?v=1-helper345"></script><?php endif ?>
