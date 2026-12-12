@@ -383,7 +383,7 @@ if ($canonical !== null) {
     <?php endif ?>
     <?php if ($navbarConfig['search']): ?><link rel="stylesheet" href="/assets/public-search.css?v=3"><?php endif ?>
     <?php if (in_array($section, ['sources', 'sources-category', 'sources-work'], true)): ?>
-        <link rel="stylesheet" href="/assets/public-sources.css?v=source-breadcrumbs">
+        <link rel="stylesheet" href="/assets/public-sources.css?v=source-category-banner">
     <?php endif ?>
     <script type="module" src="/assets/library-navbar-start.js?v=direct-sources"></script>
     <script type="module" src="/assets/public-library.js?v=collection-bookmarks-helper345"></script>
@@ -396,7 +396,7 @@ if ($canonical !== null) {
         <script type="module" src="/assets/collection-bookmarks.js?v=1"></script>
     <?php endif ?>
 </head>
-<body<?= $scene !== null ? ' class="has-scene"' : '' ?><?= $research ? ' data-research-preview' : '' ?>>
+<body<?= $scene !== null || $section === 'sources-category' ? ' class="has-scene"' : '' ?><?= $research ? ' data-research-preview' : '' ?>>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header" data-library-navbar="<?= webE(jsonValue($navbarConfig)) ?>"></header>
 <?php if ($scope['preview']): ?>

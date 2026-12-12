@@ -7,6 +7,15 @@
     margin: 8px 0 0;
 }
 
+.sources-category-banner .scene-layer {
+    background-image: var(--sources-art, none);
+    background-position: var(--sources-position, center);
+}
+
+.sources-category-banner .page-title {
+    overflow-wrap: anywhere;
+}
+
 .sources-breadcrumb {
     margin-bottom: 0;
 }

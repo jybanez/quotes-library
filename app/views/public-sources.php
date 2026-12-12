@@ -4,32 +4,48 @@ $sourceWork = $sourcesPage['work'];
 $sourcePageTitle = $sourceWork['title'] ?? $sourceCategory['label'] ?? 'All Sources';
 $sourceQuoteCount = static fn (int $count): string => number_format($count)
     . ($count === 1 ? ' published quote' : ' published quotes');
-?>
-<div class="wrap page sources-directory">
-    <?php if ($sourceCategory !== null): ?>
-        <nav class="crumb sources-breadcrumb" aria-label="Sources breadcrumb">
-            <a href="<?= webE(webSourcesPath()) ?>">All Sources</a>
-            <?php if ($sourceWork !== null): ?>
-                <span class="sources-breadcrumb-step">
-                    <span aria-hidden="true">/</span>
-                    <a href="<?= webE($sourceCategory['path']) ?>"><?= webE($sourceCategory['label']) ?></a>
-                </span>
-            <?php endif ?>
+$isSourceCategoryPage = $sourceCategory !== null && $sourceWork === null;
+$renderSourcesBreadcrumb = static function () use ($sourceCategory, $sourceWork, $sourcePageTitle): void {
+    ?>
+    <nav class="crumb sources-breadcrumb" aria-label="Sources breadcrumb">
+        <a href="<?= webE(webSourcesPath()) ?>">All Sources</a>
+        <?php if ($sourceWork !== null): ?>
             <span class="sources-breadcrumb-step">
                 <span aria-hidden="true">/</span>
-                <span aria-current="page"><?= webE($sourcePageTitle) ?></span>
+                <a href="<?= webE($sourceCategory['path']) ?>"><?= webE($sourceCategory['label']) ?></a>
             </span>
-        </nav>
-    <?php endif ?>
-    <header class="sources-heading<?= $sourceCategory !== null ? ' sources-cover' : '' ?>"
-        <?php if ($sourceCategory !== null): ?>data-source-category="<?= webE($sourceCategory['slug']) ?>"<?php endif ?>>
-        <h1 class="page-title"><?= webE($sourcePageTitle) ?></h1>
-        <?php if ($sourceCategory === null): ?>
-            <p>Explore the sources behind published Modern Voices quotes.</p>
-        <?php else: ?>
-            <p><?= webE($sourceQuoteCount($sourceWork['quote_count'] ?? $sourceCategory['quote_count'])) ?></p>
         <?php endif ?>
+        <span class="sources-breadcrumb-step">
+            <span aria-hidden="true">/</span>
+            <span aria-current="page"><?= webE($sourcePageTitle) ?></span>
+        </span>
+    </nav>
+    <?php
+};
+?>
+<?php if ($isSourceCategoryPage): ?>
+    <header class="category-heading sources-category-banner" data-source-category="<?= webE($sourceCategory['slug']) ?>">
+        <div class="scene-stage" aria-hidden="true"><div class="scene-layer"></div></div>
+        <div class="wrap">
+            <?php $renderSourcesBreadcrumb(); ?>
+            <h1 class="page-title"><?= webE($sourcePageTitle) ?></h1>
+            <p class="category-description"><?= webE($sourceQuoteCount($sourceCategory['quote_count'])) ?></p>
+        </div>
     </header>
+<?php endif ?>
+<div class="wrap page sources-directory">
+    <?php if ($sourceWork !== null): ?>
+        <?php $renderSourcesBreadcrumb(); ?>
+        <header class="sources-heading sources-cover" data-source-category="<?= webE($sourceCategory['slug']) ?>">
+            <h1 class="page-title"><?= webE($sourcePageTitle) ?></h1>
+            <p><?= webE($sourceQuoteCount($sourceWork['quote_count'])) ?></p>
+        </header>
+    <?php elseif ($sourceCategory === null): ?>
+        <header class="sources-heading">
+            <h1 class="page-title"><?= webE($sourcePageTitle) ?></h1>
+            <p>Explore the sources behind published Modern Voices quotes.</p>
+        </header>
+    <?php endif ?>
 
     <?php if ($sourceCategory === null): ?>
         <div class="cards topic-card-grid sources-category-grid">
