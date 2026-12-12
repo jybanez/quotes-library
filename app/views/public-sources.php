@@ -55,14 +55,28 @@ $sourceQuoteCount = static fn (int $count): string => number_format($count)
         <?php endif ?>
     <?php else: ?>
         <?php if ($sourcesPage['quotes']): ?>
-            <div class="list sources-quotes">
-                <?php foreach ($sourcesPage['quotes'] as $item): ?>
-                    <article class="result quote-card <?= webQuoteStanzaClass($item['text']) ?>">
-                        <blockquote><a href="<?= webE($item['path']) ?>"><?= webE(webQuoteDisplayText($item['text'])) ?></a></blockquote>
-                        <p class="attribution"><?= webE($item['attribution']) ?></p>
-                        <?php webQuoteSource($item['source'], (int) $item['id']); ?>
-                    </article>
-                <?php endforeach ?>
+            <?php
+            require_once dirname(__DIR__) . '/source-credits.php';
+            [$workCredits, $excerptCredits] = webSplitSourceCredits(array_column($sourcesPage['quotes'], 'source'));
+            $showExcerptAttribution = !webSourceAttributionAlreadyShared(
+                array_column($sourcesPage['quotes'], 'attribution'), $workCredits
+            );
+            ?>
+            <div class="sources-work-details<?= $workCredits ? ' has-credits' : '' ?>">
+                <?php if ($workCredits): ?>
+                    <?php webSourceCreditsPanel(static fn () => webQuoteSource($workCredits, null, allowDetailsOnly: true)); ?>
+                <?php endif ?>
+                <div class="list sources-quotes">
+                    <?php foreach ($sourcesPage['quotes'] as $index => $item): ?>
+                        <article class="result quote-card <?= webQuoteStanzaClass($item['text']) ?>">
+                            <blockquote><a href="<?= webE($item['path']) ?>"><?= webE(webQuoteDisplayText($item['text'])) ?></a></blockquote>
+                            <?php if ($showExcerptAttribution): ?>
+                                <p class="attribution"><?= webE($item['attribution']) ?></p>
+                            <?php endif ?>
+                            <?php webQuoteSource($excerptCredits[$index], (int) $item['id'], allowDetailsOnly: true); ?>
+                        </article>
+                    <?php endforeach ?>
+                </div>
             </div>
         <?php else: ?>
             <p>No published quotes from this source yet.</p>

@@ -249,6 +249,24 @@
 <?php elseif ($section === 'quote' && $rows): $quote = $rows[0]; ?>
     <?php
     $hasPortrait = !empty($profile['has_portrait']) && $quote['author_id'] !== null;
+    $bannerQuote = $quote;
+    if (!empty($quote['coauthor_id'])) {
+        $bannerQuote['primary_credit'] = ($quote['canonical_author_name'] ?? '') ?: $quote['primary_credit'];
+        $bannerQuote['coauthor_credit'] = ($quote['canonical_coauthor_name'] ?? '') ?: $quote['coauthor_credit'];
+        $hasDetailedAttribution = $bannerQuote['primary_credit'] !== $quote['primary_credit']
+            || $bannerQuote['coauthor_credit'] !== $quote['coauthor_credit'];
+    } else {
+        if ($quote['author_id'] !== null) {
+            $bannerQuote['author'] = ($quote['canonical_author_name'] ?? '') ?: $quote['author'];
+        }
+        $hasDetailedAttribution = $bannerQuote['author'] !== $quote['author'];
+    }
+    $hasSource = trim($quoteSource['title'] ?? '') !== '' || validQuoteSourceDate($quoteSource['date'] ?? '');
+    if ($hasSource && empty($quoteSource['credit']) && !empty($quote['translator'])) {
+        $quoteSource['credit'] = 'Translated by ' . $quote['translator'];
+    }
+    $hasPortraitCredit = $hasPortrait && !empty($profile['portrait_credit']);
+    $hasCredits = $hasSource || $hasDetailedAttribution || $hasPortraitCredit;
     $quoteClass = webQuoteStanzaClass($quote['exact_text']);
     if ($quoteClass === '') {
         $quoteLength = mb_strlen($quote['exact_text']);
@@ -270,8 +288,7 @@
             <article class="quote-hero quote-card<?= $hasPortrait ? ' has-portrait' : '' ?>">
                 <h1 class="<?= $quoteClass ?>"><?= webQuoteDisplayText($quote['exact_text'], webQuoteText($quote)) ?></h1>
                 <div class="quote-byline">
-                    <?php webAttribution($quote, dash: true, showContext: false); ?>
-                    <?php webQuoteSource($quoteSource, (int) $quote['id']); ?>
+                    <?php webAttribution($bannerQuote, dash: true, showContext: false); ?>
                 </div>
                 <div class="quote-controls">
                     <div class="actions">
@@ -326,24 +343,40 @@
                     <p class="status" role="status" data-quote-image-status></p>
                 </div>
                 <?php if ($hasPortrait) {
-                    webPortrait($profile, $quote['author_id'], $quote['author'], 'quote-portrait', linkCredit: true,
+                    webPortrait($profile, $quote['author_id'], $bannerQuote['author'], 'quote-portrait', linkCredit: true,
                         canonicalName: $quote['canonical_author_name'] ?? null);
                 } ?>
             </article>
         </div>
     </div>
-    <?php if ($engagement !== null): ?>
-        <?php require __DIR__ . '/quote-reflections.php'; ?>
-    <?php elseif ($research || !$scope['preview']): ?>
-        <section class="reflections-section" aria-labelledby="reflections-heading">
-            <div class="wrap">
-                <h2 id="reflections-heading">Reader reflections</h2>
-                <p><?= $research ? 'Reflections and submissions are unavailable for research quotes.' : 'Reflections and submissions are unavailable for this quote.' ?></p>
-            </div>
-        </section>
-    <?php else: ?>
-        <?php require __DIR__ . '/public-reflections.php'; ?>
-    <?php endif ?>
+    <div class="reflections-section">
+        <div class="wrap quote-detail-grid<?= $hasCredits ? ' has-credits' : '' ?>">
+            <?php if ($hasCredits): ?>
+                <?php webSourceCreditsPanel(static function () use (
+                    $hasDetailedAttribution, $quote, $quoteSource, $quoteSourceWorkPath, $hasPortraitCredit, $profile, $research
+                ): void {
+                    if ($hasDetailedAttribution && $quote['author'] !== ($quoteSource['credit'] ?? null)) {
+                        webAttribution($quote, showContext: false);
+                    }
+                    webQuoteSource($quoteSource, (int) $quote['id'], workPath: $quoteSourceWorkPath);
+                    if ($hasPortraitCredit) {
+                        echo '<h3>Portrait credit</h3>';
+                        webPortraitCredit($profile, $research);
+                    }
+                }); ?>
+            <?php endif ?>
+            <?php if ($engagement !== null): ?>
+                <?php require __DIR__ . '/quote-reflections.php'; ?>
+            <?php elseif ($research || !$scope['preview']): ?>
+                <section class="quote-reflections" aria-labelledby="reflections-heading">
+                    <h2 id="reflections-heading">Reader reflections</h2>
+                    <p><?= $research ? 'Reflections and submissions are unavailable for research quotes.' : 'Reflections and submissions are unavailable for this quote.' ?></p>
+                </section>
+            <?php else: ?>
+                <?php require __DIR__ . '/public-reflections.php'; ?>
+            <?php endif ?>
+        </div>
+    </div>
 <?php elseif ($section === 'category'): ?>
     <?php $description = LIBRARY_TOPIC_DESCRIPTIONS[$category] ?? ''; ?>
     <header class="category-heading">

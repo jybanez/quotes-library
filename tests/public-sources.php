@@ -6,6 +6,7 @@ require_once dirname(__DIR__) . '/app/review.php';
 require_once dirname(__DIR__) . '/app/publisher.php';
 require_once dirname(__DIR__) . '/app/public-library.php';
 require_once dirname(__DIR__) . '/app/public-sources.php';
+require_once dirname(__DIR__) . '/app/source-credits.php';
 require_once dirname(__DIR__) . '/app/website-publication.php';
 
 function assertSources(bool $condition, string $label): void
@@ -33,8 +34,44 @@ assertSources($categories['books-memoirs']['work_count'] === 2
 assertSources($works['books-memoirs'][webSourceWorkId($book)]['artwork'] === null,
     'A work without approved artwork must allow the category fallback.');
 
+$licence = 'https://creativecommons.org/licenses/by-sa/4.0/';
+$citation = static fn (string $locator, string $licenceUrl) => [
+    'locator' => $locator, 'credit_links' => ['CC BY-SA 4.0' => $licenceUrl],
+];
+[$shared, $excerpts] = webSplitSourceCredits([
+    ['title' => 'Example work', 'url' => $book, 'edition' => 'First edition',
+        'credit' => 'Writer A · Example publisher · CC BY-SA 4.0', 'citation' => $citation('p. 5', $licence . 'legalcode.en')],
+    ['title' => 'Example work', 'url' => $book, 'edition' => 'Revised edition',
+        'credit' => 'Writer B · Example publisher · CC BY-SA 4.0', 'citation' => $citation('p. 9', $licence)],
+]);
+assertSources($shared['url'] === $book && $shared['credit'] === 'Example publisher · CC BY-SA 4.0'
+    && $shared['citation']['credit_links']['CC BY-SA 4.0'] === $licence
+    && $shared['extra_credit_links'] === [['Legal code', $licence . 'legalcode.en']],
+    'Shared credits must retain both recorded licence links.');
+assertSources(array_column($excerpts, 'credit') === ['Writer A', 'Writer B']
+    && array_column($excerpts, 'edition') === ['First edition', 'Revised edition']
+    && array_column(array_column($excerpts, 'citation'), 'locator') === ['p. 5', 'p. 9'],
+    'Each excerpt must keep its exact credit, edition, and locator.');
+$workCredits = ['credit' => 'Writer A · Writer B · Example publisher'];
+assertSources(webSourceAttributionAlreadyShared(['Writer A', 'Writer A'], $workCredits),
+    'An identical attribution in the work credits must appear only once.');
+assertSources(!webSourceAttributionAlreadyShared(['Writer A', 'Writer B'], $workCredits)
+    && !webSourceAttributionAlreadyShared(['Writer C', 'Writer C'], $workCredits)
+    && !webSourceAttributionAlreadyShared(['Writer A', 'Writer A'], ['credit' => 'Writer A, interviewer']),
+    'Distinct or unrepresented attributions must stay on the excerpt cards.');
+[$shared, $excerpts] = webSplitSourceCredits([
+    ['title' => 'Different links', 'url' => "$talk?view=transcript",
+        'credit' => 'Credit', 'citation' => ['credit_links' => ['Credit' => $book]]],
+    ['title' => 'Different links', 'url' => "$talk?language=en&view=transcript",
+        'credit' => 'Credit', 'citation' => ['credit_links' => ['Credit' => $secondBook]]],
+]);
+assertSources(!$shared && array_column($excerpts, 'url') === ["$talk?view=transcript", "$talk?language=en&view=transcript"]
+    && $excerpts[0]['citation']['credit_links']['Credit'] === $book
+    && $excerpts[1]['citation']['credit_links']['Credit'] === $secondBook,
+    'Distinct source and credit links must stay with their respective excerpts.');
+
 if (($argv[1] ?? '') !== '--verify-published') {
-    fwrite(STDOUT, "Source identity fixture passed.\n");
+    fwrite(STDOUT, "Source identity and credit fixtures passed.\n");
     exit;
 }
 
@@ -65,8 +102,22 @@ try {
         $credits = $public === null ? null : webQuoteSourceDetails($scope, $public);
         assertSources($public !== null && $quote['path'] === webQuotePath($quote['id'])
             && $quote['attribution'] === $public['author'] && $quote['source']['citation'] === $credits['citation']
-            && $quote['source']['url'] === $credits['url'], 'Source detail differs from the published quote and credit.');
+            && $quote['source']['url'] === $credits['url']
+            && webQuoteSourceWorkPath($scope, $quote['id']) === webSourcesPath('ted-tedx', $tedId),
+            'Source detail differs from the published quote and credit.');
     }
+    $journey = '2c223def795a377e4de3099c';
+    $keller = 'f0199499b68534593de9c2f4';
+    assertSources(webQuoteSourceWorkPath($scope, 3779) === webSourcesPath('books-memoirs', $journey)
+        && webQuoteSourceWorkPath($scope, 3857) === webSourcesPath('books-memoirs', $journey)
+        && webQuoteSourceWorkPath($scope, 3773) === webSourcesPath('books-memoirs', $keller),
+        'Known mapped quotes must link to their public canonical title.');
+    $pdfSource = webSourcesPage($scope, 'books-memoirs', $keller)['quotes'][0]['source'];
+    assertSources(str_ends_with($pdfSource['url'], '#page=35'), 'The original PDF fragment must be preserved.');
+    assertSources(webQuoteSourceWorkPath($scope, 1629) === null
+        && webQuoteSourceWorkPath($scope + ['research' => true], 3779) === null
+        && webQuoteSourceWorkPath(array_replace($scope, ['preview' => true]), 3779) === null,
+        'Unmapped, research, and preview quotes must retain their existing source links.');
     foreach ([
         [$scope, 'missing', null],
         [$scope, 'film-television', $tedId],
