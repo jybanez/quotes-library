@@ -383,7 +383,7 @@ if ($canonical !== null) {
     <?php endif ?>
     <?php if ($navbarConfig['search']): ?><link rel="stylesheet" href="/assets/public-search.css?v=3"><?php endif ?>
     <?php if (in_array($section, ['sources', 'sources-category', 'sources-work'], true)): ?>
-        <link rel="stylesheet" href="/assets/public-sources.css?v=source-category-cards">
+        <link rel="stylesheet" href="/assets/public-sources.css?v=source-breadcrumbs">
     <?php endif ?>
     <script type="module" src="/assets/library-navbar-start.js?v=direct-sources"></script>
     <script type="module" src="/assets/public-library.js?v=collection-bookmarks-helper345"></script>
