@@ -361,6 +361,18 @@ body:has(.scene-quote, .features-home) .review{position:relative;z-index:1}
 .quote-hero :focus-visible{outline-color:#f9df9e}
 .source-link{padding:0;border:0;background:none;color:var(--deep);font-size:.87rem;font-weight:720;text-decoration:underline;text-underline-offset:4px;min-height:38px}
 .reflections-section{background:var(--warm);padding:37px 0 49px;border-bottom:1px solid var(--line)}
+:is(.quote-detail-grid,.sources-work-details).has-credits{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);grid-template-areas:"content credits";gap:clamp(18px,3vw,32px);align-items:start}
+.quote-detail-grid .quote-reflections,.sources-work-details.has-credits .sources-quotes{grid-area:content}
+.quote-credits-card{grid-area:credits;min-width:0;background:#fff;border:1px solid var(--line);border-radius:18px;padding:17px 19px}
+.quote-credits-card h2{font-size:1.2rem;margin-bottom:8px}
+.quote-credits-card h3{font-size:.9rem;margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line)}
+.quote-credits-card p{color:var(--muted);overflow-wrap:anywhere}
+.quote-credits-card :is(.quote-source,.attribution){font-size:.875rem}
+.quote-credits-card .text-link{color:var(--deep)}
+@media(max-width:760px){
+ :is(.quote-detail-grid,.sources-work-details).has-credits{grid-template-columns:minmax(0,1fr);grid-template-areas:"credits" "content";gap:12px}
+ .quote-credits-card{padding:15px}
+}
 .reflection-intro{margin-top:8px;color:var(--muted)}
 .reflections-grid{margin-top:20px;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:18px;align-items:start}
 .reflections-grid.reflections-stack{grid-template-columns:minmax(0,1fr);max-width:750px;margin-top:0}

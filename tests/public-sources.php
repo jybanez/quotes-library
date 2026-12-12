@@ -6,6 +6,7 @@ require_once dirname(__DIR__) . '/app/review.php';
 require_once dirname(__DIR__) . '/app/publisher.php';
 require_once dirname(__DIR__) . '/app/public-library.php';
 require_once dirname(__DIR__) . '/app/public-sources.php';
+require_once dirname(__DIR__) . '/app/source-credits.php';
 require_once dirname(__DIR__) . '/app/website-publication.php';
 
 function assertSources(bool $condition, string $label): void
@@ -33,8 +34,37 @@ assertSources($categories['books-memoirs']['work_count'] === 2
 assertSources($works['books-memoirs'][webSourceWorkId($book)]['artwork'] === null,
     'A work without approved artwork must allow the category fallback.');
 
+$licence = 'https://creativecommons.org/licenses/by-sa/4.0/';
+$citation = static fn (string $locator, string $licenceUrl) => [
+    'locator' => $locator, 'credit_links' => ['CC BY-SA 4.0' => $licenceUrl],
+];
+[$shared, $excerpts] = webSplitSourceCredits([
+    ['title' => 'Example work', 'url' => $book, 'edition' => 'First edition',
+        'credit' => 'Writer A · Example publisher · CC BY-SA 4.0', 'citation' => $citation('p. 5', $licence . 'legalcode.en')],
+    ['title' => 'Example work', 'url' => $book, 'edition' => 'Revised edition',
+        'credit' => 'Writer B · Example publisher · CC BY-SA 4.0', 'citation' => $citation('p. 9', $licence)],
+]);
+assertSources($shared['url'] === $book && $shared['credit'] === 'Example publisher · CC BY-SA 4.0'
+    && $shared['citation']['credit_links']['CC BY-SA 4.0'] === $licence
+    && $shared['extra_credit_links'] === [['Legal code', $licence . 'legalcode.en']],
+    'Shared credits must retain both recorded licence links.');
+assertSources(array_column($excerpts, 'credit') === ['Writer A', 'Writer B']
+    && array_column($excerpts, 'edition') === ['First edition', 'Revised edition']
+    && array_column(array_column($excerpts, 'citation'), 'locator') === ['p. 5', 'p. 9'],
+    'Each excerpt must keep its exact credit, edition, and locator.');
+[$shared, $excerpts] = webSplitSourceCredits([
+    ['title' => 'Different links', 'url' => "$talk?view=transcript",
+        'credit' => 'Credit', 'citation' => ['credit_links' => ['Credit' => $book]]],
+    ['title' => 'Different links', 'url' => "$talk?language=en&view=transcript",
+        'credit' => 'Credit', 'citation' => ['credit_links' => ['Credit' => $secondBook]]],
+]);
+assertSources(!$shared && array_column($excerpts, 'url') === ["$talk?view=transcript", "$talk?language=en&view=transcript"]
+    && $excerpts[0]['citation']['credit_links']['Credit'] === $book
+    && $excerpts[1]['citation']['credit_links']['Credit'] === $secondBook,
+    'Distinct source and credit links must stay with their respective excerpts.');
+
 if (($argv[1] ?? '') !== '--verify-published') {
-    fwrite(STDOUT, "Source identity fixture passed.\n");
+    fwrite(STDOUT, "Source identity and credit fixtures passed.\n");
     exit;
 }
 

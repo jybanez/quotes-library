@@ -54,18 +54,41 @@ function webAttribution(array $quote, bool $dash = false, bool $showContext = tr
     <?php
 }
 
-function webQuoteSource(?array $source, int $quoteId): void
+function webQuoteSource(?array $source, ?int $quoteId, bool $allowDetailsOnly = false): void
 {
     $title = trim($source['title'] ?? '');
     $date = $source['date'] ?? '';
     $hasDate = validQuoteSourceDate($date);
-    if ($title === '' && !$hasDate) {
+    if ($title === '' && !$hasDate && !$allowDetailsOnly) {
         return;
     }
+
+    $parts = [];
     $link = webQuoteSourceUrl($source);
-    $record = trim($source['record_id'] ?? '');
-    $descriptionId = 'quote-source-new-tab-' . $quoteId;
-    $credit = webE($source['credit'] ?? '');
+    if ($link !== null) {
+        $tracking = $quoteId === null ? '' : ' data-source-click="' . webE(webQuotePath($quoteId) . '/source-click')
+            . '" data-source-key="' . webE(hash('sha256', $link)) . '"';
+        $descriptionId = 'quote-source-new-tab-' . ($quoteId ?? 'work');
+        $parts[] = '<a class="text-link" href="' . webE($link) . '" target="_blank" rel="noopener noreferrer"'
+            . ' title="Opens in a new tab" aria-describedby="' . $descriptionId . '"' . $tracking
+            . '>' . webE($title) . '</a><span id="' . $descriptionId . '" hidden>Opens in a new tab</span>';
+    } elseif ($title !== '') {
+        $parts[] = webE($title);
+    }
+    if (($record = trim($source['record_id'] ?? '')) !== '') {
+        $parts[] = 'Record ' . webE($record);
+    }
+    if ($hasDate) {
+        $displayDate = strlen($date) === 4 ? $date : (new DateTimeImmutable($date))->format('F j, Y');
+        $parts[] = '<time datetime="' . webE($date) . '">' . webE($displayDate) . '</time>'
+            . (empty($source['date_label']) ? '' : ' (' . webE($source['date_label']) . ')');
+    }
+    $publishedDate = $source['published_date'] ?? '';
+    if ($publishedDate !== $date && validQuoteSourceDate($publishedDate)) {
+        $displayDate = strlen($publishedDate) === 4 ? $publishedDate : (new DateTimeImmutable($publishedDate))->format('F j, Y');
+        $parts[] = '<time datetime="' . webE($publishedDate) . '">' . webE($displayDate) . '</time> (published)';
+    }
+
     $creditLinks = [];
     foreach ($source['citation']['credit_links'] ?? [] as $label => $url) {
         if (is_string($label) && $label !== '' && is_string($url) && webSourceLink($url) !== null) {
@@ -73,25 +96,31 @@ function webQuoteSource(?array $source, int $quoteId): void
             $creditLinks[$escapedLabel] = '<a class="text-link" href="' . webE($url) . '">' . $escapedLabel . '</a>';
         }
     }
+    if (($credit = webE($source['credit'] ?? '')) !== '') {
+        $parts[] = strtr($credit, $creditLinks);
+    }
+    foreach ($source['extra_credit_links'] ?? [] as [$label, $url]) {
+        if (webSourceLink($url) !== null) {
+            $parts[] = '<a class="text-link" href="' . webE($url) . '">' . webE($label) . '</a>';
+        }
+    }
+    foreach ([$source['edition'] ?? null, $source['citation']['locator'] ?? null, $source['citation']['context'] ?? null] as $detail) {
+        if (!empty($detail)) {
+            $parts[] = webE($detail);
+        }
+    }
+    if ($parts) {
+        echo '<p class="quote-source">' . implode(' · ', $parts) . '</p>';
+    }
+}
+
+function webSourceCreditsPanel(callable $renderContents): void
+{
     ?>
-    <p class="quote-source">
-        <?php if ($link !== null): ?>
-            <a class="text-link" href="<?= webE($link) ?>" target="_blank" rel="noopener noreferrer"
-                title="Opens in a new tab" aria-describedby="<?= webE($descriptionId) ?>"
-                data-source-click="<?= webE(webQuotePath($quoteId) . '/source-click') ?>"
-                data-source-key="<?= webE(hash('sha256', $link)) ?>"><?= webE($title) ?></a>
-            <span id="<?= webE($descriptionId) ?>" hidden>Opens in a new tab</span>
-        <?php else: ?><?= webE($title) ?><?php endif ?>
-        <?php if ($record !== ''): ?> · Record <?= webE($record) ?><?php endif ?>
-        <?php if ($hasDate): ?>
-            <?php if ($title !== ''): ?> · <?php endif ?>
-            <time datetime="<?= webE($date) ?>"><?= webE(strlen($date) === 4 ? $date : (new DateTimeImmutable($date))->format('F j, Y')) ?></time>
-            <?php if (!empty($source['date_label'])): ?>(<?= webE($source['date_label']) ?>)<?php endif ?>
-        <?php endif ?>
-        <?php if ($credit !== ''): ?> · <?= strtr($credit, $creditLinks) ?><?php endif ?>
-        <?php if (!empty($source['citation']['locator'])): ?> · <?= webE($source['citation']['locator']) ?><?php endif ?>
-        <?php if (!empty($source['citation']['context'])): ?> · <?= webE($source['citation']['context']) ?><?php endif ?>
-    </p>
+    <aside class="quote-credits-card" aria-labelledby="quote-credits-heading">
+        <h2 id="quote-credits-heading">Source &amp; credits</h2>
+        <?php $renderContents(); ?>
+    </aside>
     <?php
 }
 
@@ -330,7 +359,7 @@ if ($canonical !== null) {
     <?php endif ?>
     <link rel="modulepreload" href="/assets/helpers/helpers.ui.bundle.min.js?v=0.21.345">
     <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.345" data-ui-bundle="ui">
-    <link rel="stylesheet" href="/assets/public-library.css?v=835.56">
+    <link rel="stylesheet" href="/assets/public-library.css?v=source-credits">
     <link rel="stylesheet" href="/assets/quote-player.css?v=16-discover-type">
     <?php if (in_array($section, ['pricing', 'pricing-detail'], true)): ?><link rel="stylesheet" href="/assets/plan-details.css?v=1"><?php endif ?>
     <?php require __DIR__ . '/quotation-head.php'; ?>
@@ -340,7 +369,7 @@ if ($canonical !== null) {
     <?php endif ?>
     <?php if ($navbarConfig['search']): ?><link rel="stylesheet" href="/assets/public-search.css?v=3"><?php endif ?>
     <?php if (in_array($section, ['sources', 'sources-category', 'sources-work'], true)): ?>
-        <link rel="stylesheet" href="/assets/public-sources.css?v=3">
+        <link rel="stylesheet" href="/assets/public-sources.css?v=source-credits">
     <?php endif ?>
     <script type="module" src="/assets/library-navbar-start.js?v=sources"></script>
     <script type="module" src="/assets/public-library.js?v=collection-bookmarks-helper345"></script>
