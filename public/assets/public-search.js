@@ -21,11 +21,15 @@ function searchRow(result) {
         link.append(image);
     }
     const text = element('div', 'library-search-text');
-    const label = { quote: 'Quote', author: 'Author', topic: 'Topic' }[result.type];
+    const label = { quote: 'Quote', author: 'Author', topic: 'Topic', source: 'Source' }[result.type];
     text.append(element('span', 'library-search-type', label));
     text.append(element('strong', 'library-search-title', result.title));
     if (result.type === 'quote') {
         text.append(element('span', 'library-search-credit', [result.author, result.source].filter(Boolean).join(' · ')));
+    } else if (result.type === 'source') {
+        const count = new Intl.NumberFormat(document.documentElement.lang).format(result.quote_count);
+        const published = count + (result.quote_count === 1 ? ' published quote' : ' published quotes');
+        text.append(element('span', 'library-search-credit', result.category + ' · ' + published));
     }
     link.append(text);
     item.append(link);

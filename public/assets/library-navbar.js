@@ -237,7 +237,7 @@ export async function mountLibraryNavbar(header, config, openAuth, reportError, 
                 try {
                     const trigger = host.querySelector('.quotes-navbar-search');
                     if (!await navbar.closeMobileMenu({ restoreFocus: false })) return;
-                    const { openLibrarySearch } = await import('./public-search.js?v=1');
+                    const { openLibrarySearch } = await import('./public-search.js?v=source-results');
                     if (host.isConnected && trigger?.isConnected) await openLibrarySearch(trigger, loader);
                 } catch (error) {
                     reportError(error.message);
