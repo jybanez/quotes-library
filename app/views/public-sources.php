@@ -5,6 +5,24 @@ $sourcePageTitle = $sourceWork['title'] ?? $sourceCategory['label'] ?? 'All Sour
 $sourceQuoteCount = static fn (int $count): string => number_format($count)
     . ($count === 1 ? ' published quote' : ' published quotes');
 $isSourceCategoryPage = $sourceCategory !== null && $sourceWork === null;
+$workArtwork = $sourceWork['artwork'] ?? null;
+$renderArtwork = static function (array $artwork, bool $lazy = false): void {
+    ?>
+    <img class="sources-work-artwork" src="<?= webE($artwork['path']) ?>" alt="<?= webE($artwork['alt']) ?>"
+        width="<?= (int) $artwork['width'] ?>" height="<?= (int) $artwork['height'] ?>"<?= $lazy ? ' loading="lazy"' : '' ?> decoding="async">
+    <?php
+};
+$renderArtworkCredit = static function (array $artwork): void {
+    ?>
+    <p class="sources-artwork-credit">
+        <span>Artwork credit</span>
+        <?= webE($artwork['credit']) ?> · <a href="<?= webE($artwork['credit_url']) ?>"><?= webE($artwork['credit_host']) ?></a>
+        · <a href="<?= webE($artwork['source_url']) ?>">Still source</a>
+        · <a href="<?= webE($artwork['license_url']) ?>"><?= webE($artwork['license']) ?></a>
+        · Original file, scaled to fit without cropping
+    </p>
+    <?php
+};
 $renderSourcesBreadcrumb = static function () use ($sourceCategory, $sourceWork, $sourcePageTitle): void {
     ?>
     <nav class="crumb sources-breadcrumb" aria-label="Sources breadcrumb">
@@ -36,9 +54,18 @@ $renderSourcesBreadcrumb = static function () use ($sourceCategory, $sourceWork,
 <div class="wrap page sources-directory">
     <?php if ($sourceWork !== null): ?>
         <?php $renderSourcesBreadcrumb(); ?>
-        <header class="sources-heading sources-cover" data-source-category="<?= webE($sourceCategory['slug']) ?>">
-            <h1 class="page-title"><?= webE($sourcePageTitle) ?></h1>
-            <p><?= webE($sourceQuoteCount($sourceWork['quote_count'])) ?></p>
+        <header class="sources-heading sources-cover<?= $workArtwork ? ' sources-heading-with-artwork' : '' ?>"
+            data-source-category="<?= webE($sourceCategory['slug']) ?>">
+            <div>
+                <h1 class="page-title"><?= webE($sourcePageTitle) ?></h1>
+                <p><?= webE($sourceQuoteCount($sourceWork['quote_count'])) ?></p>
+            </div>
+            <?php if ($workArtwork): ?>
+                <div class="sources-heading-artwork">
+                    <?php $renderArtwork($workArtwork); ?>
+                    <?php $renderArtworkCredit($workArtwork); ?>
+                </div>
+            <?php endif ?>
         </header>
     <?php elseif ($sourceCategory === null): ?>
         <header class="sources-heading">
@@ -62,12 +89,21 @@ $renderSourcesBreadcrumb = static function () use ($sourceCategory, $sourceWork,
         <?php if ($sourcesPage['works']): ?>
             <ul class="sources-grid">
                 <?php foreach ($sourcesPage['works'] as $item): ?>
-                    <li>
-                        <a class="sources-cover sources-tile" data-source-category="<?= webE($sourceCategory['slug']) ?>"
-                            href="<?= webE($item['path']) ?>">
-                            <strong><?= webE($item['title']) ?></strong>
-                            <span><?= webE($sourceQuoteCount($item['quote_count'])) ?></span>
+                    <?php $artwork = $item['artwork']; ?>
+                    <li<?= $artwork ? ' class="sources-work-with-artwork"' : '' ?>>
+                        <a class="sources-cover sources-tile<?= $artwork ? ' sources-tile-with-artwork' : '' ?>"
+                            data-source-category="<?= webE($sourceCategory['slug']) ?>" href="<?= webE($item['path']) ?>">
+                            <?php if ($artwork): ?>
+                                <?php $renderArtwork($artwork, lazy: true); ?>
+                            <?php endif ?>
+                            <div class="sources-tile-copy">
+                                <strong><?= webE($item['title']) ?></strong>
+                                <span><?= webE($sourceQuoteCount($item['quote_count'])) ?></span>
+                            </div>
                         </a>
+                        <?php if ($artwork): ?>
+                            <?php $renderArtworkCredit($artwork); ?>
+                        <?php endif ?>
                     </li>
                 <?php endforeach ?>
             </ul>
