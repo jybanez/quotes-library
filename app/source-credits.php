@@ -81,6 +81,16 @@ function webSourceCreditFields(array $segments, array $extraLinks): array
         'extra_credit_links' => $extraLinks];
 }
 
+function webSourceAttributionAlreadyShared(array $attributions, array $workCredits): bool
+{
+    $names = array_values(array_unique(array_map('trim', $attributions)));
+    if (count($names) !== 1 || $names[0] === '') {
+        return false;
+    }
+    [$segments] = webSourceCreditSegments($workCredits);
+    return array_key_exists($names[0], $segments);
+}
+
 function webSplitSourceCredits(array $sources): array
 {
     if (!$sources) {

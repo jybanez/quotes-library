@@ -58,6 +58,9 @@ $sourceQuoteCount = static fn (int $count): string => number_format($count)
             <?php
             require_once dirname(__DIR__) . '/source-credits.php';
             [$workCredits, $excerptCredits] = webSplitSourceCredits(array_column($sourcesPage['quotes'], 'source'));
+            $showExcerptAttribution = !webSourceAttributionAlreadyShared(
+                array_column($sourcesPage['quotes'], 'attribution'), $workCredits
+            );
             ?>
             <div class="sources-work-details<?= $workCredits ? ' has-credits' : '' ?>">
                 <?php if ($workCredits): ?>
@@ -67,7 +70,9 @@ $sourceQuoteCount = static fn (int $count): string => number_format($count)
                     <?php foreach ($sourcesPage['quotes'] as $index => $item): ?>
                         <article class="result quote-card <?= webQuoteStanzaClass($item['text']) ?>">
                             <blockquote><a href="<?= webE($item['path']) ?>"><?= webE(webQuoteDisplayText($item['text'])) ?></a></blockquote>
-                            <p class="attribution"><?= webE($item['attribution']) ?></p>
+                            <?php if ($showExcerptAttribution): ?>
+                                <p class="attribution"><?= webE($item['attribution']) ?></p>
+                            <?php endif ?>
                             <?php webQuoteSource($excerptCredits[$index], (int) $item['id'], allowDetailsOnly: true); ?>
                         </article>
                     <?php endforeach ?>

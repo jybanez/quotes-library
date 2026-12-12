@@ -52,6 +52,13 @@ assertSources(array_column($excerpts, 'credit') === ['Writer A', 'Writer B']
     && array_column($excerpts, 'edition') === ['First edition', 'Revised edition']
     && array_column(array_column($excerpts, 'citation'), 'locator') === ['p. 5', 'p. 9'],
     'Each excerpt must keep its exact credit, edition, and locator.');
+$workCredits = ['credit' => 'Writer A · Writer B · Example publisher'];
+assertSources(webSourceAttributionAlreadyShared(['Writer A', 'Writer A'], $workCredits),
+    'An identical attribution in the work credits must appear only once.');
+assertSources(!webSourceAttributionAlreadyShared(['Writer A', 'Writer B'], $workCredits)
+    && !webSourceAttributionAlreadyShared(['Writer C', 'Writer C'], $workCredits)
+    && !webSourceAttributionAlreadyShared(['Writer A', 'Writer A'], ['credit' => 'Writer A, interviewer']),
+    'Distinct or unrepresented attributions must stay on the excerpt cards.');
 [$shared, $excerpts] = webSplitSourceCredits([
     ['title' => 'Different links', 'url' => "$talk?view=transcript",
         'credit' => 'Credit', 'citation' => ['credit_links' => ['Credit' => $book]]],
