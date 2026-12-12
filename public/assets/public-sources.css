@@ -115,14 +115,29 @@
 
 .sources-heading.sources-heading-with-artwork {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: center;
-    gap: 24px;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: clamp(12rem, 32vw, 22rem);
     background-image: none;
 }
 
-.sources-heading-artwork .sources-work-artwork {
-    border-radius: 8px;
+.sources-heading-with-artwork > .sources-work-artwork {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    height: 100%;
+    object-fit: contain;
+    object-position: right center;
+}
+
+.sources-heading-with-artwork::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(90deg, #17182d 10%, rgb(23 24 45 / 78%) 45%, transparent 100%);
 }
 
 .sources-artwork-credit {
@@ -144,10 +159,16 @@
 
 @media (max-width: 680px) {
     .sources-heading.sources-heading-with-artwork {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 16px;
+        align-items: end;
     }
 
+    .sources-heading-with-artwork > .sources-work-artwork {
+        object-position: center top;
+    }
+
+    .sources-heading-with-artwork::before {
+        background: linear-gradient(180deg, transparent 10%, rgb(23 24 45 / 75%) 62%, #17182d 100%);
+    }
 }
 
 .sources-tile strong {
