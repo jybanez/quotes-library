@@ -88,6 +88,6 @@
 [data-source-category="music-songwriting"] { --sources-art: url('/library/scenes/gratitude.webp'); }
 [data-source-category="film-television"] { --sources-art: url('/library/scenes/kindness.webp'); }
 [data-source-category="open-knowledge-community"] {
-    --sources-art: linear-gradient(135deg, rgb(37 23 80 / 80%), transparent 72%), url('/library/scenes/growth.webp');
-    --sources-position: center, right top;
+    --sources-art: url('/assets/sources/open-knowledge-community.webp');
+    --sources-position: 64% 52%;
 }
