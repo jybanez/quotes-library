@@ -79,14 +79,38 @@
     overflow-wrap: anywhere;
 }
 
-[data-source-category="books-memoirs"] { --sources-art: url('/library/scenes/wisdom.webp'); }
-[data-source-category="speeches"] { --sources-art: url('/library/scenes/hope.webp'); }
-[data-source-category="ted-tedx"] { --sources-art: url('/library/scenes/creativity.webp'); }
-[data-source-category="interviews"] { --sources-art: url('/library/scenes/peace.webp'); }
-[data-source-category="science-technology"] { --sources-art: url('/library/scenes/growth.webp'); }
-[data-source-category="sports-achievement"] { --sources-art: url('/library/scenes/resilience.webp'); }
-[data-source-category="music-songwriting"] { --sources-art: url('/library/scenes/gratitude.webp'); }
-[data-source-category="film-television"] { --sources-art: url('/library/scenes/kindness.webp'); }
+[data-source-category="books-memoirs"] {
+    --sources-art: url('/assets/sources/books-memoirs.webp');
+    --sources-position: 64% 52%;
+}
+[data-source-category="speeches"] {
+    --sources-art: url('/assets/sources/speeches.webp');
+    --sources-position: 65% 40%;
+}
+[data-source-category="ted-tedx"] {
+    --sources-art: url('/assets/sources/ted-tedx.webp');
+    --sources-position: 64% 54%;
+}
+[data-source-category="interviews"] {
+    --sources-art: url('/assets/sources/interviews.webp');
+    --sources-position: 64% 43%;
+}
+[data-source-category="science-technology"] {
+    --sources-art: url('/assets/sources/science-technology.webp');
+    --sources-position: 65% 52%;
+}
+[data-source-category="sports-achievement"] {
+    --sources-art: url('/assets/sources/sports-achievement.webp');
+    --sources-position: 66% 53%;
+}
+[data-source-category="music-songwriting"] {
+    --sources-art: url('/assets/sources/music-songwriting.webp');
+    --sources-position: 65% 54%;
+}
+[data-source-category="film-television"] {
+    --sources-art: url('/assets/sources/film-television.webp');
+    --sources-position: 65% 45%;
+}
 [data-source-category="open-knowledge-community"] {
     --sources-art: url('/assets/sources/open-knowledge-community.webp');
     --sources-position: 64% 52%;
