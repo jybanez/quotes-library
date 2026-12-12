@@ -8,10 +8,16 @@
 }
 
 .sources-breadcrumb {
-    display: flex;
-    flex-wrap: wrap;
+    margin-bottom: 0;
+}
+
+.sources-breadcrumb-step {
+    display: inline-flex;
     align-items: baseline;
     gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
 }
 
 .sources-category-grid .topic-card {

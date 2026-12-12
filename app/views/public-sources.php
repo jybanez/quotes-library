@@ -7,12 +7,18 @@ $sourceQuoteCount = static fn (int $count): string => number_format($count)
 ?>
 <div class="wrap page sources-directory">
     <?php if ($sourceCategory !== null): ?>
-        <nav class="sources-breadcrumb" aria-label="Sources breadcrumb">
+        <nav class="crumb sources-breadcrumb" aria-label="Sources breadcrumb">
             <a href="<?= webE(webSourcesPath()) ?>">All Sources</a>
             <?php if ($sourceWork !== null): ?>
-                <span aria-hidden="true">/</span>
-                <a href="<?= webE($sourceCategory['path']) ?>"><?= webE($sourceCategory['label']) ?></a>
+                <span class="sources-breadcrumb-step">
+                    <span aria-hidden="true">/</span>
+                    <a href="<?= webE($sourceCategory['path']) ?>"><?= webE($sourceCategory['label']) ?></a>
+                </span>
             <?php endif ?>
+            <span class="sources-breadcrumb-step">
+                <span aria-hidden="true">/</span>
+                <span aria-current="page"><?= webE($sourcePageTitle) ?></span>
+            </span>
         </nav>
     <?php endif ?>
     <header class="sources-heading<?= $sourceCategory !== null ? ' sources-cover' : '' ?>"
