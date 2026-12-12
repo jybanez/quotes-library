@@ -106,8 +106,9 @@ export async function mountLibraryNavbar(header, config, openAuth, reportError, 
         ...(config.collections ? [['public-collections', link('Collections', config.collections)]] : []),
     ]);
     const authorSection = ['author', 'authors'].includes(config.section);
-    const usesNavbarItems = Boolean(config.customerMenu || config.adminMenu);
+    const usesNavbarItems = Boolean(config.sources || config.customerMenu || config.adminMenu);
     const current = ['public-collections', 'collection', 'collection-player'].includes(config.section) ? 'public-collections'
+        : ['sources', 'sources-category', 'sources-work'].includes(config.section) ? 'sources'
         : ['api-manual', 'dashboard', 'pricing', 'pricing-detail', 'member-profile'].includes(config.section) ? null
         : authorSection ? 'authors' : 'discover';
     const exactPage = ['home', 'authors', 'public-collections'].includes(config.section);
@@ -126,6 +127,9 @@ export async function mountLibraryNavbar(header, config, openAuth, reportError, 
     const items = Array.from(links, ([id, item]) => ({
         id, label: !usesNavbarItems && id === current ? item.textContent + ' (current section)' : item.textContent,
     }));
+    if (config.sources) {
+        items.push({ id: 'sources', label: 'Sources', className: 'quotes-nav-group', menuItems: config.sources });
+    }
     const groups = [
         { id: 'activity', label: 'Activity', menuItems: [] },
         { id: 'my-library', label: 'My Library', menuItems: [] },
