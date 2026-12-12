@@ -88,11 +88,6 @@
     gap: 5px;
 }
 
-.sources-grid .sources-work-with-artwork {
-    grid-template-rows: 1fr auto;
-    gap: 8px;
-}
-
 .sources-tile.sources-tile-with-artwork {
     align-items: stretch;
     justify-content: start;
@@ -144,11 +139,6 @@
     font-size: .875rem;
     line-height: 1.45;
     overflow-wrap: anywhere;
-}
-
-.sources-artwork-credit span {
-    display: block;
-    font-weight: 700;
 }
 
 .sources-artwork-credit a {

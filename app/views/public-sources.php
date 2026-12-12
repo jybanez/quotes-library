@@ -12,11 +12,10 @@ $renderArtwork = static function (array $artwork, bool $lazy = false): void {
         width="<?= (int) $artwork['width'] ?>" height="<?= (int) $artwork['height'] ?>"<?= $lazy ? ' loading="lazy"' : '' ?> decoding="async">
     <?php
 };
-$renderArtworkCredit = static function (array $artwork, bool $inPanel = false): void {
+$renderArtworkCredit = static function (array $artwork): void {
     ?>
-    <?php if ($inPanel): ?><h3>Artwork credit</h3><?php endif ?>
+    <h3>Artwork credit</h3>
     <p class="sources-artwork-credit">
-        <?php if (!$inPanel): ?><span>Artwork credit</span><?php endif ?>
         <?= webE($artwork['credit']) ?> · <a href="<?= webE($artwork['credit_url']) ?>"><?= webE($artwork['credit_host']) ?></a>
         · <a href="<?= webE($artwork['source_url']) ?>">Still source</a>
         · <a href="<?= webE($artwork['license_url']) ?>"><?= webE($artwork['license']) ?></a>
@@ -88,7 +87,7 @@ $renderSourcesBreadcrumb = static function () use ($sourceCategory, $sourceWork,
             <ul class="sources-grid">
                 <?php foreach ($sourcesPage['works'] as $item): ?>
                     <?php $artwork = $item['artwork']; ?>
-                    <li<?= $artwork ? ' class="sources-work-with-artwork"' : '' ?>>
+                    <li>
                         <a class="sources-cover sources-tile<?= $artwork ? ' sources-tile-with-artwork' : '' ?>"
                             data-source-category="<?= webE($sourceCategory['slug']) ?>" href="<?= webE($item['path']) ?>">
                             <?php if ($artwork): ?>
@@ -99,9 +98,6 @@ $renderSourcesBreadcrumb = static function () use ($sourceCategory, $sourceWork,
                                 <span><?= webE($sourceQuoteCount($item['quote_count'])) ?></span>
                             </div>
                         </a>
-                        <?php if ($artwork): ?>
-                            <?php $renderArtworkCredit($artwork); ?>
-                        <?php endif ?>
                     </li>
                 <?php endforeach ?>
             </ul>
@@ -122,7 +118,7 @@ $renderSourcesBreadcrumb = static function () use ($sourceCategory, $sourceWork,
                 <?php webSourceCreditsPanel(static function () use ($workCredits, $workArtwork, $renderArtworkCredit): void {
                     webQuoteSource($workCredits, null, allowDetailsOnly: true);
                     if ($workArtwork) {
-                        $renderArtworkCredit($workArtwork, inPanel: true);
+                        $renderArtworkCredit($workArtwork);
                     }
                 }); ?>
             <?php endif ?>
