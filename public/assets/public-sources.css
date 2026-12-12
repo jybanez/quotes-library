@@ -14,6 +14,16 @@
     gap: 8px;
 }
 
+.sources-category-grid .topic-card {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.sources-category-grid .topic-photo {
+    background-image: var(--sources-art, none);
+    background-position: var(--sources-position, center);
+}
+
 .sources-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));

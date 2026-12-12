@@ -126,6 +126,18 @@ function webSourceCreditsPanel(callable $renderContents): void
     <?php
 }
 
+function webTopicCard(string $path, string $title, string $count, ?string $scene = null, ?string $sourceCategory = null): void
+{
+    ?>
+    <a class="topic-card" href="<?= webE($path) ?>"
+        <?php if ($scene !== null): ?>data-scene="<?= webE($scene) ?>"<?php endif ?>
+        <?php if ($sourceCategory !== null): ?>data-source-category="<?= webE($sourceCategory) ?>"<?php endif ?>>
+        <span class="topic-photo" aria-hidden="true"></span>
+        <span class="topic-copy"><b><?= webE($title) ?></b><small><?= webE($count) ?></small></span>
+    </a>
+    <?php
+}
+
 function webQuoteActions(array $quote, string $origin, bool $detail = false): void
 {
     $href = webQuotePath($quote['id']);
@@ -361,7 +373,7 @@ if ($canonical !== null) {
     <?php endif ?>
     <link rel="modulepreload" href="/assets/helpers/helpers.ui.bundle.min.js?v=0.21.345">
     <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.345" data-ui-bundle="ui">
-    <link rel="stylesheet" href="/assets/public-library.css?v=source-credits">
+    <link rel="stylesheet" href="/assets/public-library.css?v=source-category-cards">
     <link rel="stylesheet" href="/assets/quote-player.css?v=16-discover-type">
     <?php if (in_array($section, ['pricing', 'pricing-detail'], true)): ?><link rel="stylesheet" href="/assets/plan-details.css?v=1"><?php endif ?>
     <?php require __DIR__ . '/quotation-head.php'; ?>
@@ -371,7 +383,7 @@ if ($canonical !== null) {
     <?php endif ?>
     <?php if ($navbarConfig['search']): ?><link rel="stylesheet" href="/assets/public-search.css?v=3"><?php endif ?>
     <?php if (in_array($section, ['sources', 'sources-category', 'sources-work'], true)): ?>
-        <link rel="stylesheet" href="/assets/public-sources.css?v=source-credits">
+        <link rel="stylesheet" href="/assets/public-sources.css?v=source-category-cards">
     <?php endif ?>
     <script type="module" src="/assets/library-navbar-start.js?v=direct-sources"></script>
     <script type="module" src="/assets/public-library.js?v=collection-bookmarks-helper345"></script>

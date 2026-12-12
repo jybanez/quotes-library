@@ -26,17 +26,12 @@ $sourceQuoteCount = static fn (int $count): string => number_format($count)
     </header>
 
     <?php if ($sourceCategory === null): ?>
-        <ul class="sources-grid">
+        <div class="cards topic-card-grid sources-category-grid">
             <?php foreach ($sourcesPage['categories'] as $item): ?>
-                <li>
-                    <a class="sources-cover sources-tile" data-source-category="<?= webE($item['slug']) ?>"
-                        href="<?= webE($item['path']) ?>">
-                        <strong><?= webE($item['label']) ?></strong>
-                        <span><?= webE($sourceQuoteCount($item['quote_count'])) ?></span>
-                    </a>
-                </li>
+                <?php webTopicCard($item['path'], $item['label'], $sourceQuoteCount($item['quote_count']),
+                    sourceCategory: $item['slug']); ?>
             <?php endforeach ?>
-        </ul>
+        </div>
     <?php elseif ($sourceWork === null): ?>
         <?php if ($sourcesPage['works']): ?>
             <ul class="sources-grid">
