@@ -294,7 +294,7 @@ try {
             throw new InputError('Public search is unavailable in this view.', 404);
         }
         $term = input($_GET, 'q', 200, true);
-        $cursor = input($_GET, 'after', 40);
+        $cursor = input($_GET, 'after', 64);
         db()->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
         reply(transaction(static fn(): array => webSearch($scope, $term, $cursor)));
     }

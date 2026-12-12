@@ -14,6 +14,20 @@ function webSearchNormalize(string $text): string
     return trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower($text, 'UTF-8')) ?? '');
 }
 
+function webSearchSourceItems(array $records): array
+{
+    [$categories, $works] = webSourceIndex($records);
+    $sources = [];
+    foreach ($works as $slug => $categoryWorks) {
+        foreach ($categoryWorks as $work) {
+            $id = $slug . ':' . $work['id'];
+            $sources[$id] = ['id' => $id, 'title' => $work['title'], 'url' => $work['path'],
+                'category' => $categories[$slug]['label'], 'quote_count' => $work['quote_count']];
+        }
+    }
+    return $sources;
+}
+
 function webSearch(array $scope, string $query, string $cursor): array
 {
     $term = webSearchNormalize($query);
@@ -21,17 +35,22 @@ function webSearch(array $scope, string $query, string $cursor): array
         throw new InputError('Enter words to search for.');
     }
     $after = $cursor !== '';
-    if ($after && !preg_match('/\A([1-9][0-9]{0,2}):(author|quote|topic):([a-z]{2,24}|[1-9][0-9]{0,18})\z/D', $cursor, $position)) {
+    $cursorPattern = '/\A([1-9][0-9]{0,2}):(?|(author|quote|topic):([a-z]{2,24}|[1-9][0-9]{0,18})|(source):([a-z-]{2,24}:[a-f0-9]{24}))\z/D';
+    if ($after && !preg_match($cursorPattern, $cursor, $position)) {
         throw new InputError('The search continuation is invalid. Submit your search again.');
     }
 
+    $sources = webSourcesAvailable($scope)
+        ? webSearchSourceItems(webQuery($scope, webModernSourcesSql($scope) . ' ORDER BY listed.id', webListingsParams($scope))->fetchAll())
+        : [];
+    $sourceTitles = array_map(static fn(array $source): array => [$source['id'], $source['title']], array_values($sources));
     $authors = !empty($scope['website'])
         ? 'SELECT DISTINCT wa.author_id, a.name FROM web_author_listed wa JOIN authors a ON a.id = wa.author_id'
         : 'SELECT author_id, MIN(author) AS name FROM web_listed WHERE author_id IS NOT NULL GROUP BY author_id';
     $topics = implode(', ', array_fill(0, count(LIBRARY_TOPICS), '?'));
     $limit = WEB_SEARCH_BATCH + 1;
     $continuation = $after ? "AND (score < ? OR (score = ? AND (kind, result_id) > (?, ?)))" : '';
-    $params = [...webListingsParams($scope), ...LIBRARY_TOPICS, $term, jsonValue(array_values(array_unique(explode(' ', $term))))];
+    $params = [...webListingsParams($scope), ...LIBRARY_TOPICS, jsonValue($sourceTitles), $term, jsonValue(array_values(array_unique(explode(' ', $term))))];
     if ($after) {
         array_push($params, (int) $position[1], (int) $position[1], $position[2], $position[3]);
     }
@@ -49,6 +68,11 @@ function webSearch(array $scope, string $query, string $cursor): array
             WHERE c.id IN ($topics) AND EXISTS (
                 SELECT 1 FROM quote_categories tags JOIN web_listed q ON q.id = tags.quote_id WHERE tags.category_id = c.id
             )
+            UNION ALL
+            SELECT 'source', indexed.source_id, indexed.title, ''
+            FROM JSON_TABLE(CAST(? AS JSON), '\$[*]' COLUMNS (
+                source_id VARCHAR(50) CHARACTER SET ascii COLLATE ascii_bin PATH '\$[0]', title TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci PATH '\$[1]'
+            )) AS indexed
         ), search_fields AS (
             SELECT kind, result_id, title,
                 TRIM(REGEXP_REPLACE(LOWER(title), '[^[:alnum:]]+', ' ')) COLLATE utf8mb4_0900_ai_ci AS normalized,
@@ -60,6 +84,7 @@ function webSearch(array $scope, string $query, string $cursor): array
             SELECT kind, result_id, title, CASE
                 WHEN kind = 'author' AND normalized = needle THEN 100
                 WHEN kind = 'quote' AND normalized = needle THEN 98
+                WHEN kind = 'source' AND normalized = needle THEN 97
                 WHEN kind = 'topic' AND (normalized = needle OR extra = needle) THEN 96
                 WHEN kind = 'quote' AND LOCATE(CONCAT(needle, ' '), CONCAT(normalized, ' ')) = 1 THEN 94
                 WHEN kind = 'quote' AND LOCATE(CONCAT(' ', needle, ' '), CONCAT(' ', normalized, ' ')) > 0 THEN 92
@@ -97,6 +122,9 @@ function webSearch(array $scope, string $query, string $cursor): array
             $portrait = $portraits[$id] ?? [];
             $result += ['url' => webAuthorPath($id, !empty($scope['website']) ? $row['title'] : null),
                 'portrait' => !empty($portrait['has_portrait']) ? webPublicPortraitUrl((int) $id, $portrait, thumbnail: true) : null];
+        } elseif ($kind === 'source') {
+            $source = $sources[$id];
+            $result += ['url' => $source['url'], 'category' => $source['category'], 'quote_count' => $source['quote_count']];
         } else {
             $result += ['url' => webLibraryPath() . '/category/' . rawurlencode($id)];
         }
