@@ -12,10 +12,11 @@ $renderArtwork = static function (array $artwork, bool $lazy = false): void {
         width="<?= (int) $artwork['width'] ?>" height="<?= (int) $artwork['height'] ?>"<?= $lazy ? ' loading="lazy"' : '' ?> decoding="async">
     <?php
 };
-$renderArtworkCredit = static function (array $artwork): void {
+$renderArtworkCredit = static function (array $artwork, bool $inPanel = false): void {
     ?>
+    <?php if ($inPanel): ?><h3>Artwork credit</h3><?php endif ?>
     <p class="sources-artwork-credit">
-        <span>Artwork credit</span>
+        <?php if (!$inPanel): ?><span>Artwork credit</span><?php endif ?>
         <?= webE($artwork['credit']) ?> · <a href="<?= webE($artwork['credit_url']) ?>"><?= webE($artwork['credit_host']) ?></a>
         · <a href="<?= webE($artwork['source_url']) ?>">Still source</a>
         · <a href="<?= webE($artwork['license_url']) ?>"><?= webE($artwork['license']) ?></a>
@@ -61,10 +62,7 @@ $renderSourcesBreadcrumb = static function () use ($sourceCategory, $sourceWork,
                 <p><?= webE($sourceQuoteCount($sourceWork['quote_count'])) ?></p>
             </div>
             <?php if ($workArtwork): ?>
-                <div class="sources-heading-artwork">
-                    <?php $renderArtwork($workArtwork); ?>
-                    <?php $renderArtworkCredit($workArtwork); ?>
-                </div>
+                <?php $renderArtwork($workArtwork); ?>
             <?php endif ?>
         </header>
     <?php elseif ($sourceCategory === null): ?>
@@ -111,32 +109,35 @@ $renderSourcesBreadcrumb = static function () use ($sourceCategory, $sourceWork,
             <p>No published sources in this category yet.</p>
         <?php endif ?>
     <?php else: ?>
-        <?php if ($sourcesPage['quotes']): ?>
-            <?php
-            require_once dirname(__DIR__) . '/source-credits.php';
-            [$workCredits, $excerptCredits] = webSplitSourceCredits(array_column($sourcesPage['quotes'], 'source'));
-            $showExcerptAttribution = !webSourceAttributionAlreadyShared(
-                array_column($sourcesPage['quotes'], 'attribution'), $workCredits
-            );
-            ?>
-            <div class="sources-work-details<?= $workCredits ? ' has-credits' : '' ?>">
-                <?php if ($workCredits): ?>
-                    <?php webSourceCreditsPanel(static fn () => webQuoteSource($workCredits, null, allowDetailsOnly: true)); ?>
-                <?php endif ?>
-                <div class="list sources-quotes">
-                    <?php foreach ($sourcesPage['quotes'] as $index => $item): ?>
-                        <article class="result quote-card <?= webQuoteStanzaClass($item['text']) ?>">
-                            <blockquote><a href="<?= webE($item['path']) ?>"><?= webE(webQuoteDisplayText($item['text'])) ?></a></blockquote>
-                            <?php if ($showExcerptAttribution): ?>
-                                <p class="attribution"><?= webE($item['attribution']) ?></p>
-                            <?php endif ?>
-                            <?php webQuoteSource($excerptCredits[$index], (int) $item['id'], allowDetailsOnly: true); ?>
-                        </article>
-                    <?php endforeach ?>
-                </div>
+        <?php
+        require_once dirname(__DIR__) . '/source-credits.php';
+        [$workCredits, $excerptCredits] = webSplitSourceCredits(array_column($sourcesPage['quotes'], 'source'));
+        $showExcerptAttribution = !webSourceAttributionAlreadyShared(
+            array_column($sourcesPage['quotes'], 'attribution'), $workCredits
+        );
+        $hasSourceCredits = $workCredits || $workArtwork;
+        ?>
+        <div class="sources-work-details<?= $hasSourceCredits ? ' has-credits' : '' ?>">
+            <?php if ($hasSourceCredits): ?>
+                <?php webSourceCreditsPanel(static function () use ($workCredits, $workArtwork, $renderArtworkCredit): void {
+                    webQuoteSource($workCredits, null, allowDetailsOnly: true);
+                    if ($workArtwork) {
+                        $renderArtworkCredit($workArtwork, inPanel: true);
+                    }
+                }); ?>
+            <?php endif ?>
+            <div class="list sources-quotes">
+                <?php if (!$sourcesPage['quotes']): ?><p>No published quotes from this source yet.</p><?php endif ?>
+                <?php foreach ($sourcesPage['quotes'] as $index => $item): ?>
+                    <article class="result quote-card <?= webQuoteStanzaClass($item['text']) ?>">
+                        <blockquote><a href="<?= webE($item['path']) ?>"><?= webE(webQuoteDisplayText($item['text'])) ?></a></blockquote>
+                        <?php if ($showExcerptAttribution): ?>
+                            <p class="attribution"><?= webE($item['attribution']) ?></p>
+                        <?php endif ?>
+                        <?php webQuoteSource($excerptCredits[$index], (int) $item['id'], allowDetailsOnly: true); ?>
+                    </article>
+                <?php endforeach ?>
             </div>
-        <?php else: ?>
-            <p>No published quotes from this source yet.</p>
-        <?php endif ?>
+        </div>
     <?php endif ?>
 </div>
