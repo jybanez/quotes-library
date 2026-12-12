@@ -43,6 +43,8 @@
     <?php require __DIR__ . '/public-member-profile.php'; ?>
 <?php elseif ($section === 'public-collections'): ?>
     <?php require __DIR__ . '/public-collections-directory.php'; ?>
+<?php elseif (in_array($section, ['sources', 'sources-category', 'sources-work'], true)): ?>
+    <?php require __DIR__ . '/public-sources.php'; ?>
 <?php elseif ($section === 'pricing'): ?>
     <?php require __DIR__ . '/customer-pricing.php'; ?>
 <?php elseif ($section === 'pricing-detail'): ?>

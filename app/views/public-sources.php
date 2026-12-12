@@ -1,0 +1,71 @@
+<?php
+$sourceCategory = $sourcesPage['category'];
+$sourceWork = $sourcesPage['work'];
+$sourcePageTitle = $sourceWork['title'] ?? $sourceCategory['label'] ?? 'All Sources';
+$sourceQuoteCount = static fn (int $count): string => number_format($count)
+    . ($count === 1 ? ' published quote' : ' published quotes');
+?>
+<div class="wrap page sources-directory">
+    <?php if ($sourceCategory !== null): ?>
+        <nav class="sources-breadcrumb" aria-label="Sources breadcrumb">
+            <a href="<?= webE(webSourcesPath()) ?>">All Sources</a>
+            <?php if ($sourceWork !== null): ?>
+                <span aria-hidden="true">/</span>
+                <a href="<?= webE($sourceCategory['path']) ?>"><?= webE($sourceCategory['label']) ?></a>
+            <?php endif ?>
+        </nav>
+    <?php endif ?>
+    <header class="sources-heading<?= $sourceCategory !== null ? ' sources-cover' : '' ?>"
+        <?php if ($sourceCategory !== null): ?>data-source-category="<?= webE($sourceCategory['slug']) ?>"<?php endif ?>>
+        <h1 class="page-title"><?= webE($sourcePageTitle) ?></h1>
+        <?php if ($sourceCategory === null): ?>
+            <p>Explore the sources behind published Modern Voices quotes.</p>
+        <?php else: ?>
+            <p><?= webE($sourceQuoteCount($sourceWork['quote_count'] ?? $sourceCategory['quote_count'])) ?></p>
+        <?php endif ?>
+    </header>
+
+    <?php if ($sourceCategory === null): ?>
+        <ul class="sources-grid">
+            <?php foreach ($sourcesPage['categories'] as $item): ?>
+                <li>
+                    <a class="sources-cover sources-tile" data-source-category="<?= webE($item['slug']) ?>"
+                        href="<?= webE($item['path']) ?>">
+                        <strong><?= webE($item['label']) ?></strong>
+                        <span><?= webE($sourceQuoteCount($item['quote_count'])) ?></span>
+                    </a>
+                </li>
+            <?php endforeach ?>
+        </ul>
+    <?php elseif ($sourceWork === null): ?>
+        <?php if ($sourcesPage['works']): ?>
+            <ul class="sources-grid">
+                <?php foreach ($sourcesPage['works'] as $item): ?>
+                    <li>
+                        <a class="sources-cover sources-tile" data-source-category="<?= webE($sourceCategory['slug']) ?>"
+                            href="<?= webE($item['path']) ?>">
+                            <strong><?= webE($item['title']) ?></strong>
+                            <span><?= webE($sourceQuoteCount($item['quote_count'])) ?></span>
+                        </a>
+                    </li>
+                <?php endforeach ?>
+            </ul>
+        <?php else: ?>
+            <p>No published sources in this category yet.</p>
+        <?php endif ?>
+    <?php else: ?>
+        <?php if ($sourcesPage['quotes']): ?>
+            <div class="list sources-quotes">
+                <?php foreach ($sourcesPage['quotes'] as $item): ?>
+                    <article class="result quote-card <?= webQuoteStanzaClass($item['text']) ?>">
+                        <blockquote><a href="<?= webE($item['path']) ?>"><?= webE(webQuoteDisplayText($item['text'])) ?></a></blockquote>
+                        <p class="attribution"><?= webE($item['attribution']) ?></p>
+                        <?php webQuoteSource($item['source'], (int) $item['id']); ?>
+                    </article>
+                <?php endforeach ?>
+            </div>
+        <?php else: ?>
+            <p>No published quotes from this source yet.</p>
+        <?php endif ?>
+    <?php endif ?>
+</div>
