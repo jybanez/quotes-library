@@ -42,6 +42,42 @@ function webSourceWorkId(string $url): string
     return substr(hash('sha256', $url), 0, 24);
 }
 
+function webSourceArtwork(string $category, string $workId): ?array
+{
+    if ($category !== 'film-television') {
+        return null;
+    }
+
+    // These exact frames were verified in Syndicatum #24970 and approved for release in #25047.
+    return match ($workId) {
+        'f89a3f16120f61267142f71e' => [
+            'path' => '/assets/source-works/f89a3f16120f61267142f71e.jpg',
+            'width' => 1920,
+            'height' => 1080,
+            'alt' => 'Proog in Elephants Dream',
+            'credit' => 'Elephants Dream still © 2006 Blender Foundation / Netherlands Media Art Institute',
+            'credit_url' => 'https://www.elephantsdream.org/',
+            'credit_host' => 'www.elephantsdream.org',
+            'source_url' => 'https://orange.blender.org/media-gallery/',
+            'license' => 'CC BY 2.5',
+            'license_url' => 'https://creativecommons.org/licenses/by/2.5/',
+        ],
+        '5daa1cc5e089e5a2d6fdda86' => [
+            'path' => '/assets/source-works/5daa1cc5e089e5a2d6fdda86.jpg',
+            'width' => 960,
+            'height' => 540,
+            'alt' => 'Rama, Hanuman, and Sita in the rain',
+            'credit' => 'Sita Sings the Blues still by Nina Paley',
+            'credit_url' => 'https://www.ninapaley.com/',
+            'credit_host' => 'www.ninapaley.com',
+            'source_url' => 'https://www.sitasingstheblues.com/stills.html',
+            'license' => 'CC BY-SA 3.0 US',
+            'license_url' => 'https://creativecommons.org/licenses/by-sa/3.0/us/',
+        ],
+        default => null,
+    };
+}
+
 function webSourceIndex(array $records): array
 {
     $categories = webSourceCategories();
@@ -55,7 +91,7 @@ function webSourceIndex(array $records): array
         [$slug, $key] = $identity;
         if (!isset($works[$slug][$key])) {
             $works[$slug][$key] = ['id' => $key, 'title' => $row['source_title'], 'path' => webSourcesPath($slug, $key),
-                'quote_count' => 0, 'artwork' => null];
+                'quote_count' => 0, 'artwork' => webSourceArtwork($slug, $key)];
             $categories[$slug]['work_count']++;
         }
         $quoteIds[$slug][$key][] = (int)$row['id'];

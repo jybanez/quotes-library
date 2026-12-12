@@ -93,6 +93,29 @@ try {
             'Work counts differ from the category.');
     }
 
+    $releasedArtwork = [
+        'f89a3f16120f61267142f71e' => ['CC BY 2.5', '36e3e5f12bb22b0b3c7181cfd6c63ad05d04cbc776a9383011030fae269cdec5'],
+        '5daa1cc5e089e5a2d6fdda86' => ['CC BY-SA 3.0 US', 'e8f29d63929c6b0fa32db90c6ec5128ef753ce292817884cc5a741f5bb5f9eff'],
+    ];
+    $releasedWorks = [];
+    foreach ($landing['categories'] as $category) {
+        $page = webSourcesPage($scope, $category['slug'], null);
+        foreach ($page['works'] as $work) {
+            if ($work['artwork'] !== null) {
+                $releasedWorks[$work['id']] = $work['artwork'];
+            }
+        }
+    }
+    assertSources(count($releasedWorks) === count($releasedArtwork), 'Only the two approved stills may appear.');
+    foreach ($releasedArtwork as $id => [$license, $hash]) {
+        $artwork = $releasedWorks[$id] ?? null;
+        assertSources($artwork !== null && $artwork['license'] === $license
+            && hash_file('sha256', dirname(__DIR__) . '/public' . $artwork['path']) === $hash,
+            'Published artwork must match the reviewed original and licence.');
+        $work = webSourcesPage($scope, 'film-television', $id)['work'];
+        assertSources($work['artwork'] === $artwork, 'Artwork differs between category and work.');
+    }
+
     $tedId = webSourceWorkId('https://www.ted.com/talks/sharmeen_obaid_chinoy_how_film_transforms_the_way_we_see_the_world');
     $detail = webSourcesPage($scope, 'ted-tedx', $tedId);
     assertSources(count($detail['quotes']) === 2 && $detail['work']['quote_count'] === 2,
