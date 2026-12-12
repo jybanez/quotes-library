@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once dirname(__DIR__) . '/public-source-navigation.php';
+
 function webContextPath(array $quote, ?string $topic): string
 {
     return webQuotePath($quote['id']) . ($topic === null ? '' : '?topic=' . rawurlencode($topic));
@@ -219,6 +221,7 @@ $navbarConfig = [
     'home' => webHomePath(),
     'authors' => webLibraryPath() . '/authors',
     'collections' => webSearchAvailable($scope) && empty($scope['preview']) ? '/collections/' : null,
+    'sources' => webSearchAvailable($scope) && empty($scope['preview']) ? webSourcesMenu() : null,
     'search' => webSearchAvailable($scope),
     'section' => $section,
     'account' => $visitor ? 'signed-in' : ($authToken !== null ? 'guest' : 'fixture'),
@@ -264,6 +267,9 @@ if ($canonical !== null) {
         'authors' => 'Browse the authors in the Quotes Library and explore their quotes by source work.',
         'member-profile' => $memberProfile['bio'] ?? 'Browse published quote collections by ' . $title . '.',
         'public-collections' => 'Browse popular and recently published quote collections from Quotes Library members.',
+        'sources' => 'Explore the sources behind published Modern Voices quotes.',
+        'sources-category' => 'Browse published Modern Voices sources in ' . $title . '.',
+        'sources-work' => 'Read published Modern Voices quotes and source credits for ' . $title . '.',
         'api-manual' => 'Learn how to create API keys and use the Quotes Library API to retrieve and verify catalog releases.',
         'pricing' => 'Compare Free, Plus, and Pro plans for Quotes Library.',
         'pricing-detail' => 'Explore what comes with ' . $title . ' on Quotes Library.',
@@ -333,7 +339,10 @@ if ($canonical !== null) {
         <link rel="stylesheet" href="/assets/public-collections.css?v=collection-comment-menu">
     <?php endif ?>
     <?php if ($navbarConfig['search']): ?><link rel="stylesheet" href="/assets/public-search.css?v=3"><?php endif ?>
-    <script type="module" src="/assets/library-navbar-start.js?v=password-reset-helper345"></script>
+    <?php if (in_array($section, ['sources', 'sources-category', 'sources-work'], true)): ?>
+        <link rel="stylesheet" href="/assets/public-sources.css?v=3">
+    <?php endif ?>
+    <script type="module" src="/assets/library-navbar-start.js?v=sources"></script>
     <script type="module" src="/assets/public-library.js?v=collection-bookmarks-helper345"></script>
     <?php if ($section === 'collection'): ?><script type="module" src="/assets/public-collection-comments.js?v=2-helper345"></script><?php endif ?>
     <?php if ($section === 'pricing'): ?><script type="module" src="/assets/complimentary-claim.js?v=1-helper345"></script><?php endif ?>

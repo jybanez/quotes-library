@@ -15,6 +15,7 @@ require $root . '/app/common.php';
 require $root . '/app/review.php';
 require $root . '/app/publisher.php';
 require $root . '/app/public-library.php';
+require $root . '/app/public-sources.php';
 require $root . '/app/public-search.php';
 require $root . '/app/http.php';
 require $root . '/app/team-library.php';
@@ -657,6 +658,17 @@ try {
             }
             exit;
         }
+    } elseif (preg_match('#\A/sources(?:/([a-z-]+)(?:/([a-f0-9]{24}))?)?/?\z#D', $route, $sourceRoute)) {
+        $sourceCategory = $sourceRoute[1] ?? null;
+        $sourceWork = $sourceRoute[2] ?? null;
+        $sourcesPage = webSourcesPage($scope, $sourceCategory, $sourceWork);
+        $canonicalPath = webSourcesPath($sourceCategory, $sourceWork);
+        if ($path !== $canonicalPath) {
+            header('Location: ' . $canonicalPath, true, 308);
+            exit;
+        }
+        $section = $sourceWork !== null ? 'sources-work' : ($sourceCategory !== null ? 'sources-category' : 'sources');
+        $title = $sourcesPage['work']['title'] ?? $sourcesPage['category']['label'] ?? 'All Sources';
     } elseif ($route === '/authors') {
         $section = 'authors';
         $canonicalPath = $libraryPath . '/authors';

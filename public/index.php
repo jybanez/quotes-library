@@ -53,6 +53,7 @@ require dirname(__DIR__) . '/app/quote-engagement.php';
 require dirname(__DIR__) . '/app/reflection-reports.php';
 require dirname(__DIR__) . '/app/public-collection-comments.php';
 require dirname(__DIR__) . '/app/public-library.php';
+require_once dirname(__DIR__) . '/app/public-source-navigation.php';
 require dirname(__DIR__) . '/app/customer-area.php';
 require dirname(__DIR__) . '/app/customer-billing.php';
 require dirname(__DIR__) . '/app/customer-google.php';
@@ -254,7 +255,7 @@ function e(string $value): string
         <script type="module" src="/assets/collection-slideshow.js?v=0.21.345-navbar"></script>
     <?php endif ?>
     <?php if ($customerSection === 'media-storage'): ?><link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1"><?php endif ?>
-    <script type="module" src="/assets/office.js?v=password-reset-helper345"></script>
+    <script type="module" src="/assets/office.js?v=sources"></script>
     <script type="module" src="/assets/complimentary-claim.js?v=1-helper345"></script>
 </head>
 <body data-access="<?= !$user ? 'guest' : e($user['role']) ?>"
@@ -275,7 +276,7 @@ function e(string $value): string
     data-rights-authority="<?= isReviewer($user) && $user['rights_authority'] ? 'yes' : 'no' ?>">
 <header id="navbar" class="quotes-office-header"<?php if (isset($customerMenu)): ?>
     data-customer-nav="<?= e(jsonValue(['customerMenu' => $customerNavigation, 'customerSection' => $customerSection,
-        'unread' => (int) $customerCounts['unread'], 'collections' => '/collections/'])) ?>"<?php endif ?>
+        'unread' => (int) $customerCounts['unread'], 'collections' => '/collections/', 'sources' => webSourcesMenu()])) ?>"<?php endif ?>
     <?php if ($adminSection !== null): ?>data-admin-nav="<?= e(jsonValue(['adminMenu' => adminNavigation($user),
         'adminSection' => $adminSection])) ?>"<?php endif ?>></header>
 <main class="workspace<?= match ($adminSection) {
