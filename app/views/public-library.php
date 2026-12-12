@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require_once dirname(__DIR__) . '/public-source-navigation.php';
+require_once dirname(__DIR__) . '/public-sources.php';
 
 function webContextPath(array $quote, ?string $topic): string
 {
@@ -123,6 +123,18 @@ function webSourceCreditsPanel(callable $renderContents): void
         <h2 id="quote-credits-heading">Source &amp; credits</h2>
         <?php $renderContents(); ?>
     </aside>
+    <?php
+}
+
+function webTopicCard(string $path, string $title, string $count, ?string $scene = null, ?string $sourceCategory = null): void
+{
+    ?>
+    <a class="topic-card" href="<?= webE($path) ?>"
+        <?php if ($scene !== null): ?>data-scene="<?= webE($scene) ?>"<?php endif ?>
+        <?php if ($sourceCategory !== null): ?>data-source-category="<?= webE($sourceCategory) ?>"<?php endif ?>>
+        <span class="topic-photo" aria-hidden="true"></span>
+        <span class="topic-copy"><b><?= webE($title) ?></b><small><?= webE($count) ?></small></span>
+    </a>
     <?php
 }
 
@@ -252,7 +264,7 @@ $navbarConfig = [
     'home' => webHomePath(),
     'authors' => webLibraryPath() . '/authors',
     'collections' => webSearchAvailable($scope) && empty($scope['preview']) ? '/collections/' : null,
-    'sources' => webSearchAvailable($scope) && empty($scope['preview']) ? webSourcesMenu() : null,
+    'sources' => webSearchAvailable($scope) && webSourcesAvailable($scope) ? webSourcesPath() : null,
     'search' => webSearchAvailable($scope),
     'section' => $section,
     'account' => $visitor ? 'signed-in' : ($authToken !== null ? 'guest' : 'fixture'),
@@ -361,7 +373,7 @@ if ($canonical !== null) {
     <?php endif ?>
     <link rel="modulepreload" href="/assets/helpers/helpers.ui.bundle.min.js?v=0.21.345">
     <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.345" data-ui-bundle="ui">
-    <link rel="stylesheet" href="/assets/public-library.css?v=source-credits">
+    <link rel="stylesheet" href="/assets/public-library.css?v=source-category-cards">
     <link rel="stylesheet" href="/assets/quote-player.css?v=16-discover-type">
     <?php if (in_array($section, ['pricing', 'pricing-detail'], true)): ?><link rel="stylesheet" href="/assets/plan-details.css?v=1"><?php endif ?>
     <?php require __DIR__ . '/quotation-head.php'; ?>
@@ -371,9 +383,9 @@ if ($canonical !== null) {
     <?php endif ?>
     <?php if ($navbarConfig['search']): ?><link rel="stylesheet" href="/assets/public-search.css?v=3"><?php endif ?>
     <?php if (in_array($section, ['sources', 'sources-category', 'sources-work'], true)): ?>
-        <link rel="stylesheet" href="/assets/public-sources.css?v=source-credits">
+        <link rel="stylesheet" href="/assets/public-sources.css?v=source-category-cards">
     <?php endif ?>
-    <script type="module" src="/assets/library-navbar-start.js?v=sources"></script>
+    <script type="module" src="/assets/library-navbar-start.js?v=direct-sources"></script>
     <script type="module" src="/assets/public-library.js?v=collection-bookmarks-helper345"></script>
     <?php if ($section === 'collection'): ?><script type="module" src="/assets/public-collection-comments.js?v=2-helper345"></script><?php endif ?>
     <?php if ($section === 'pricing'): ?><script type="module" src="/assets/complimentary-claim.js?v=1-helper345"></script><?php endif ?>

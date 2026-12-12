@@ -233,12 +233,10 @@
     <?php endif ?>
     <section class="wrap topic-section" id="topics">
         <div class="section-head"><h2>Explore by topic</h2></div>
-        <div class="cards">
+        <div class="cards topic-card-grid">
             <?php foreach (LIBRARY_TOPICS as $topic): $count = (int) ($counts[$topic] ?? 0); ?>
-                <a class="topic-card" data-scene="<?= webE($topic) ?>" href="<?= webLibraryPath() ?>/category/<?= webE($topic) ?>">
-                    <span class="topic-photo" aria-hidden="true"></span>
-                    <span class="topic-copy"><b><?= webE($categories[$topic]) ?></b><small><?= $count ?> <?= $count === 1 ? 'quote' : 'quotes' ?></small></span>
-                </a>
+                <?php webTopicCard(webLibraryPath() . '/category/' . $topic, $categories[$topic],
+                    $count . ($count === 1 ? ' quote' : ' quotes'), scene: $topic); ?>
             <?php endforeach ?>
         </div>
     </section>

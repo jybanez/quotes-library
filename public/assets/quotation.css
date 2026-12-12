@@ -223,6 +223,20 @@
     overscroll-behavior: contain;
 }
 
+.ui-navbar-item .ui-nav-icon:has(.quotes-nav-current-source) {
+    display: none;
+}
+
+.ui-menu-item:has(.quotes-nav-current-source) .ui-menu-item-icon {
+    position: absolute;
+}
+
+.ui-menu-item:has(.quotes-nav-current-source) .ui-menu-item-label {
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
 .register {
     min-height: 44px;
     padding: 0 14px;

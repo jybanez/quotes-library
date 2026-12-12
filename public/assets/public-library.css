@@ -255,14 +255,14 @@ h3{font-size:1.24rem;letter-spacing:-.035em}
  .result{padding:16px}
 }
 @media(prefers-reduced-motion:reduce){.topic-card{transition:none}}
-.topic-section .cards{gap:14px}
+.topic-card-grid{gap:14px}
 .topic-card{padding:0;gap:0;align-items:stretch;justify-content:start;min-height:0;overflow:hidden;background:#fff;border-color:#ded9ed;box-shadow:0 6px 22px #30215c10}
 .topic-card:hover{border-color:var(--accent)}
 .topic-photo{display:block;aspect-ratio:2.25;background:#282447 center/cover no-repeat}
 .topic-copy{display:grid;align-content:start;gap:3px;padding:12px 13px 15px;line-height:1.25;background:#fff;min-block-size:65px}
 .topic-card:focus-visible{outline:3px solid #5134c5;outline-offset:3px}
 @media(max-width:690px){
-  .topic-section .cards{gap:9px}
+  .topic-card-grid{gap:9px}
   .topic-photo{aspect-ratio:1.75}
   .topic-copy{padding:10px 10px 12px;min-block-size:77px}
 }
