@@ -77,8 +77,12 @@ $renderSourcesBreadcrumb = static function () use ($sourceCategory, $sourceWork,
     <?php if ($sourceCategory === null): ?>
         <div class="cards topic-card-grid sources-category-grid">
             <?php foreach ($sourcesPage['categories'] as $item): ?>
-                <?php webTopicCard($item['path'], $item['label'], $sourceQuoteCount($item['quote_count']),
-                    sourceCategory: $item['slug']); ?>
+                <?php
+                $sourceWorkCount = $item['work_count'];
+                $sourceCardCounts = number_format($sourceWorkCount) . ($sourceWorkCount === 1 ? ' source' : ' sources')
+                    . ' · ' . $sourceQuoteCount($item['quote_count']);
+                webTopicCard($item['path'], $item['label'], $sourceCardCounts, sourceCategory: $item['slug']);
+                ?>
             <?php endforeach ?>
         </div>
     <?php elseif ($sourceWork === null): ?>
