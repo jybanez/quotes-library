@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require_once dirname(__DIR__) . '/public-source-navigation.php';
+require_once dirname(__DIR__) . '/public-sources.php';
 
 function webContextPath(array $quote, ?string $topic): string
 {
@@ -252,7 +252,7 @@ $navbarConfig = [
     'home' => webHomePath(),
     'authors' => webLibraryPath() . '/authors',
     'collections' => webSearchAvailable($scope) && empty($scope['preview']) ? '/collections/' : null,
-    'sources' => webSearchAvailable($scope) && empty($scope['preview']) ? webSourcesMenu() : null,
+    'sources' => webSearchAvailable($scope) && webSourcesAvailable($scope) ? webSourcesPath() : null,
     'search' => webSearchAvailable($scope),
     'section' => $section,
     'account' => $visitor ? 'signed-in' : ($authToken !== null ? 'guest' : 'fixture'),
@@ -373,7 +373,7 @@ if ($canonical !== null) {
     <?php if (in_array($section, ['sources', 'sources-category', 'sources-work'], true)): ?>
         <link rel="stylesheet" href="/assets/public-sources.css?v=source-credits">
     <?php endif ?>
-    <script type="module" src="/assets/library-navbar-start.js?v=sources"></script>
+    <script type="module" src="/assets/library-navbar-start.js?v=direct-sources"></script>
     <script type="module" src="/assets/public-library.js?v=collection-bookmarks-helper345"></script>
     <?php if ($section === 'collection'): ?><script type="module" src="/assets/public-collection-comments.js?v=2-helper345"></script><?php endif ?>
     <?php if ($section === 'pricing'): ?><script type="module" src="/assets/complimentary-claim.js?v=1-helper345"></script><?php endif ?>
