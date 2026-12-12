@@ -347,6 +347,7 @@ try {
     $rows = [];
     $profile = [];
     $quoteSource = null;
+    $quoteSourceWorkPath = null;
     $shareCard = null;
     $authorPortraits = [];
     $notice = null;
@@ -575,6 +576,9 @@ try {
             $topic = $_GET['topic'] ?? null;
             $scene = webTopicFor($rows[0], is_string($topic) ? $topic : null);
             $quoteSource = webQuoteSourceDetails($scope, $rows[0]);
+            if (webQuoteSourceUrl($quoteSource) !== null) {
+                $quoteSourceWorkPath = webQuoteSourceWorkPath($scope, $id);
+            }
             if ($rows[0]['author_id'] !== null) {
                 $profile = webAuthorProfile($scope, (int) $rows[0]['author_id']);
             }

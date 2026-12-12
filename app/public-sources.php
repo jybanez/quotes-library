@@ -45,15 +45,14 @@ function webSourceWorkId(string $url): string
 function webSourceIndex(array $records): array
 {
     $categories = webSourceCategories();
-    $slugByType = array_flip(MODERN_VOICES_SOURCE_TYPES);
     $works = [];
     $quoteIds = [];
     foreach ($records as $row) {
-        $slug = $slugByType[$row['source_type']] ?? null;
-        if ($slug === null || empty($row['source_title']) || webSourceLink($row['source_url']) === null) {
+        $identity = webSourceIdentity($row);
+        if ($identity === null) {
             continue;
         }
-        $key = webSourceWorkId($row['source_url']);
+        [$slug, $key] = $identity;
         if (!isset($works[$slug][$key])) {
             $works[$slug][$key] = ['id' => $key, 'title' => $row['source_title'], 'path' => webSourcesPath($slug, $key),
                 'quote_count' => 0, 'artwork' => null];
@@ -65,6 +64,31 @@ function webSourceIndex(array $records): array
     }
 
     return [$categories, $works, $quoteIds];
+}
+
+function webSourceIdentity(array $row): ?array
+{
+    $slug = array_search($row['source_type'] ?? '', MODERN_VOICES_SOURCE_TYPES, true);
+    if ($slug === false || trim($row['source_title'] ?? '') === '' || webSourceLink($row['source_url'] ?? null) === null) {
+        return null;
+    }
+    return [$slug, webSourceWorkId($row['source_url'])];
+}
+
+function webSourcesAvailable(array $scope): bool
+{
+    return !empty($scope['website']) && empty($scope['preview']) && empty($scope['research']);
+}
+
+function webQuoteSourceWorkPath(array $scope, int $quoteId): ?string
+{
+    if (!webSourcesAvailable($scope)) {
+        return null;
+    }
+    $row = webQuery($scope, webModernSourcesSql($scope) . ' AND listed.id = ?',
+        [...webListingsParams($scope), $quoteId])->fetch();
+    $identity = $row === false ? null : webSourceIdentity($row);
+    return $identity === null ? null : webSourcesPath(...$identity);
 }
 
 function webModernSourcesSql(array $scope, bool $includeQuotes = false): string
@@ -88,7 +112,7 @@ function webModernSourcesSql(array $scope, bool $includeQuotes = false): string
 
 function webSourcesPage(array $scope, ?string $categorySlug, ?string $workId): array
 {
-    if (empty($scope['website']) || !empty($scope['preview']) || !empty($scope['research'])
+    if (!webSourcesAvailable($scope)
         || ($categorySlug !== null && !isset(MODERN_VOICES_SOURCE_TYPES[$categorySlug]))) {
         throw new InputError('Source not found.', 404);
     }

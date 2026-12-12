@@ -54,7 +54,7 @@ function webAttribution(array $quote, bool $dash = false, bool $showContext = tr
     <?php
 }
 
-function webQuoteSource(?array $source, ?int $quoteId, bool $allowDetailsOnly = false): void
+function webQuoteSource(?array $source, ?int $quoteId, bool $allowDetailsOnly = false, ?string $workPath = null): void
 {
     $title = trim($source['title'] ?? '');
     $date = $source['date'] ?? '';
@@ -65,7 +65,9 @@ function webQuoteSource(?array $source, ?int $quoteId, bool $allowDetailsOnly = 
 
     $parts = [];
     $link = webQuoteSourceUrl($source);
-    if ($link !== null) {
+    if ($workPath !== null && $title !== '') {
+        $parts[] = '<a class="text-link" href="' . webE($workPath) . '">' . webE($title) . '</a>';
+    } elseif ($link !== null) {
         $tracking = $quoteId === null ? '' : ' data-source-click="' . webE(webQuotePath($quoteId) . '/source-click')
             . '" data-source-key="' . webE(hash('sha256', $link)) . '"';
         $descriptionId = 'quote-source-new-tab-' . ($quoteId ?? 'work');

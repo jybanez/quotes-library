@@ -353,12 +353,12 @@
         <div class="wrap quote-detail-grid<?= $hasCredits ? ' has-credits' : '' ?>">
             <?php if ($hasCredits): ?>
                 <?php webSourceCreditsPanel(static function () use (
-                    $hasDetailedAttribution, $quote, $quoteSource, $hasPortraitCredit, $profile, $research
+                    $hasDetailedAttribution, $quote, $quoteSource, $quoteSourceWorkPath, $hasPortraitCredit, $profile, $research
                 ): void {
                     if ($hasDetailedAttribution && $quote['author'] !== ($quoteSource['credit'] ?? null)) {
                         webAttribution($quote, showContext: false);
                     }
-                    webQuoteSource($quoteSource, (int) $quote['id']);
+                    webQuoteSource($quoteSource, (int) $quote['id'], workPath: $quoteSourceWorkPath);
                     if ($hasPortraitCredit) {
                         echo '<h3>Portrait credit</h3>';
                         webPortraitCredit($profile, $research);

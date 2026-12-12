@@ -95,8 +95,22 @@ try {
         $credits = $public === null ? null : webQuoteSourceDetails($scope, $public);
         assertSources($public !== null && $quote['path'] === webQuotePath($quote['id'])
             && $quote['attribution'] === $public['author'] && $quote['source']['citation'] === $credits['citation']
-            && $quote['source']['url'] === $credits['url'], 'Source detail differs from the published quote and credit.');
+            && $quote['source']['url'] === $credits['url']
+            && webQuoteSourceWorkPath($scope, $quote['id']) === webSourcesPath('ted-tedx', $tedId),
+            'Source detail differs from the published quote and credit.');
     }
+    $journey = '2c223def795a377e4de3099c';
+    $keller = 'f0199499b68534593de9c2f4';
+    assertSources(webQuoteSourceWorkPath($scope, 3779) === webSourcesPath('books-memoirs', $journey)
+        && webQuoteSourceWorkPath($scope, 3857) === webSourcesPath('books-memoirs', $journey)
+        && webQuoteSourceWorkPath($scope, 3773) === webSourcesPath('books-memoirs', $keller),
+        'Known mapped quotes must link to their public canonical title.');
+    $pdfSource = webSourcesPage($scope, 'books-memoirs', $keller)['quotes'][0]['source'];
+    assertSources(str_ends_with($pdfSource['url'], '#page=35'), 'The original PDF fragment must be preserved.');
+    assertSources(webQuoteSourceWorkPath($scope, 1629) === null
+        && webQuoteSourceWorkPath($scope + ['research' => true], 3779) === null
+        && webQuoteSourceWorkPath(array_replace($scope, ['preview' => true]), 3779) === null,
+        'Unmapped, research, and preview quotes must retain their existing source links.');
     foreach ([
         [$scope, 'missing', null],
         [$scope, 'film-television', $tedId],
