@@ -442,8 +442,28 @@
             </div>
         <?php else: ?>
             <h1 class="page-title">Authors</h1>
+            <?php if ($showAuthorLetters): ?>
+                <nav class="author-letter-filter" aria-labelledby="author-letter-filter-label">
+                    <p id="author-letter-filter-label">Browse by first letter</p>
+                    <div class="author-letter-links">
+                        <?php foreach ([null, ...range('A', 'Z')] as $letter): ?>
+                            <?php $selected = $authorLetter === $letter; ?>
+                            <a class="button<?= $selected ? ' primary' : '' ?>"
+                                href="<?= webE($canonicalPath . ($letter === null ? '' : '?letter=' . $letter)) ?>"
+                                <?= $selected ? 'aria-current="page"' : '' ?>><?= webE($letter ?? 'All') ?></a>
+                        <?php endforeach ?>
+                    </div>
+                </nav>
+                <?php if ($authorLetter !== null): ?>
+                    <h2 class="subhead">Authors starting with <?= webE($authorLetter) ?></h2>
+                <?php endif ?>
+            <?php endif ?>
             <div class="list">
-                <?php if (!$rows): ?><p>No authors are available on this page.</p><?php endif ?>
+                <?php if (!$rows): ?>
+                    <p><?= $authorLetter === null || $page > 1
+                        ? 'No authors are available on this page.'
+                        : 'No authors starting with ' . webE($authorLetter) . ' are available.' ?></p>
+                <?php endif ?>
                 <?php foreach ($visibleAuthors as $author):
                     $portrait = $authorPortraits[$author['author_id']] ?? [];
                     $showThumbnail = $research || !empty($portrait['has_portrait']);

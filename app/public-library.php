@@ -198,7 +198,7 @@ function webCategoryCounts(array $scope): array
         LEFT JOIN web_listed w ON w.id = tags.quote_id GROUP BY c.id', webListingsParams($scope))->fetchAll(PDO::FETCH_KEY_PAIR);
 }
 
-function webAuthors(array $scope, int $offset): array
+function webAuthors(array $scope, int $offset, ?string $letter = null): array
 {
     if (!empty($scope['research'])) {
         return researchLibraryAuthors($scope, $offset);
@@ -206,10 +206,16 @@ function webAuthors(array $scope, int $offset): array
     $website = !empty($scope['website']);
     $from = $website ? 'web_author_listed w JOIN authors profile ON profile.id = w.author_id' : 'web_listed w';
     $name = $website ? 'profile.name' : 'w.author';
+    $params = webListingsParams($scope);
+    $letterFilter = '';
+    if ($letter !== null) {
+        $letterFilter = " AND LEFT($name, 1) = ?";
+        $params[] = $letter;
+    }
     return webQuery($scope, webListingsSql($scope) . "
         SELECT w.author_id, $name AS author, COUNT(*) AS quote_count
-        FROM $from WHERE w.author_id IS NOT NULL
-        GROUP BY w.author_id, $name ORDER BY author, w.author_id LIMIT 13 OFFSET $offset", webListingsParams($scope))->fetchAll();
+        FROM $from WHERE w.author_id IS NOT NULL$letterFilter
+        GROUP BY w.author_id, $name ORDER BY author, w.author_id LIMIT 13 OFFSET $offset", $params)->fetchAll();
 }
 
 function webSitemapPaths(array $scope): array

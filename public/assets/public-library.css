@@ -442,6 +442,16 @@ body:has(.scene-quote, .features-home) .review{position:relative;z-index:1}
 [hidden] { display: none !important; }
 .avatar { overflow: hidden; }
 .author-result { display: flex; align-items: center; gap: 1rem; }
+.author-letter-filter { margin-block: 18px 24px; }
+.author-letter-filter p { margin: 0 0 9px; font-weight: 700; }
+.author-letter-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.author-letter-links .button { justify-content: center; min-width: 36px; min-height: 38px; padding: 5px 8px; }
+.author-letter-links .button:focus-visible { outline-offset: 2px; }
+@media (max-width: 690px) {
+    .author-letter-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); }
+    .author-letter-links .button { min-height: 44px; }
+}
+
 .public-author-result {
     display: grid; grid-template: minmax(52px, auto) / minmax(0, 1fr) 52px;
     align-items: center; column-gap: 1rem; padding-block: 12px;
