@@ -678,7 +678,12 @@ try {
         $canonicalPath = $libraryPath . '/authors';
         $title = 'Authors';
         $page = min(10000, positiveId($_GET['page'] ?? 1));
-        $rows = $canReadCatalog && !$shell ? webAuthors($scope, ($page - 1) * 12) : [];
+        $showAuthorLetters = !empty($scope['website']) && empty($scope['research']);
+        $requestedLetter = $_GET['letter'] ?? null;
+        $authorLetter = $showAuthorLetters && is_string($requestedLetter) && preg_match('/\A[A-Za-z]\z/', $requestedLetter)
+            ? strtoupper($requestedLetter)
+            : null;
+        $rows = $canReadCatalog && !$shell ? webAuthors($scope, ($page - 1) * 12, $authorLetter) : [];
         $visibleAuthors = array_slice($rows, 0, 12);
         if (!empty($scope['research'])) {
             foreach ($visibleAuthors as $author) {
