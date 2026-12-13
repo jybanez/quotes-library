@@ -126,13 +126,27 @@ function webSourceCreditsPanel(callable $renderContents): void
     <?php
 }
 
-function webTopicCard(string $path, string $title, string $count, ?string $scene = null, ?string $sourceCategory = null): void
-{
+function webTopicCard(
+    string $path,
+    string $title,
+    string $count,
+    ?string $scene = null,
+    ?string $sourceCategory = null,
+    ?array $artwork = null,
+): void {
     ?>
     <a class="topic-card" href="<?= webE($path) ?>"
         <?php if ($scene !== null): ?>data-scene="<?= webE($scene) ?>"<?php endif ?>
         <?php if ($sourceCategory !== null): ?>data-source-category="<?= webE($sourceCategory) ?>"<?php endif ?>>
-        <span class="topic-photo" aria-hidden="true"></span>
+        <?php if ($artwork !== null): ?>
+            <span class="topic-photo">
+                <img src="<?= webE($artwork['path']) ?>" alt="<?= webE($artwork['alt']) ?>"
+                    width="<?= (int) $artwork['width'] ?>" height="<?= (int) $artwork['height'] ?>"
+                    loading="lazy" decoding="async">
+            </span>
+        <?php else: ?>
+            <span class="topic-photo" aria-hidden="true"></span>
+        <?php endif ?>
         <span class="topic-copy"><b><?= webE($title) ?></b><small><?= webE($count) ?></small></span>
     </a>
     <?php
@@ -383,7 +397,7 @@ if ($canonical !== null) {
     <?php endif ?>
     <?php if ($navbarConfig['search']): ?><link rel="stylesheet" href="/assets/public-search.css?v=3"><?php endif ?>
     <?php if (in_array($section, ['sources', 'sources-category', 'sources-work'], true)): ?>
-        <link rel="stylesheet" href="/assets/public-sources.css?v=source-card-credits">
+        <link rel="stylesheet" href="/assets/public-sources.css?v=shared-sources-grid">
     <?php endif ?>
     <script type="module" src="/assets/library-navbar-start.js?v=source-results"></script>
     <script type="module" src="/assets/public-library.js?v=collection-bookmarks-helper345"></script>
