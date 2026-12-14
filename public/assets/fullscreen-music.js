@@ -6,7 +6,7 @@ const maxTrackBytes = 32_000_000;
 const importCompleteMessage = 'Playlist imported into your account.';
 let database;
 
-function accountMusicUrl(action, params) {
+export function accountMusicUrl(action, params) {
     return '/?' + new URLSearchParams({ action: 'customer-music-' + action, ...params });
 }
 
@@ -20,6 +20,10 @@ async function accountMusic(action, options = {}) {
     }
     const result = await response.json();
     return { ...result, tracks: result.tracks.map(track => ({ ...track, id: String(track.id) })) };
+}
+
+export function loadAccountMusic(signal) {
+    return accountMusic('list', { signal });
 }
 
 export function uploadAccountTrack(file, { name = file.name, signal } = {}) {

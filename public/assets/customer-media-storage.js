@@ -11,12 +11,12 @@ function fileUrl(kind, id) {
     return '/?' + new URLSearchParams({ action: 'customer-' + kind + '-file', id });
 }
 
-async function openImage(file, trigger, uiLoader) {
+async function openVisualMedia(file, trigger, uiLoader) {
     const createMediaViewer = await uiLoader.get('ui.media.viewer');
     const host = document.createElement('div');
     document.body.append(host);
     const viewer = createMediaViewer(host, {
-        items: [{ type: 'image', src: fileUrl('image', file.id), title: file.name }],
+        items: [{ type: file.kind === 'video' ? 'video' : 'image', src: fileUrl('image', file.id), title: file.name }],
         showCounter: false,
         showPrevNext: false,
         onClose() {
@@ -195,7 +195,7 @@ export async function mountMediaStorage(layout, { request, uiLoader }) {
                         opening = true;
                         feedback.textContent = '';
                         try {
-                            await (row.kind === 'music' ? openAudio : openImage)(row, button, uiLoader);
+                            await (row.kind === 'music' ? openAudio : openVisualMedia)(row, button, uiLoader);
                         } catch (error) {
                             feedback.textContent = error.message || 'The file preview could not be opened.';
                         } finally {

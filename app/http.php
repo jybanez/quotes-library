@@ -196,7 +196,7 @@ function dispatch(string $action, ?array $user): never
     $read = in_array($action, $readActions, true) && (!$readWrite || $method === 'GET');
     $allowedMethods = match (true) {
         $readWrite => ['GET', 'POST'],
-        $action === 'customer-music-file' => ['GET', 'HEAD'],
+        in_array($action, ['customer-music-file', 'customer-image-file'], true) => ['GET', 'HEAD'],
         $read => ['GET'],
         in_array($action, ['customer-image-add', 'customer-music-add', 'customer-font-add'], true) => ['PUT'],
         default => ['POST'],
@@ -278,7 +278,7 @@ function dispatch(string $action, ?array $user): never
             'customer-media-storage' => reply(customerMediaOverview($customerId)),
             'customer-media-files' => reply(customerMediaFiles($customerId, $_GET)),
             'customer-image-list' => reply(customerImages($customerId)),
-            'customer-image-file' => serveCustomerImage($customerId, positiveId($_GET['id'] ?? null), ($_GET['thumbnail'] ?? null) === '1'),
+            'customer-image-file' => serveCustomerImage($customerId, positiveId($_GET['id'] ?? null), ($_GET['thumbnail'] ?? null) === '1', $method === 'HEAD'),
             'customer-image-add' => reply(addCustomerImage($customerId), 201),
             'customer-image-delete' => reply(deleteCustomerImage($customerId, positiveId($_POST['id'] ?? null))),
             'customer-music-list' => reply(customerMusic($customerId)),

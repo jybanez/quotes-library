@@ -37,6 +37,33 @@ export function loadImage(url) {
     return image.decode().then(() => image);
 }
 
+export function releaseVideo(video) {
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+}
+
+async function loadVideo(url, signal) {
+    const video = document.createElement('video');
+    video.muted = video.loop = video.playsInline = true;
+    video.preload = 'auto';
+    const timeout = AbortSignal.any([signal, AbortSignal.timeout(15000)]);
+    try {
+        await new Promise((resolve, reject) => {
+            timeout.throwIfAborted();
+            video.addEventListener('loadeddata', resolve, { once: true, signal: timeout });
+            video.addEventListener('error', reject, { once: true, signal: timeout });
+            timeout.addEventListener('abort', reject, { once: true });
+            video.src = url;
+        });
+        if (!video.videoWidth || !video.videoHeight) throw new Error('This file has no video track.');
+        return video;
+    } catch (error) {
+        releaseVideo(video);
+        throw error;
+    }
+}
+
 export function imagePickerFields(label) {
     return `
         <div class="quote-image-thumbnails" data-image-options></div>
@@ -78,7 +105,9 @@ export async function openImageLibrary(signal) {
             updateStorage(initial.storage);
         },
         add(kind, file) {
-            if (file.size > 16_000_000) return Promise.reject(new Error('Choose an image up to 16 MB.'));
+            const video = kind === 'video';
+            const maxMB = video ? 32 : 16;
+            if (file.size > maxMB * 1_000_000) return Promise.reject(new Error(`Choose ${video ? 'a video' : 'an image'} up to ${maxMB} MB.`));
             return change('add', { kind }, {
                 method: 'PUT', body: file,
                 headers: { 'Content-Type': 'application/octet-stream', 'X-Image-Name': encodeURIComponent(file.name) },
@@ -90,7 +119,7 @@ export async function openImageLibrary(signal) {
     };
 }
 
-async function confirmRemoval(title) {
+async function confirmRemoval(title, video) {
     const loader = await prepareHelpers('ui.action.modal');
     const createModal = await loader.get('ui.action.modal');
     const message = document.createElement('p');
@@ -99,12 +128,12 @@ async function confirmRemoval(title) {
     return new Promise((resolve, reject) => {
         let confirmed = false;
         const modal = createModal({
-            title: 'Delete saved image',
+            title: video ? 'Delete saved video' : 'Delete saved image',
             content: message, size: 'sm', className: 'quote-image-delete-confirmation',
             draggable: false, workspaceBridge: false,
             actions: [
                 { id: 'cancel', label: 'Cancel', autoFocus: true },
-                { id: 'delete', label: 'Delete image', variant: 'danger', onClick: () => { confirmed = true; } },
+                { id: 'delete', label: video ? 'Delete video' : 'Delete image', variant: 'danger', onClick: () => { confirmed = true; } },
             ],
             onClose() {
                 modal.destroy();
@@ -119,38 +148,54 @@ async function confirmRemoval(title) {
 }
 
 export function mountImagePicker(fieldset, library, kind, options = [], defaultImage = null, onSelect = null,
-    { selectedId = null, selectedOption = 0, allowMissingSelection = false, allowDeletion = true, loadFullImage = true } = {}) {
+    { selectedId = null, selectedOption = 0, allowMissingSelection = false, allowDeletion = true, loadFullImage = true, allowVideo = false } = {}) {
     const gallery = fieldset.querySelector('[data-image-options]');
     const picker = fieldset.querySelector('input[type=file]');
     const upload = fieldset.querySelector('[data-add-images]');
     const status = fieldset.querySelector('[data-image-status]');
     const tiles = new Map();
+    const imageAccept = picker.accept;
     let selected;
+    let selectedImage;
+    let selectedVideo;
+    let videoMode = false;
     let selection = 0;
 
-    function select(button, image, id = null, option = null) {
+    function showSelected(button) {
         selected?.setAttribute('aria-pressed', 'false');
         selected = button;
-        button.setAttribute('aria-pressed', 'true');
-        onSelect(image, id, option);
+        selected?.setAttribute('aria-pressed', 'true');
     }
 
-    async function choose(button, url, version, id, option) {
+    function select(button, media, id = null, option = null, video = false) {
+        if (video) selectedVideo = button;
+        else {
+            selectedImage = button;
+            if (videoMode) selectedVideo = undefined;
+        }
+        showSelected(button);
+        onSelect(media, id, option, video);
+    }
+
+    async function choose(button, url, version, id, option, video = false) {
         if (!url || !loadFullImage) {
             if (!library.signal.aborted) select(button, null, id, option);
             return;
         }
         try {
-            const image = await loadImage(url);
-            if (!library.signal.aborted && version === selection && gallery.contains(button)) select(button, image, id, option);
+            const media = video ? await loadVideo(url, library.signal) : await loadImage(url);
+            if (!library.signal.aborted && version === selection && gallery.contains(button)) select(button, media, id, option, video);
+            else if (video) releaseVideo(media);
         } catch {
-            if (!library.signal.aborted && version === selection) status.textContent = 'That image could not be opened.';
+            if (!library.signal.aborted && version === selection) status.textContent = video ? 'That video could not be opened.' : 'That image could not be opened.';
         }
     }
 
-    function addTile(title, preview, full, id, placeholder, option) {
+    function addTile(title, preview, full, id, placeholder, option, video = false) {
         const tile = document.createElement('div');
         tile.className = 'quote-image-tile';
+        tile.toggleAttribute('data-background-video', video);
+        tile.hidden = video && !videoMode;
         const thumbnail = document.createElement(onSelect ? 'button' : 'div');
         thumbnail.className = 'quote-image-thumbnail';
         thumbnail.title = title;
@@ -162,7 +207,7 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
             image.alt = onSelect ? '' : title;
             thumbnail.append(image);
         } else {
-            thumbnail.textContent = title;
+            thumbnail.textContent = video ? 'Video · ' + title : title;
         }
         if (onSelect) {
             thumbnail.type = 'button';
@@ -170,7 +215,7 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
             thumbnail.setAttribute('aria-pressed', 'false');
             thumbnail.addEventListener('click', () => {
                 status.textContent = '';
-                void choose(thumbnail, full, ++selection, id, option);
+                void choose(thumbnail, full, ++selection, id, option, video);
             });
         }
         if (placeholder) placeholder.replaceWith(tile);
@@ -188,17 +233,20 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
             remove.disabled = true;
             status.textContent = '';
             try {
-                if (!await confirmRemoval(title) || library.signal.aborted) return;
+                if (!await confirmRemoval(title, video) || library.signal.aborted) return;
                 await library.remove(id);
                 if (library.signal.aborted) return;
                 const neighbor = tile.nextElementSibling ?? tile.previousElementSibling;
                 tile.remove();
                 tiles.delete(id);
-                if (selected === thumbnail) select(defaultButtons[0], defaultImage, null, 0);
+                if (selectedVideo === thumbnail) selectedVideo = undefined;
+                if (selected === thumbnail || selectedImage === thumbnail) {
+                    select(defaultButtons[0], defaultImage, null, 0);
+                }
                 updateEmpty();
                 const focus = neighbor?.querySelector('button') ?? (upload.disabled ? fieldset : upload);
                 focus.focus({ preventScroll: true });
-                notifyImageChange('Image deleted.');
+                notifyImageChange(video ? 'Video deleted.' : 'Image deleted.');
             } catch (error) {
                 if (!library.signal.aborted) status.textContent = error.message;
             } finally {
@@ -212,7 +260,9 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
     function addAsset(asset, placeholder) {
         const id = String(asset.id);
         if (!tiles.has(id)) {
-            tiles.set(id, addTile(asset.name, imageUrl('file', { id, thumbnail: 1 }), imageUrl('file', { id }), id, placeholder));
+            const video = asset.kind === 'video';
+            const url = customerImageUrl(id);
+            tiles.set(id, addTile(asset.name, video ? null : imageUrl('file', { id, thumbnail: 1 }), url, id, placeholder, null, video));
         }
         return tiles.get(id);
     }
@@ -222,9 +272,10 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
     }
 
     const defaultButtons = options.map(([url, name], index) => addTile(name, url, url, undefined, undefined, index));
-    library.images.filter(asset => asset.kind === kind).forEach(asset => addAsset(asset));
+    library.images.filter(asset => asset.kind === kind || (allowVideo && asset.kind === 'video')).forEach(asset => addAsset(asset));
     selected = tiles.get(String(selectedId));
     if (!selected && (selectedId === null || !allowMissingSelection)) selected = defaultButtons[selectedOption];
+    selectedImage = selected;
     selected?.setAttribute('aria-pressed', 'true');
     updateEmpty();
     upload.disabled = library.storage.limitBytes === 0;
@@ -235,7 +286,7 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
         void uploadFiles(files);
     });
 
-    async function uploadFiles(files) {
+    async function uploadFiles(files, includeVideo = videoMode) {
         if (!files.length) return;
         upload.disabled = true;
         status.textContent = '';
@@ -256,10 +307,11 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
             for (const [index, file] of files.entries()) {
                 if (library.signal.aborted) return;
                 try {
-                    const { image, created } = await library.add(kind, file);
+                    const video = includeVideo && (/^video\//i.test(file.type) || /\.(mp4|webm)$/i.test(file.name));
+                    const { image, created } = await library.add(video ? 'video' : kind, file);
                     if (library.signal.aborted) return;
                     const thumbnail = addAsset(image, placeholders[index]);
-                    first ??= { thumbnail, id: image.id };
+                    first ??= { thumbnail, id: image.id, video };
                     if (created) uploaded += 1;
                 } catch (error) {
                     errors.push(`${file.name} — ${error.message}`);
@@ -268,13 +320,13 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
                 }
             }
             if (library.signal.aborted) return;
-            if (first && onSelect && version === selection) {
-                await choose(first.thumbnail, imageUrl('file', { id: first.id }), version, first.id);
+            if (first && onSelect && version === selection && (!first.video || videoMode)) {
+                await choose(first.thumbnail, customerImageUrl(first.id), version, first.id, null, first.video);
             }
             if (library.signal.aborted) return;
             if (errors.length) status.textContent = errors.join(' ');
             else if (!status.textContent) updateEmpty();
-            if (uploaded) notifyImageChange(uploaded === 1 ? 'Image uploaded.' : `${uploaded} images uploaded.`);
+            if (uploaded) notifyImageChange(includeVideo ? 'Backgrounds uploaded.' : uploaded === 1 ? 'Image uploaded.' : `${uploaded} images uploaded.`);
         } finally {
             placeholders.forEach(placeholder => placeholder.remove());
             gallery.removeAttribute('aria-busy');
@@ -282,7 +334,17 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
         }
     }
 
-    return { uploadFiles };
+    return {
+        uploadFiles,
+        setVideoMode(enabled) {
+            if (!allowVideo || enabled === videoMode) return;
+            videoMode = enabled;
+            selection++;
+            picker.accept = enabled ? imageAccept + ',video/mp4,video/webm,.mp4,.webm' : imageAccept;
+            for (const tile of gallery.querySelectorAll('[data-background-video]')) tile.hidden = !enabled;
+            showSelected(enabled && selectedVideo ? selectedVideo : selectedImage);
+        },
+    };
 }
 
 export async function openSavedImages() {

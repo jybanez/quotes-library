@@ -101,7 +101,7 @@ async function start() {
         if (collections && !find('[data-collection-create-upgrade]')) await mountCustomerCollections(collections, uiLoader, showError);
         const savedCards = find('[data-saved-quote-cards]');
         if (savedCards) {
-            const { mountSavedQuoteCards } = await import('./saved-quote-cards.js?v=card-type-toggles');
+            const { mountSavedQuoteCards } = await import('./saved-quote-cards.js?v=card-media');
             mountSavedQuoteCards(savedCards, uiLoader);
         }
         const notifications = find('[data-notification-timeline]');
@@ -113,7 +113,7 @@ async function start() {
                 const { mountStorageCheckout } = await import('./sandbox-storage.js?v=4');
                 mountStorageCheckout(buyStorage, { csrf, uiLoader });
             }
-            const { mountMediaStorage } = await import('./customer-media-storage.js?v=6');
+            const { mountMediaStorage } = await import('./customer-media-storage.js?v=card-media');
             await mountMediaStorage(mediaStorage, { request, uiLoader });
         }
         if (find('#key-create')) await startCustomerKeys({ request, uiLoader, showError });

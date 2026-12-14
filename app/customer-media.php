@@ -6,6 +6,7 @@ function customerMediaUsage(int $userId): array
     $usage = query("SELECT
         COALESCE(SUM(CASE WHEN kind = 'background' THEN byte_size END), 0) AS backgrounds,
         COALESCE(SUM(CASE WHEN kind = 'icon' THEN byte_size END), 0) AS icons,
+        COALESCE(SUM(CASE WHEN kind = 'video' THEN byte_size END), 0) AS videos,
         (SELECT COALESCE(SUM(byte_size), 0) FROM customer_music WHERE user_id = ?) AS music,
         (SELECT COALESCE(SUM(byte_size), 0) FROM customer_fonts WHERE user_id = ?) AS fonts
         FROM customer_images WHERE user_id = ?", [$userId, $userId, $userId])->fetch();
@@ -43,7 +44,7 @@ function customerMediaFiles(int $userId, array $params): array
     $search = input($params, 'search', 255);
     $sort = input($params, 'sort', 12) ?: 'name';
     $direction = input($params, 'direction', 4) ?: 'asc';
-    if (!in_array($kind, ['', 'background', 'icon', 'music', 'font'], true)
+    if (!in_array($kind, ['', 'background', 'icon', 'video', 'music', 'font'], true)
         || !in_array($sort, ['name', 'type', 'bytes'], true)
         || !in_array($direction, ['asc', 'desc'], true)) {
         throw new InputError('Invalid stored file filter.');
@@ -65,7 +66,7 @@ function customerMediaFiles(int $userId, array $params): array
         if (!is_array($cursor) || ($cursor['sort'] ?? null) !== $sort || ($cursor['direction'] ?? null) !== $direction
             || !isset($cursor['value'], $cursor['kind'], $cursor['id'])
             || ($sort === 'bytes' ? !is_int($cursor['value']) : !is_string($cursor['value']))
-            || !in_array($cursor['kind'], ['background', 'icon', 'music', 'font'], true)
+            || !in_array($cursor['kind'], ['background', 'icon', 'video', 'music', 'font'], true)
             || !is_string($cursor['id']) || !preg_match('/\A[1-9][0-9]{0,19}\z/D', $cursor['id'])) {
             throw new InputError('Invalid stored file cursor.');
         }
@@ -76,7 +77,7 @@ function customerMediaFiles(int $userId, array $params): array
     }
     $filter = $where ? 'WHERE ' . implode(' AND ', $where) : '';
     $files = query("SELECT id, kind, name, type, bytes FROM (
-        SELECT id, kind, name, CASE kind WHEN 'background' THEN 'Background' ELSE 'Brand icon' END AS type,
+        SELECT id, kind, name, CASE kind WHEN 'background' THEN 'Background' WHEN 'video' THEN 'Background video' ELSE 'Brand icon' END AS type,
             byte_size AS bytes FROM customer_images WHERE user_id = ?
         UNION ALL
         SELECT id, 'music' AS kind, CONCAT(name, '.mp3') AS name, 'Background music' AS type,

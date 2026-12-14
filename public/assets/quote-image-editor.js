@@ -2,14 +2,15 @@ import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgr
 import { prepareHelpers } from './helpers-ui.js?v=0.21.345-navbar';
 import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=card-types';
 import { previewQuoteCardPdf, printPixelsPerInch, quoteCardPdf } from './quote-card-pdf.js?v=card-types';
-import { recordQuoteCard } from './quote-card-video.js?v=1';
+import { recordQuoteCard } from './quote-card-video.js?v=stored-media';
 import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper345';
 import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper345';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
-import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary } from './customer-image-library.js?v=saved-cards-helper345';
-import { imageSourceButtons, mountDriveImagePicker } from './drive-image-picker.js?v=2';
+import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary, releaseVideo } from './customer-image-library.js?v=stored-video';
+import { imageSourceButtons, mountDriveImagePicker } from './drive-image-picker.js?v=card-media';
+import { accountMusicUrl, loadAccountMusic, uploadAccountTrack } from './fullscreen-music.js?v=card-media';
 
 let opening = false;
 const shareLabel = 'Share PNG';
@@ -39,27 +40,34 @@ function editorContent(createIcon, socialSizes) {
                     <span id="quote-card-type-heading">Card Type</span>
                 </div>
                 <div class="quote-card-type-options"></div>
+                <label data-video-duration hidden>Duration
+                    <select name="videoDuration" class="ui-input">
+                        <option value="5">5 seconds</option>
+                        <option value="10" selected>10 seconds</option>
+                        <option value="15">15 seconds</option>
+                    </select>
+                </label>
             </fieldset>
             <fieldset data-background-settings aria-labelledby="quote-image-background-heading">
                 <div class="quote-image-section-heading">
                     <span id="quote-image-background-heading">Background</span>
                 </div>
                 ${imagePickerFields('Upload')}
-                <div data-video-media hidden>
-                    <label>Video background (optional)
-                        <input class="ui-input" type="file" name="videoBackground" accept="video/*">
-                    </label>
-                    <label>Background music (optional)
-                        <input class="ui-input" type="file" name="videoMusic" accept="audio/*">
-                    </label>
-                    <button type="button" class="ui-button" data-clear-video hidden>Use image background</button>
-                    <button type="button" class="ui-button" data-clear-music hidden>Remove music</button>
-                    <p>Video files and music stay in this editor session. For a still background, choose an image above.</p>
-                    <p role="status" data-video-status></p>
-                </div>
+                <p data-video-background-help hidden>Choose a still image or an MP4 or WebM clip up to 32 MB. Clips loop silently.</p>
                 <label>Horizontal crop <input type="range" name="cropX" min="0" max="100" value="50"></label>
                 <label>Vertical crop <input type="range" name="cropY" min="0" max="100" value="50"></label>
                 <label>Background shade <input type="range" name="shade" min="0" max="85" value="59"></label>
+            </fieldset>
+            <fieldset data-video-music aria-labelledby="quote-card-music-heading" hidden>
+                <div class="quote-image-section-heading">
+                    <span id="quote-card-music-heading">Background Music / Audio</span>
+                </div>
+                <label>Saved track
+                    <select name="videoMusic" class="ui-input"><option value="">No music</option></select>
+                </label>
+                <input type="file" name="musicUpload" accept=".mp3,audio/mpeg" hidden>
+                <button type="button" class="ui-button" data-add-images>Upload</button>
+                <p role="status" data-image-status></p>
             </fieldset>
             <fieldset>
                 <legend>Size and layout</legend>
@@ -98,14 +106,8 @@ function editorContent(createIcon, socialSizes) {
                             <option value="1920x1080">Widescreen · 1920 × 1080</option>
                         </select>
                     </label>
-                    <label>Duration
-                        <select name="videoDuration" class="ui-input">
-                            <option value="5">5 seconds</option>
-                            <option value="10" selected>10 seconds</option>
-                            <option value="15">15 seconds</option>
-                        </select>
-                    </label>
                     <button type="button" class="ui-button" data-video-preview>Play preview</button>
+                    <p role="status" data-video-status></p>
                 </div>
                 <div data-print-layout hidden>
                     <label>Paper size
@@ -437,16 +439,11 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     let clip;
     let music;
     let musicPlayer;
-    let clipUrl;
-    let musicUrl;
-    let clipLoad;
     let playback;
     let drawCurrent;
     const outputLifetime = new AbortController();
     const videoStatus = form.querySelector('[data-video-status]');
     const videoPreview = form.querySelector('[data-video-preview]');
-    const clearVideo = form.querySelector('[data-clear-video]');
-    const clearMusic = form.querySelector('[data-clear-music]');
     const cardTypes = createToggleGroup(form.querySelector('.quote-card-type-options'), {
         name: 'Card Type',
         variant: 'segmented',
@@ -522,10 +519,9 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             saveButton.hidden = !image;
             saveButton.disabled = !ready;
         }
-        videoPreview.disabled = !ready || downloading || Boolean(clipLoad);
+        videoPreview.disabled = !ready || downloading;
         if (downloadButton) downloadButton.disabled = missing.size > 0 || (!ready && !pendingRender) || downloading;
         if (downloadButton) {
-            downloadButton.disabled ||= Boolean(clipLoad) && cardType() === 'video';
             const label = { image: 'Download', video: 'Download video', print: 'Preview PDF' }[cardType()];
             downloadButton.setAttribute('aria-label', label);
             downloadButton.title = label;
@@ -578,7 +574,13 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         const video = mode === 'video';
         const print = mode === 'print';
         form.querySelector('[data-image-size]').hidden = !image;
-        form.querySelector('[data-video-media]').hidden = !video;
+        form.querySelector('[data-video-duration]').hidden = !video;
+        form.querySelector('[data-video-background-help]').hidden = !video;
+        musicFields.hidden = !video;
+        backgroundSource.imagePicker.setVideoMode(video);
+        backgroundSource.upload.setAttribute('aria-label', video ? 'Upload background images or videos' : 'Upload background images');
+        backgroundSource.drive?.setAttribute('aria-label', video ? 'Import background images or videos from Google Drive' : 'Import background images from Google Drive');
+        if (video) void ensureMusic();
         form.querySelector('[data-video-layout]').hidden = !video;
         form.querySelector('[data-print-layout]').hidden = !print;
         const { size, customWidth, customHeight, align, position, cropX, cropY, shade, author, translator, source, details,
@@ -682,13 +684,20 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     const brandingSource = imageSourceButtons(brandingFields, createIcon, 'branding icons', {
         toolbarHost: brandingFields.querySelector('.quote-image-section-heading'),
     });
+    backgroundSource.driveKind = () => cardType() === 'video' ? 'background' : 'image';
     backgroundSource.imagePicker = mountImagePicker(backgroundFields, library, 'background',
-        [[quote.scene, 'Category scene']], categoryImage, (image, id) => {
-            background = image;
+        [[quote.scene, 'Category scene']], categoryImage, (media, id, option, video) => {
+            if (video || cardType() === 'video') releaseClip();
+            if (video) {
+                clip = media;
+                redraw();
+                return;
+            }
+            background = media;
             backgroundId = id;
             missing.delete('backgroundId');
             redraw();
-        }, { selectedId: backgroundId, allowMissingSelection: true });
+        }, { selectedId: backgroundId, allowMissingSelection: true, allowVideo: true });
     brandingSource.imagePicker = mountImagePicker(brandingFields, library, 'icon',
         [[quotationIcon, 'App icon'], [null, 'No icon']], appIcon, (image, id, option) => {
             brandIcon = image;
@@ -697,6 +706,69 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             missing.delete('iconId');
             redraw();
         }, { selectedId: iconId, selectedOption: iconMode === 'none' ? 1 : 0, allowMissingSelection: true });
+
+    const musicFields = form.querySelector('[data-video-music]');
+    const musicSource = imageSourceButtons(musicFields, createIcon, 'background music', {
+        toolbarHost: musicFields.querySelector('.quote-image-section-heading'),
+    });
+    const musicSelect = form.elements.videoMusic;
+    const musicUpload = form.elements.musicUpload;
+    let musicList;
+    let uploadingMusic = false;
+    musicSource.driveKind = () => 'music';
+    musicSource.upload.disabled = !library.storage.limitBytes;
+    musicSource.upload.addEventListener('click', () => musicUpload.click());
+
+    function setTracks(tracks, id = musicSelect.value) {
+        musicSelect.replaceChildren(new Option('No music', ''), ...tracks.map(track => new Option(track.name, track.id)));
+        musicSelect.value = tracks.some(track => String(track.id) === id) ? id : '';
+    }
+
+    function ensureMusic() {
+        musicList ??= loadAccountMusic(library.signal).then(({ tracks }) => {
+            if (!disposed && !uploadingMusic) setTracks(tracks);
+        }).catch(() => {
+            if (!disposed && !uploadingMusic) musicSource.status.textContent = 'Saved tracks could not be loaded. Reopen the editor to try again.';
+        });
+        return musicList;
+    }
+
+    function selectMusic() {
+        stopVideoPreview();
+        releaseMusic();
+        if (!musicSelect.value) return;
+        music = accountMusicUrl('file', { id: musicSelect.value });
+        musicPlayer = new Audio(music);
+        musicPlayer.loop = true;
+    }
+
+    musicSource.uploadFiles = async ([file]) => {
+        if (!file || uploadingMusic) return;
+        uploadingMusic = true;
+        musicSource.upload.disabled = true;
+        musicSelect.disabled = true;
+        musicSource.status.textContent = 'Saving music…';
+        try {
+            await ensureMusic();
+            const result = await uploadAccountTrack(file, { signal: library.signal });
+            if (disposed) return;
+            setTracks(result.tracks, result.trackId);
+            selectMusic();
+            musicSource.status.textContent = result.created ? 'Saved to your music library.' : 'Selected from your music library.';
+        } catch (error) {
+            if (!disposed) musicSource.status.textContent = error.message;
+        } finally {
+            uploadingMusic = false;
+            musicSource.upload.disabled = !library.storage.limitBytes;
+            musicSelect.disabled = false;
+        }
+    };
+    musicUpload.addEventListener('change', () => {
+        const files = [...musicUpload.files];
+        musicUpload.value = '';
+        void musicSource.uploadFiles(files);
+    });
+    musicSelect.addEventListener('change', selectMusic);
 
     function stopVideoPreview() {
         if (!playback) return;
@@ -708,86 +780,19 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     }
 
     function releaseClip() {
-        clipLoad?.abort();
-        clipLoad = undefined;
-        clip?.pause();
-        if (clipUrl) URL.revokeObjectURL(clipUrl);
-        clip = clipUrl = undefined;
-        clearVideo.hidden = true;
+        stopVideoPreview();
+        if (clip) releaseVideo(clip);
+        clip = undefined;
     }
 
     function releaseMusic() {
-        musicPlayer?.pause();
-        if (musicUrl) URL.revokeObjectURL(musicUrl);
-        music = musicPlayer = musicUrl = undefined;
-        clearMusic.hidden = true;
-    }
-
-    form.elements.videoBackground.addEventListener('change', async event => {
-        const file = event.target.files[0];
-        if (!file) return;
-        stopVideoPreview();
-        releaseClip();
-        const incoming = document.createElement('video');
-        incoming.muted = incoming.loop = incoming.playsInline = true;
-        incoming.preload = 'auto';
-        const url = URL.createObjectURL(file);
-        const load = new AbortController();
-        clipLoad = load;
-        videoStatus.textContent = 'Loading video background…';
-        syncExportButtons();
-        const signal = AbortSignal.any([load.signal, AbortSignal.timeout(15000)]);
-        try {
-            await new Promise((resolve, reject) => {
-                incoming.addEventListener('loadeddata', resolve, { once: true, signal });
-                incoming.addEventListener('error', reject, { once: true, signal });
-                signal.addEventListener('abort', reject, { once: true });
-                incoming.src = url;
-            });
-            if (clipLoad !== load) return;
-            clip = incoming;
-            clipUrl = url;
-            clearVideo.hidden = false;
-            videoStatus.textContent = 'Video background ready. The clip loops without its original audio.';
-        } catch {
-            if (clipLoad !== load) return;
-            event.target.value = '';
-            videoStatus.textContent = 'This video could not be loaded. Try an MP4 or WebM clip.';
-        } finally {
-            load.abort();
-            if (clipUrl !== url) URL.revokeObjectURL(url);
-            if (clipLoad === load) {
-                clipLoad = undefined;
-                redraw();
-            }
+        if (musicPlayer) {
+            musicPlayer.pause();
+            musicPlayer.removeAttribute('src');
+            musicPlayer.load();
         }
-    });
-
-    form.elements.videoMusic.addEventListener('change', event => {
-        const file = event.target.files[0];
-        if (!file) return;
-        stopVideoPreview();
-        releaseMusic();
-        music = file;
-        musicUrl = URL.createObjectURL(file);
-        musicPlayer = new Audio(musicUrl);
-        musicPlayer.loop = true;
-        clearMusic.hidden = false;
-        videoStatus.textContent = 'Music selected.';
-    });
-    clearVideo.addEventListener('click', () => {
-        stopVideoPreview();
-        releaseClip();
-        form.elements.videoBackground.value = '';
-        videoStatus.textContent = 'Using the selected background image.';
-        redraw();
-    });
-    clearMusic.addEventListener('click', () => {
-        stopVideoPreview();
-        releaseMusic();
-        form.elements.videoMusic.value = '';
-        videoStatus.textContent = 'Music removed.';
-    });
+        music = musicPlayer = undefined;
+    }
 
     videoPreview.addEventListener('click', async () => {
         if (playback) {
@@ -823,7 +828,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     shell.className = 'quote-image-editor-shell';
     shell.append(content);
     mountDriveImagePicker(shell, content, library, quote.driveImageImport === true,
-        [backgroundSource, brandingSource], 'Back to quote card');
+        [backgroundSource, brandingSource, musicSource], 'Back to quote card');
     function selectSavedFont(saved) {
         if (disposed) return;
         appendFont(saved);
@@ -919,7 +924,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             }
         },
         async download() {
-            if (missing.size || (!ready && !pendingRender) || downloading || (clipLoad && cardType() === 'video')) return;
+            if (missing.size || (!ready && !pendingRender) || downloading) return;
             downloading = true;
             form.inert = true;
             stopVideoPreview();

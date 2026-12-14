@@ -53,13 +53,15 @@ export function mountDriveImagePicker(content, gallery, library, enabled, source
         source.drive.focus({ preventScroll: true });
     }
 
-    function prepare() {
-        if (attempt) return attempt;
+    function prepare(kind = 'image') {
+        if (attempt?.kind === kind) return attempt;
+        attempt?.close();
         const id = crypto.randomUUID();
-        const channel = new BroadcastChannel('quotes-drive-image-' + id);
+        const music = kind === 'music';
+        const channel = new BroadcastChannel((music ? 'quotes-drive-music-' : 'quotes-drive-image-') + id);
         const frame = el('iframe', null, 'image-drive-frame');
-        frame.title = 'Google Drive image picker';
-        const current = { frame, ready: false, close, begin };
+        frame.title = 'Google Drive media picker';
+        const current = { frame, kind, ready: false, close, begin };
         attempt = current;
         let deadline;
 
@@ -105,19 +107,19 @@ export function mountDriveImagePicker(content, gallery, library, enabled, source
             if (data?.type === 'selected' && !chooser.hidden) {
                 showGallery(source);
                 const filename = typeof data.name === 'string' ? data.name.trim().slice(0, 255) : '';
-                source.status.textContent = filename ? 'Downloading ' + filename + ' from Google Drive…' : 'Downloading image from Google Drive…';
+                source.status.textContent = filename ? 'Downloading ' + filename + ' from Google Drive…' : 'Downloading from Google Drive…';
                 return;
             }
-            if (data?.type !== 'save-image' || !chooser.hidden || !(data.file instanceof File)) return;
+            if (data?.type !== (music ? 'save-mp3' : 'save-image') || !chooser.hidden || !(data.file instanceof File)) return;
             close();
             try {
-                await source.imagePicker.uploadFiles([data.file]);
+                await (source.uploadFiles ?? source.imagePicker.uploadFiles)([data.file], kind === 'background');
             } finally {
                 active = undefined;
                 if (!library.signal.aborted) source.drive.removeAttribute('aria-disabled');
             }
         });
-        frame.src = '/drive-music-import/?kind=image#' + id;
+        frame.src = '/drive-music-import/?kind=' + kind + '#' + id;
         chooser.append(frame);
         return current;
     }
@@ -141,7 +143,7 @@ export function mountDriveImagePicker(content, gallery, library, enabled, source
         source.drive = drive;
         drive.addEventListener('click', () => {
             if (active || source.upload.disabled) return;
-            const current = prepare();
+            const current = prepare(source.driveKind?.() ?? 'image');
             active = source;
             source.upload.disabled = true;
             drive.setAttribute('aria-disabled', 'true');

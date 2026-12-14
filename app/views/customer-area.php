@@ -51,7 +51,7 @@ $unread = (int) $customerCounts['unread'];
                 <?php endif ?>
                 <button type="button" class="ui-button ui-button-borderless customer-media-filter" data-media-filter="" aria-pressed="true">All files</button>
                 <dl>
-                    <?php foreach (['backgrounds' => ['Background Images', 'background'], 'icons' => ['Brand icons', 'icon'],
+                    <?php foreach (['backgrounds' => ['Background Images', 'background'], 'videos' => ['Background videos', 'video'], 'icons' => ['Brand icons', 'icon'],
                         'music' => ['Background music', 'music'], 'fonts' => ['Quote Card fonts', 'font']] as $key => [$label, $kind]): ?>
                         <dt><button type="button" class="ui-button ui-button-borderless customer-media-filter"
                             data-media-filter="<?= e($kind) ?>" aria-pressed="false"><?= e($label) ?></button></dt>
