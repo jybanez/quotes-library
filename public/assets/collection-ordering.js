@@ -1,6 +1,8 @@
 export function bindCollectionOrdering(saved, moveRow, {
     scroller = saved.closest('.customer-content'),
     rowAttribute = 'data-saved-quote',
+    gripSelector = '[data-collection-grip]',
+    previewClass = 'customer-collection-drag-preview',
     previewRoot = saved.ownerDocument.body,
 } = {}) {
     let drag;
@@ -18,7 +20,7 @@ export function bindCollectionOrdering(saved, moveRow, {
         const bounds = drag.row.getBoundingClientRect();
         const preview = drag.row.cloneNode(true);
         preview.removeAttribute(rowAttribute);
-        preview.classList.add('customer-collection-drag-preview');
+        preview.classList.add(previewClass);
         preview.inert = true;
         preview.setAttribute('aria-hidden', 'true');
         preview.style.width = bounds.width + 'px';
@@ -38,6 +40,7 @@ export function bindCollectionOrdering(saved, moveRow, {
         }
         const rows = Array.from(drag.list.children);
         const target = rows.find(row => drag.y < row.getBoundingClientRect().bottom) ?? rows.at(-1);
+        if (!target) return markTarget(null);
         const rect = target.getBoundingClientRect();
         markTarget(target !== drag.row ? target : null, drag.y < (rect.top + rect.bottom) / 2 ? 'before' : 'after');
     }
@@ -70,7 +73,7 @@ export function bindCollectionOrdering(saved, moveRow, {
     }
 
     saved.addEventListener('pointerdown', event => {
-        const grip = event.target.closest('[data-collection-grip]');
+        const grip = event.target.closest(gripSelector);
         if (!grip || grip.disabled || !event.isPrimary || event.button !== 0 || drag) return;
         suppressClick = undefined;
         if (saved.hasAttribute('aria-busy')) return;
@@ -100,14 +103,14 @@ export function bindCollectionOrdering(saved, moveRow, {
         });
     }
     saved.addEventListener('click', event => {
-        if (event.detail && event.target.closest('[data-collection-grip]') === suppressClick) {
+        if (event.detail && event.target.closest(gripSelector) === suppressClick) {
             event.preventDefault();
             event.stopPropagation();
             suppressClick = undefined;
         }
     }, true);
     saved.addEventListener('keydown', event => {
-        const grip = event.target.closest('[data-collection-grip]');
+        const grip = event.target.closest(gripSelector);
         if (!grip) return;
         if (drag) {
             if (event.key === 'Escape') {

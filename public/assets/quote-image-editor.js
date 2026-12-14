@@ -1,8 +1,9 @@
+import { bindCollectionOrdering } from './collection-ordering.js?v=audio-track-cards';
 import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgrade.js?v=saved-cards';
 import { prepareHelpers } from './helpers-ui.js?v=0.21.345-navbar';
 import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=video-timeline';
 import { previewQuoteCardPdf, printPixelsPerInch, quoteCardPdf } from './quote-card-pdf.js?v=card-types';
-import { clipTime, prepareQuoteCardPlayback, recordQuoteCard } from './quote-card-video.js?v=video-timeline';
+import { clipTime, loadMediaDuration, prepareQuoteCardPlayback, recordQuoteCard } from './quote-card-video.js?v=auto-duration';
 import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper345';
 import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper345';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
@@ -41,12 +42,14 @@ function editorContent(createIcon, socialSizes) {
                 </div>
                 <div class="quote-card-type-options"></div>
                 <label data-video-duration hidden>Duration
-                    <select name="videoDuration" class="ui-input">
+                    <select name="videoDuration" class="ui-input" aria-describedby="quote-card-auto-duration">
+                        <option value="auto">Auto</option>
                         <option value="5">5 seconds</option>
                         <option value="10" selected>10 seconds</option>
                         <option value="15">15 seconds</option>
                     </select>
                 </label>
+                <p id="quote-card-auto-duration" role="status" hidden></p>
             </fieldset>
             <fieldset data-background-settings aria-labelledby="quote-image-background-heading">
                 <div class="quote-image-section-heading">
@@ -73,13 +76,15 @@ function editorContent(createIcon, socialSizes) {
             </fieldset>
             <fieldset data-video-music aria-labelledby="quote-card-music-heading" hidden>
                 <div class="quote-image-section-heading">
-                    <span id="quote-card-music-heading">Background Music / Audio</span>
-                </div>
-                <div class="quote-card-audio-add">
-                    <label>Saved track <select name="videoMusic" class="ui-input"><option value="">Choose a track</option></select></label>
-                    <button type="button" class="ui-button" data-add-track disabled>Add track</button>
+                    <span id="quote-card-music-heading">Audio</span>
                 </div>
                 <div data-audio-tracks></div>
+                <p id="quote-card-audio-order-help" class="quote-card-audio-assistive">Drag to reorder, or press Up or Down on a focused grip.</p>
+                <p class="quote-card-audio-assistive" role="status" data-audio-order-status></p>
+                <div class="quote-card-audio-add">
+                    <select name="videoMusic" class="ui-input" aria-label="Choose track"><option value="">Choose track</option></select>
+                    <button type="button" class="ui-button" data-add-track disabled>Add track</button>
+                </div>
                 <input type="file" name="musicUpload" accept=".mp3,audio/mpeg" multiple hidden>
                 <button type="button" class="ui-button" data-add-images>Upload</button>
                 <p role="status" data-image-status></p>
@@ -470,7 +475,13 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     const restart = transport.querySelector('[data-video-restart]');
     const seek = transport.querySelector('[data-video-seek]');
     const time = transport.querySelector('[data-video-time]');
-    const duration = () => Number(form.elements.videoDuration.value);
+    const durationField = form.elements.videoDuration;
+    const durationStatus = form.querySelector('#quote-card-auto-duration');
+    const mediaDurations = new Map();
+    let autoDuration = 10;
+    let autoDurationState = 'ready';
+    const duration = () => durationField.value === 'auto' ? autoDuration : Number(durationField.value);
+    const waitingForDuration = () => cardType() === 'video' && durationField.value === 'auto' && autoDurationState !== 'ready';
     const cardTypes = createToggleGroup(form.querySelector('.quote-card-type-options'), {
         name: 'Card Type',
         variant: 'segmented',
@@ -546,8 +557,8 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             saveButton.hidden = !image;
             saveButton.disabled = !ready;
         }
-        videoPreview.disabled = restart.disabled = seek.disabled = !ready || downloading;
-        if (downloadButton) downloadButton.disabled = missing.size > 0 || (!ready && !pendingRender) || downloading;
+        videoPreview.disabled = restart.disabled = seek.disabled = !ready || downloading || waitingForDuration();
+        if (downloadButton) downloadButton.disabled = missing.size > 0 || (!ready && !pendingRender) || downloading || waitingForDuration();
         if (downloadButton) {
             const label = { image: 'Download', video: 'Download video', print: 'Preview PDF' }[cardType()];
             downloadButton.setAttribute('aria-label', label);
@@ -606,11 +617,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         musicFields.hidden = !video;
         transport.hidden = !video;
         content.querySelector('.quote-image-preview').setAttribute('aria-label', video ? 'Video preview' : 'Image preview');
-        updateTimeline(timelinePosition);
-        for (const track of audioTracks) {
-            track.start.max = duration();
-            track.start.value = Math.min(track.start.valueAsNumber || 0, duration());
-        }
+        syncDuration();
         if (video) void ensureMusic();
         form.querySelector('[data-video-layout]').hidden = !video;
         form.querySelector('[data-print-layout]').hidden = !print;
@@ -743,7 +750,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             clip.addEventListener('seeked', () => {
                 if (!playback && cardType() === 'video') drawCurrent?.(canvas);
             }, { signal: outputLifetime.signal });
-            clip.currentTime = clipTime(clip, timelinePosition);
+            clip.currentTime = clipTime(clip, timelinePosition, clipDuration());
         }
         redraw();
     });
@@ -780,10 +787,44 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
 
     const trackList = musicFields.querySelector('[data-audio-tracks]');
     const addTrackButton = musicFields.querySelector('[data-add-track]');
+    const audioOrderStatus = musicFields.querySelector('[data-audio-order-status]');
+    const cancelAudioReorder = bindCollectionOrdering(trackList, moveTrack, {
+        scroller: form,
+        rowAttribute: 'data-audio-track',
+        gripSelector: '[data-audio-grip]',
+        previewClass: 'quote-card-audio-drag-preview',
+    });
+
+    function updateTrackGrips() {
+        audioTracks.forEach(({ grip }, index) => {
+            grip.disabled = audioTracks.length < 2;
+            grip.toggleAttribute('data-can-move-up', index > 0);
+            grip.toggleAttribute('data-can-move-down', index < audioTracks.length - 1);
+        });
+    }
+
+    function moveTrack(grip, placement, target) {
+        const index = audioTracks.findIndex(track => track.grip === grip);
+        if (index < 0) return;
+        const track = audioTracks[index];
+        if (placement === 'up') track.row.previousElementSibling?.before(track.row);
+        else if (placement === 'down') track.row.nextElementSibling?.after(track.row);
+        else if (placement === 'before') target.before(track.row);
+        else target.after(track.row);
+
+        const next = Array.from(trackList.children).indexOf(track.row);
+        if (next === index) return;
+        audioTracks.splice(index, 1);
+        audioTracks.splice(next, 0, track);
+        updateTrackGrips();
+        grip.focus({ preventScroll: true });
+        audioOrderStatus.textContent = track.name + ' moved to position ' + (next + 1) + ' of ' + audioTracks.length + '.';
+    }
+
 
     function setTracks(tracks) {
         const selected = musicSelect.value;
-        musicSelect.replaceChildren(new Option('Choose a track', ''), ...tracks.map(track => new Option(track.name, track.id)));
+        musicSelect.replaceChildren(new Option('Choose track', ''), ...tracks.map(track => new Option(track.name, track.id)));
         musicSelect.value = tracks.some(track => String(track.id) === selected) ? selected : '';
         addTrackButton.disabled = !musicSelect.value || uploadingMusic;
     }
@@ -799,34 +840,49 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
 
     function addTrack(id, name) {
         stopVideoPreview();
-        const row = document.createElement('fieldset');
+        const row = document.createElement('div');
         row.className = 'quote-card-audio-track';
-        row.innerHTML = '<legend></legend>'
+        row.setAttribute('data-audio-track', '');
+        row.setAttribute('role', 'group');
+        row.setAttribute('aria-label', name);
+        row.innerHTML = '<div class="quote-card-audio-name"></div>'
+            + '<div class="quote-card-audio-controls">'
+            + '<button class="ui-button" type="button" data-audio-grip aria-describedby="quote-card-audio-order-help"></button>'
+            + '<label>Start at <input class="ui-input" aria-label="Start at (seconds)" type="number" min="0" step="0.1" value="0"></label>'
             + '<label>Volume <input type="range" min="0" max="100" value="100" aria-valuetext="100%"></label>'
-            + '<label>Start at (seconds) <input class="ui-input" type="number" min="0" step="0.1" value="0"></label>'
-            + '<button class="ui-button" type="button">Remove</button>';
-        row.querySelector('legend').textContent = name;
-        const [volume, start] = row.querySelectorAll('input');
-        const remove = row.querySelector('button');
-        const track = { url: accountMusicUrl('file', { id }), volume, start };
-        start.max = duration();
+            + '<button class="ui-button" type="button" data-audio-remove></button></div>';
+        row.querySelector('.quote-card-audio-name').textContent = name;
+        const [start, volume] = row.querySelectorAll('input');
+        const grip = row.querySelector('[data-audio-grip]');
+        const remove = row.querySelector('[data-audio-remove]');
+        grip.setAttribute('aria-label', 'Reorder ' + name);
+        grip.title = 'Reorder track';
+        remove.title = 'Remove track';
+        remove.append(createIcon('actions.close', { size: 16, decorative: true }));
+        const track = { row, grip, name, url: accountMusicUrl('file', { id }), volume, start };
         remove.setAttribute('aria-label', 'Remove ' + name);
         remove.addEventListener('click', () => {
             stopVideoPreview();
             audioTracks.splice(audioTracks.indexOf(track), 1);
             if (!audioTracks.some(item => item.url === track.url)) audioBuffers.delete(track.url);
             row.remove();
+            updateTrackGrips();
+            syncDuration();
             musicSelect.focus();
         });
         row.addEventListener('input', () => {
             volume.setAttribute('aria-valuetext', volume.value + '%');
             stopVideoPreview();
+            syncDuration();
         });
         start.addEventListener('change', () => {
-            start.value = Math.max(0, Math.min(start.valueAsNumber || 0, duration()));
+            start.value = startAt({ start });
+            syncDuration();
         });
         audioTracks.push(track);
         trackList.append(row);
+        updateTrackGrips();
+        syncDuration();
     }
 
     musicSource.uploadFiles = async files => {
@@ -873,15 +929,66 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         musicSelect.focus();
     });
 
+    function startAt(track) {
+        return Math.max(0, track.start.valueAsNumber || 0);
+    }
+
+    function clipDuration() {
+        if (!clip) return 0;
+        return Number.isFinite(clip.duration) && clip.duration > 0
+            ? clip.duration : mediaDurations.get(clip.src)?.seconds;
+    }
+
+    function readDuration(url, video = false) {
+        if (!mediaDurations.has(url)) {
+            const entry = {};
+            mediaDurations.set(url, entry);
+            void loadMediaDuration(url, outputLifetime.signal, video).then(seconds => {
+                entry.seconds = seconds;
+            }, () => {
+                entry.seconds = null;
+            }).then(() => {
+                if (!outputLifetime.signal.aborted) syncDuration();
+            });
+        }
+        return mediaDurations.get(url).seconds;
+    }
+
+    function syncDuration() {
+        const auto = cardType() === 'video' && durationField.value === 'auto';
+        durationStatus.hidden = !auto;
+        if (auto) {
+            const lengths = audioTracks.map(track => {
+                const seconds = readDuration(track.url);
+                return typeof seconds === 'number' ? startAt(track) + seconds : seconds;
+            });
+            if (clip) lengths.push(clipDuration() ?? readDuration(clip.src, true));
+            if (lengths.includes(null)) {
+                autoDurationState = 'error';
+                durationStatus.textContent = 'Could not read a media duration. Remove that file or choose a fixed duration.';
+            } else if (lengths.includes(undefined)) {
+                autoDurationState = 'loading';
+                durationStatus.textContent = 'Reading media duration…';
+            } else {
+                autoDurationState = 'ready';
+                autoDuration = lengths.length ? Math.max(...lengths) : 10;
+                durationStatus.textContent = Number(autoDuration.toFixed(2)) + ' seconds';
+            }
+        }
+        updateTimeline(timelinePosition);
+        syncExportButtons();
+    }
+
     function playbackOptions() {
         const length = duration();
         return {
             clip,
+            clipDuration: clipDuration(),
             clipVolume: clipVolume.valueAsNumber / 100,
             buffers: audioBuffers,
-            tracks: audioTracks.map(({ url, volume, start }) => ({
-                url, volume: volume.valueAsNumber / 100,
-                startAt: Math.max(0, Math.min(start.valueAsNumber || 0, length)),
+            tracks: audioTracks.map(track => ({
+                url: track.url, volume: track.volume.valueAsNumber / 100,
+                startAt: startAt(track),
             })).filter(track => track.startAt < length),
         };
     }
@@ -889,17 +996,20 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     function updateTimeline(seconds) {
         const length = duration();
         timelinePosition = Math.min(length, Math.max(0, seconds));
-        const format = value => '0:' + String(Math.floor(value)).padStart(2, '0');
+        const format = value => {
+            const seconds = Math.floor(value);
+            return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+        };
         seek.max = length;
         seek.value = timelinePosition;
-        seek.setAttribute('aria-valuetext', timelinePosition.toFixed(1) + ' of ' + length + ' seconds');
+        seek.setAttribute('aria-valuetext', timelinePosition.toFixed(1) + ' of ' + length.toFixed(1) + ' seconds');
         time.textContent = format(timelinePosition) + ' / ' + format(length);
     }
 
     function seekPreview(seconds) {
         updateTimeline(seconds);
         if (clip && cardType() === 'video') {
-            const next = clipTime(clip, timelinePosition);
+            const next = clipTime(clip, timelinePosition, clipDuration());
             if (Math.abs(clip.currentTime - next) > 0.001) {
                 clip.currentTime = next;
                 return;
@@ -926,7 +1036,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     }
 
     async function playVideoPreview() {
-        if (!ready || downloading || playback) return;
+        if (!ready || downloading || playback || waitingForDuration()) return;
         if (timelinePosition >= duration()) seekPreview(0);
         const run = playback = { controller: new AbortController(), position: timelinePosition };
         videoPreview.textContent = 'Pause';
@@ -1076,7 +1186,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             }
         },
         async download() {
-            if (missing.size || (!ready && !pendingRender) || downloading) return;
+            if (missing.size || (!ready && !pendingRender) || downloading || waitingForDuration()) return;
             downloading = true;
             form.inert = true;
             stopVideoPreview();
@@ -1173,6 +1283,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             outputLifetime.abort();
             stopVideoPreview();
             releaseClip();
+            cancelAudioReorder();
             audioBuffers.clear();
             fonts.destroy();
             disposed = true;

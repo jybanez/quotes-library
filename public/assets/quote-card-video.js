@@ -1,10 +1,52 @@
 import { releaseVideo } from './customer-image-library.js?v=video-section';
 
-export function clipTime(clip, position) {
-    return Number.isFinite(clip.duration) && clip.duration > 0 ? position % clip.duration : 0;
+export function clipTime(clip, position, duration = clip.duration) {
+    return Number.isFinite(duration) && duration > 0 ? position % duration : 0;
 }
 
-export async function prepareQuoteCardPlayback({ clip, clipVolume, tracks, buffers, signal, exportAudio = false }) {
+export async function loadMediaDuration(url, signal, video) {
+    const media = document.createElement(video ? 'video' : 'audio');
+    media.preload = 'metadata';
+    const done = new AbortController();
+    const wait = AbortSignal.any([signal, done.signal, AbortSignal.timeout(20000)]);
+    const valid = value => Number.isFinite(value) && value > 0;
+    try {
+        return await new Promise((resolve, reject) => {
+            wait.throwIfAborted();
+            const checkDuration = () => {
+                if (valid(media.duration)) resolve(media.duration);
+            };
+            media.addEventListener('durationchange', checkDuration, { signal: wait });
+            media.addEventListener('loadedmetadata', () => {
+                if (valid(media.duration)) {
+                    resolve(media.duration);
+                    return;
+                }
+                // Some WebM files omit duration. Seeking past the last frame lets the browser find it.
+                const endProbe = Number.MAX_SAFE_INTEGER;
+                media.addEventListener('seeked', () => {
+                    if (valid(media.duration)) resolve(media.duration);
+                    else if (valid(media.currentTime) && media.currentTime < endProbe) resolve(media.currentTime);
+                    else reject(new Error('The media duration is unavailable.'));
+                }, { once: true, signal: wait });
+                try {
+                    media.currentTime = endProbe;
+                } catch (error) {
+                    reject(error);
+                }
+            }, { once: true, signal: wait });
+            media.addEventListener('error', reject, { once: true, signal: wait });
+            wait.addEventListener('abort', () => reject(wait.reason), { once: true });
+            media.src = url;
+        });
+    } finally {
+        done.abort();
+        media.removeAttribute('src');
+        media.load();
+    }
+}
+
+export async function prepareQuoteCardPlayback({ clip, clipDuration, clipVolume, tracks, buffers, signal, exportAudio = false }) {
     const audible = tracks.filter(track => track.volume > 0);
     const clipAudio = Boolean(clip && clipVolume > 0);
     const context = clipAudio || audible.length ? new AudioContext() : null;
@@ -55,7 +97,7 @@ export async function prepareQuoteCardPlayback({ clip, clipVolume, tracks, buffe
             async start(position, beforeStart) {
                 signal.throwIfAborted();
                 if (video) {
-                    video.currentTime = clipTime(clip, position);
+                    video.currentTime = clipTime(clip, position, clipDuration);
                     await video.play();
                 }
                 signal.throwIfAborted();
