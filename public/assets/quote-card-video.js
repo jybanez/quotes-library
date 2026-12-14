@@ -46,6 +46,20 @@ export async function loadMediaDuration(url, signal, video) {
     }
 }
 
+export function decodeQuoteCardTracks(context, tracks, buffers, signal) {
+    return Promise.all(tracks.map(async track => {
+        let buffer = buffers.get(track.url);
+        if (!buffer) {
+            const response = await fetch(track.url, { signal });
+            if (!response.ok) throw new Error('A selected audio track could not be loaded.');
+            buffer = await context.decodeAudioData(await response.arrayBuffer());
+            signal.throwIfAborted();
+            buffers.set(track.url, buffer);
+        }
+        return { ...track, buffer };
+    }));
+}
+
 export async function prepareQuoteCardPlayback({ clip, clipDuration, clipVolume, tracks, buffers, signal, exportAudio = false }) {
     const audible = tracks.filter(track => track.volume > 0);
     const clipAudio = Boolean(clip && clipVolume > 0);
@@ -80,17 +94,7 @@ export async function prepareQuoteCardPlayback({ clip, clipDuration, clipVolume,
                 context.createMediaElementSource(video).connect(clipGain).connect(output);
             }
         }
-        const decoded = await Promise.all(audible.map(async track => {
-            let buffer = buffers.get(track.url);
-            if (!buffer) {
-                const response = await fetch(track.url, { signal });
-                if (!response.ok) throw new Error('A selected audio track could not be loaded.');
-                buffer = await context.decodeAudioData(await response.arrayBuffer());
-                signal.throwIfAborted();
-                buffers.set(track.url, buffer);
-            }
-            return { ...track, buffer };
-        }));
+        const decoded = await decodeQuoteCardTracks(context, audible, buffers, signal);
         signal.throwIfAborted();
         return {
             video, audioStream: destination?.stream, elapsed: () => Math.max(0, now() - started), close,
@@ -126,6 +130,49 @@ export async function prepareQuoteCardPlayback({ clip, clipDuration, clipVolume,
         close();
         throw error;
     }
+}
+
+async function validateQuoteCardVideo(file, canvas, signal) {
+    const url = URL.createObjectURL(file);
+    try {
+        const video = document.createElement('video');
+        const validation = AbortSignal.any([signal, AbortSignal.timeout(8000)]);
+        await new Promise((resolve, reject) => {
+            validation.throwIfAborted();
+            video.addEventListener('loadedmetadata', resolve, { once: true, signal: validation });
+            video.addEventListener('error', reject, { once: true, signal: validation });
+            validation.addEventListener('abort', reject, { once: true, signal: validation });
+            video.src = url;
+        });
+        if (video.videoWidth !== canvas.width || video.videoHeight !== canvas.height) {
+            throw new Error('The encoded video did not contain a full-size video track.');
+        }
+        return file;
+    } catch (error) {
+        signal.throwIfAborted();
+        throw new Error('The browser couldn’t create a playable video.', { cause: error });
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+}
+
+export async function exportQuoteCard(canvas, draw, options) {
+    const { clip, tracks, signal, onProgress } = options;
+    if (!clip && tracks.length && typeof OfflineAudioContext === 'function'
+        && typeof VideoEncoder === 'function' && typeof AudioEncoder === 'function') {
+        try {
+            draw();
+            const { renderStillQuoteCard } = await import('./quote-card-offline-video.js?v=1');
+            const file = await renderStillQuoteCard(canvas, options);
+            if (file) return await validateQuoteCardVideo(file, canvas, signal);
+        } catch (error) {
+            signal.throwIfAborted();
+            console.warn('Offline Quote Card export could not finish. Falling back to recording.', error);
+        }
+    }
+    signal.throwIfAborted();
+    onProgress?.('Recording video… Keep this tab open.');
+    return recordQuoteCard(canvas, draw, options);
 }
 
 export async function recordQuoteCard(canvas, draw, { duration, quoteId, signal, ...options }) {
@@ -177,27 +224,7 @@ export async function recordQuoteCard(canvas, draw, { duration, quoteId, signal,
             void recording.catch(() => {});
         });
         const file = await recording;
-        const url = URL.createObjectURL(file);
-        try {
-            const video = document.createElement('video');
-            const validation = AbortSignal.any([signal, AbortSignal.timeout(8000)]);
-            await new Promise((resolve, reject) => {
-                validation.throwIfAborted();
-                video.addEventListener('loadedmetadata', resolve, { once: true, signal: validation });
-                video.addEventListener('error', reject, { once: true, signal: validation });
-                validation.addEventListener('abort', reject, { once: true, signal: validation });
-                video.src = url;
-            });
-            if (video.videoWidth !== canvas.width || video.videoHeight !== canvas.height) {
-                throw new Error('The encoded video did not contain a full-size video track.');
-            }
-            return file;
-        } catch (error) {
-            signal.throwIfAborted();
-            throw new Error('The browser couldn’t create a playable video.', { cause: error });
-        } finally {
-            URL.revokeObjectURL(url);
-        }
+        return await validateQuoteCardVideo(file, canvas, signal);
     } finally {
         clearInterval(frame);
         if (cancel) signal.removeEventListener('abort', cancel);
