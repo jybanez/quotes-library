@@ -26,7 +26,7 @@ export function mountQuoteImageIcon(root) {
     if (trigger) trigger.hidden = false;
 }
 
-function editorContent(createIcon) {
+function editorContent(createIcon, socialSizes) {
     const content = document.createElement('div');
     content.className = 'quote-image-editor';
     content.innerHTML = `
@@ -45,7 +45,7 @@ function editorContent(createIcon) {
                 <legend>Size and layout</legend>
                 <label>Image size
                     <select name="size" class="ui-input">
-                        <optgroup label="Social media">
+                        <optgroup label="General sizes">
                             <option value="1080x1350" selected>Feed portrait · 1080 × 1350</option>
                             <option value="1080x1080">Feed square · 1080 × 1080</option>
                             <option value="1080x1440">Tall feed photo · 1080 × 1440</option>
@@ -180,6 +180,18 @@ function editorContent(createIcon) {
             <p class="quote-image-error" role="status" data-render-status></p>
         </section>`;
     content.querySelector('.quote-image-zoom-toggle').append(createIcon('actions.search', { size: 17, decorative: true }));
+    const size = content.querySelector('select[name="size"]');
+    const customSize = size.querySelector('option[value="custom"]');
+    for (const [platform, presets] of Object.entries(socialSizes)) {
+        const group = document.createElement('optgroup');
+        group.label = platform;
+        for (const [key, [use, dimensions]] of Object.entries(presets)) {
+            const option = new Option(`${platform} ${use} · ${dimensions.replace('x', ' × ')}`, key);
+            option.dataset.dimensions = dimensions;
+            group.append(option);
+        }
+        size.insertBefore(group, customSize);
+    }
     return content;
 }
 
@@ -301,7 +313,7 @@ function bindPreview(content, canvas) {
 }
 
 function createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal, { card, restored, onSaved }) {
-    const content = editorContent(createIcon);
+    const content = editorContent(createIcon, quote.socialSizes);
     const canvas = content.querySelector('canvas');
     const form = content.querySelector('form');
     const missingStatus = content.querySelector('[data-card-missing-media]');
@@ -468,7 +480,8 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             showStatus();
             return;
         }
-        const [width, height] = custom ? [customWidth.valueAsNumber, customHeight.valueAsNumber] : size.value.split('x').map(Number);
+        const dimensions = size.selectedOptions[0]?.dataset.dimensions ?? size.value;
+        const [width, height] = custom ? [customWidth.valueAsNumber, customHeight.valueAsNumber] : dimensions.split('x').map(Number);
         const settings = currentDesign = {
             schemaVersion: 1, size: size.value, width, height, backgroundId, iconMode, iconId,
             align: align.value, position: position.value, cropX: Number(cropX.value), cropY: Number(cropY.value),

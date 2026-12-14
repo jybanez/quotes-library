@@ -311,6 +311,8 @@ function dispatch(string $action, ?array $user): never
         require_once __DIR__ . '/customer-fonts.php';
         $editor['driveImageImport'] = driveMusicImportConfigForUser($user) !== null;
         $editor['fonts'] = customerFonts((int) $user['id']);
+        require_once __DIR__ . '/customer-quote-cards.php';
+        $editor['socialSizes'] = QUOTE_CARD_SOCIAL_SIZES;
         reply($editor);
     }
     if ($action === 'quote-collection-list' || $action === 'quote-collection-save') {
