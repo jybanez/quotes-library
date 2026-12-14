@@ -1,4 +1,4 @@
-import { quoteImageRegions, renderQuoteImage } from './quote-image-canvas.js?v=7';
+import { quoteImageRegions, renderQuoteImage } from './quote-image-canvas.js?v=card-types';
 
 const quoteDefault = 'Georgia, serif';
 const attributionDefault = '"Segoe UI", Arial, sans-serif';
@@ -57,15 +57,15 @@ export function quoteCardFonts(initial) {
 
 export function drawQuoteCard(canvas, quote, design, background, icon, styles) {
     const { width, height, reserveSide, reservePercent, brand, brandPosition } = design;
-    canvas.width = width;
-    canvas.height = height;
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
     const regions = quoteImageRegions(width, height, reserveSide, reservePercent);
     renderQuoteImage(canvas, quote, background, {
         ...design,
         ...styles,
         author: quote.authorRequired !== false || design.author,
         translator: quote.translatorRequired !== false || design.translator,
-        branding: { icon, text: brand, position: brandPosition },
+        branding: { icon, text: brand, position: brandPosition, logoScale: design.logoScale },
     }, regions);
     return regions;
 }
@@ -76,10 +76,16 @@ export async function quoteCardPng(canvas, quoteId) {
     return new File([blob], `quote-${quoteId}-${canvas.width}x${canvas.height}.png`, { type: 'image/png' });
 }
 
-export function downloadQuoteCard(file) {
+export function downloadQuoteCard(file, designName = '') {
+    const name = designName.replace(/[\x00-\x1f\x7f<>:"/\\|?*]+/g, ' ').trim()
+        .replace(/[. ]+$/, '');
+    const extension = file.name.slice(file.name.lastIndexOf('.'));
+    const stem = (name.toLowerCase().endsWith(extension) ? name.slice(0, -extension.length) : name)
+        .replace(/^[. ]+|[. ]+$/g, '');
+    const reservedName = /^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/i.test(stem);
     const link = document.createElement('a');
     link.href = URL.createObjectURL(file);
-    link.download = file.name;
+    link.download = stem ? `${reservedName ? '_' : ''}${stem}${extension}` : file.name;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }

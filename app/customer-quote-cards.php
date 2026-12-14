@@ -94,10 +94,20 @@ function savedQuoteCardDesign(mixed $value): array
     foreach ($choices as $key => $values) {
         $design[$key] = savedQuoteCardChoice($value, $key, $values);
     }
+    if (array_key_exists('textColor', $value)) {
+        $textColor = $value['textColor'];
+        if ($textColor !== null && (!is_string($textColor) || !preg_match('/\A#[0-9a-f]{6}\z/i', $textColor))) {
+            throw new InputError('Choose a valid text color.');
+        }
+        $design['textColor'] = $textColor === null ? null : strtolower($textColor);
+    }
     $bounds = [
         'cropX' => [0, 100], 'cropY' => [0, 100], 'shade' => [0, 85], 'width' => [256, 4096],
         'height' => [256, 4096], 'reservePercent' => [10, 60],
     ];
+    if (array_key_exists('logoScale', $value)) {
+        $bounds['logoScale'] = [50, 1000];
+    }
     foreach ($bounds as $key => [$min, $max]) {
         $number = $value[$key] ?? null;
         if (!is_int($number) || $number < $min || $number > $max) {
