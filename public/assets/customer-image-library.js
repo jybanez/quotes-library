@@ -64,6 +64,30 @@ async function loadVideo(url, signal) {
     }
 }
 
+async function showVideoThumbnail(button, url, signal) {
+    let video;
+    try {
+        video = await loadVideo(url, signal);
+        if (signal.aborted || !button.isConnected) return;
+        const canvas = document.createElement('canvas');
+        canvas.width = 240;
+        canvas.height = 180;
+        canvas.setAttribute('aria-hidden', 'true');
+        const context = canvas.getContext('2d');
+        if (!context) return;
+        const scale = Math.max(canvas.width / video.videoWidth, canvas.height / video.videoHeight);
+        const width = video.videoWidth * scale;
+        const height = video.videoHeight * scale;
+        context.drawImage(video, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+        button.prepend(canvas);
+        button.classList.add('quote-image-video-preview');
+    } catch {
+        // Keep the labelled tile when a clip cannot be decoded in this browser.
+    } finally {
+        if (video) releaseVideo(video);
+    }
+}
+
 export function imagePickerFields(label) {
     return `
         <div class="quote-image-thumbnails" data-image-options></div>
@@ -155,6 +179,15 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
     const status = fieldset.querySelector('[data-image-status]');
     const tiles = new Map();
     const imageAccept = picker.accept;
+    const videoPreviews = new WeakMap();
+    const previewObserver = allowVideo ? new IntersectionObserver(entries => {
+        for (const { target, isIntersecting } of entries) {
+            if (!isIntersecting || !videoMode || !target.isConnected) continue;
+            previewObserver.unobserve(target);
+            void showVideoThumbnail(target, videoPreviews.get(target), library.signal);
+        }
+    }) : null;
+    if (previewObserver) library.signal.addEventListener('abort', () => previewObserver.disconnect(), { once: true });
     let selected;
     let selectedImage;
     let selectedVideo;
@@ -206,8 +239,19 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
             image.src = preview;
             image.alt = onSelect ? '' : title;
             thumbnail.append(image);
+        } else if (video) {
+            const label = document.createElement('span');
+            label.className = 'quote-image-video-label';
+            label.textContent = 'Video';
+            thumbnail.append(label);
+            const filename = document.createElement('span');
+            filename.className = 'quote-image-video-filename';
+            filename.textContent = title;
+            thumbnail.append(filename);
+            videoPreviews.set(thumbnail, full);
+            previewObserver.observe(thumbnail);
         } else {
-            thumbnail.textContent = video ? 'Video · ' + title : title;
+            thumbnail.textContent = title;
         }
         if (onSelect) {
             thumbnail.type = 'button';
@@ -237,6 +281,7 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
                 await library.remove(id);
                 if (library.signal.aborted) return;
                 const neighbor = tile.nextElementSibling ?? tile.previousElementSibling;
+                previewObserver?.unobserve(thumbnail);
                 tile.remove();
                 tiles.delete(id);
                 if (selectedVideo === thumbnail) selectedVideo = undefined;
@@ -303,6 +348,7 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
         const errors = [];
         let first;
         let uploaded = 0;
+        let uploadedVideos = 0;
         try {
             for (const [index, file] of files.entries()) {
                 if (library.signal.aborted) return;
@@ -312,7 +358,10 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
                     if (library.signal.aborted) return;
                     const thumbnail = addAsset(image, placeholders[index]);
                     first ??= { thumbnail, id: image.id, video };
-                    if (created) uploaded += 1;
+                    if (created) {
+                        uploaded += 1;
+                        if (video) uploadedVideos += 1;
+                    }
                 } catch (error) {
                     errors.push(`${file.name} — ${error.message}`);
                 } finally {
@@ -326,7 +375,11 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
             if (library.signal.aborted) return;
             if (errors.length) status.textContent = errors.join(' ');
             else if (!status.textContent) updateEmpty();
-            if (uploaded) notifyImageChange(includeVideo ? 'Backgrounds uploaded.' : uploaded === 1 ? 'Image uploaded.' : `${uploaded} images uploaded.`);
+            if (uploadedVideos) {
+                notifyImageChange(uploaded === 1 ? 'Video saved to Media Storage.' : 'Backgrounds saved to Media Storage.');
+            } else if (uploaded) {
+                notifyImageChange(uploaded === 1 ? 'Image uploaded.' : `${uploaded} images uploaded.`);
+            }
         } finally {
             placeholders.forEach(placeholder => placeholder.remove());
             gallery.removeAttribute('aria-busy');
