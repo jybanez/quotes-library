@@ -13,6 +13,7 @@ require $root . '/app/http.php';
 require $root . '/app/customer-area.php';
 require $root . '/app/drive-music-import.php';
 require_once $root . '/app/system-settings.php';
+require_once $root . '/app/customer-images.php';
 
 try {
     if (is_file($root . '/config/maintenance.flag')) {
@@ -33,12 +34,19 @@ try {
         http_response_code(405);
         exit('Method not allowed.');
     }
-    $image = ($_GET['kind'] ?? '') === 'image';
-    $settings['image'] = $image;
+    $kind = match ($_GET['kind'] ?? '') {
+        'image' => 'image',
+        'background' => 'background',
+        default => 'music',
+    };
+    $settings['kind'] = $kind;
     $limits = systemSettings();
-    $settings['maxBytes'] = ($image
-        ? min(SYSTEM_IMAGE_LIMIT_MB, (int) $limits['image_limit_mb'])
-        : min(SYSTEM_MP3_LIMIT_MB, (int) $limits['mp3_limit_mb'])) * 1_000_000;
+    $settings['maxBytes'] = match ($kind) {
+        'background' => CUSTOMER_BACKGROUND_VIDEO_LIMIT_MB,
+        'image' => min(SYSTEM_IMAGE_LIMIT_MB, (int) $limits['image_limit_mb']),
+        default => min(SYSTEM_MP3_LIMIT_MB, (int) $limits['mp3_limit_mb']),
+    } * 1_000_000;
+    $settings['imageMaxBytes'] = min(SYSTEM_IMAGE_LIMIT_MB, (int) $limits['image_limit_mb']) * 1_000_000;
     $loginHint = quotesGoogleLinkedSubject((int) $user['id']);
     if ($loginHint !== null) {
         $settings['loginHint'] = $loginHint;
@@ -70,9 +78,11 @@ header('Content-Type: text/html; charset=UTF-8');
 </head>
 <body>
     <main id="drive-music-import" data-config="<?= $config ?>">
-        <button type="button" id="pick" disabled><?= $image ? 'Choose image' : 'Choose MP3' ?></button>
+        <button type="button" id="pick" disabled><?= match ($kind) {
+            'background' => 'Choose image or video', 'image' => 'Choose image', default => 'Choose MP3',
+        } ?></button>
         <p id="import-status" role="status">Loading Google Picker…</p>
     </main>
-    <script type="module" src="/assets/drive-music-import.js?v=7"></script>
+    <script type="module" src="/assets/drive-music-import.js?v=card-backgrounds"></script>
 </body>
 </html>

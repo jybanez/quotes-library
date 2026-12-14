@@ -20,7 +20,9 @@ export async function recordQuoteCard(canvas, draw, { clip, music, duration, sig
         if (music) {
             audioContext = new AudioContext();
             await audioContext.resume();
-            const buffer = await audioContext.decodeAudioData(await music.arrayBuffer());
+            const response = await fetch(music, { signal });
+            if (!response.ok) throw new Error('The selected music could not be loaded.');
+            const buffer = await audioContext.decodeAudioData(await response.arrayBuffer());
             musicSource = audioContext.createBufferSource();
             musicSource.buffer = buffer;
             musicSource.loop = true;

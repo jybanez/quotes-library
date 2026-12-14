@@ -141,3 +141,42 @@ function customerMediaRemovePublished(array $disk, array $keys): void
         }
     }
 }
+
+function serveCustomerRangedMedia(string $key, int $size, string $mime, bool $head): never
+{
+    $start = 0;
+    $end = $size - 1;
+    $partial = isset($_SERVER['HTTP_RANGE']);
+    header('Accept-Ranges: bytes');
+    if ($partial) {
+        $valid = preg_match('/\Abytes=(\d*)-(\d*)\z/i', $_SERVER['HTTP_RANGE'], $range) === 1
+            && ($range[1] !== '' || (int) $range[2] > 0);
+        if ($valid && $range[1] === '') {
+            $start = max(0, $size - (int) $range[2]);
+        } elseif ($valid) {
+            $start = (int) $range[1];
+            $end = $range[2] === '' ? $end : min($end, (int) $range[2]);
+        }
+        if (!$valid || $start > $end) {
+            header("Content-Range: bytes */$size", true, 416);
+            exit;
+        }
+    }
+    $length = $end - $start + 1;
+    $stream = customerMediaOpen(customerMediaDisk(), $key, $size);
+    if (fseek($stream, $start) !== 0) {
+        fclose($stream);
+        throw new RuntimeException('Unable to seek private media.');
+    }
+    if ($partial) {
+        header("Content-Range: bytes $start-$end/$size", true, 206);
+    }
+    header('Content-Type: ' . $mime);
+    header('Content-Length: ' . $length);
+    if ($head) {
+        fclose($stream);
+    } else {
+        customerMediaStream($stream, $length);
+    }
+    exit;
+}

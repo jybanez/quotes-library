@@ -4,9 +4,11 @@ const status = document.querySelector('#import-status');
 const driveScope = 'https://www.googleapis.com/auth/drive.file';
 const channelId = location.hash.slice(1);
 const config = JSON.parse(page.dataset.config);
-const image = config.image === true;
-const fileType = image ? 'image' : 'MP3';
+const image = config.kind !== 'music';
+const background = config.kind === 'background';
+const fileType = background ? 'image or video' : image ? 'image' : 'MP3';
 const mimeTypes = image ? ['image/jpeg', 'image/png', 'image/webp'] : ['audio/mpeg'];
+if (background) mimeTypes.push('video/mp4', 'video/webm');
 
 function loadScript(src) {
     return new Promise((resolve, reject) => {
@@ -26,13 +28,14 @@ async function downloadFile(id, token, maxBytes) {
     if (!details.ok) throw new Error(`Drive did not provide details for this file. Try again or choose another ${fileType}.`);
     const metadata = await details.json();
     const size = Number(metadata.size);
-    const extension = image ? /\.(?:jpe?g|png|webp)$/i : /\.mp3$/i;
+    const extension = background ? /\.(?:jpe?g|png|webp|mp4|webm)$/i : image ? /\.(?:jpe?g|png|webp)$/i : /\.mp3$/i;
     if (!metadata.capabilities?.canDownload || !mimeTypes.includes(metadata.mimeType)
         || typeof metadata.name !== 'string' || !extension.test(metadata.name)) {
-        throw new Error(image ? 'Choose a downloadable JPEG, PNG, or WebP image.' : 'Choose a downloadable MP3 file.');
+        throw new Error(`Choose a downloadable ${fileType} in a supported format.`);
     }
-    if (!Number.isSafeInteger(size) || size <= 0 || size > maxBytes) {
-        throw new Error(`Choose a non-empty ${fileType} file up to ${maxBytes / 1_000_000} MB.`);
+    const limit = background && metadata.mimeType.startsWith('image/') ? config.imageMaxBytes : maxBytes;
+    if (!Number.isSafeInteger(size) || size <= 0 || size > limit) {
+        throw new Error(`Choose a non-empty ${fileType} file up to ${limit / 1_000_000} MB.`);
     }
     endpoint.search = '?alt=media';
     const media = await fetch(endpoint, options);

@@ -136,45 +136,10 @@ function serveCustomerTrack(?int $userId, int $id, bool $head, ?string $publicTo
               AND collection.public_token = ? AND collection.music_enabled = TRUE)';
     }
     $params = [$id, $publicToken ?? $userId];
-    $disk = customerMediaDisk();
     $track = query("SELECT byte_size, storage_key, mime_type FROM customer_music WHERE id = ? AND $access", $params)->fetch();
     $size = (int) ($track['byte_size'] ?? 0);
     if (!$size) {
         throw new InputError('Track not found.', 404);
     }
-    $start = 0;
-    $end = $size - 1;
-    $partial = isset($_SERVER['HTTP_RANGE']);
-    header('Accept-Ranges: bytes');
-    if ($partial) {
-        $valid = preg_match('/\Abytes=(\d*)-(\d*)\z/i', $_SERVER['HTTP_RANGE'], $range) === 1
-            && ($range[1] !== '' || (int) $range[2] > 0);
-        if ($valid && $range[1] === '') {
-            $start = max(0, $size - (int) $range[2]);
-        } elseif ($valid) {
-            $start = (int) $range[1];
-            $end = $range[2] === '' ? $end : min($end, (int) $range[2]);
-        }
-        if (!$valid || $start > $end) {
-            header("Content-Range: bytes */$size", true, 416);
-            exit;
-        }
-    }
-    $length = $end - $start + 1;
-    $stream = customerMediaOpen($disk, $track['storage_key'], $size);
-    if (fseek($stream, $start) !== 0) {
-        fclose($stream);
-        throw new RuntimeException('Unable to seek private media.');
-    }
-    if ($partial) {
-        header("Content-Range: bytes $start-$end/$size", true, 206);
-    }
-    header('Content-Type: ' . ($track['mime_type'] ?? 'audio/mpeg'));
-    header('Content-Length: ' . $length);
-    if ($head) {
-        fclose($stream);
-    } else {
-        customerMediaStream($stream, $length);
-    }
-    exit;
+    serveCustomerRangedMedia($track['storage_key'], $size, $track['mime_type'] ?? 'audio/mpeg', $head);
 }
