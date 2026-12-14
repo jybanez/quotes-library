@@ -3,7 +3,7 @@ import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgr
 import { prepareHelpers } from './helpers-ui.js?v=0.21.345-navbar';
 import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=video-timeline';
 import { previewQuoteCardPdf, printPixelsPerInch, quoteCardPdf } from './quote-card-pdf.js?v=card-types';
-import { clipTime, loadMediaDuration, prepareQuoteCardPlayback, recordQuoteCard } from './quote-card-video.js?v=auto-duration';
+import { clipTime, exportQuoteCard, loadMediaDuration, prepareQuoteCardPlayback } from './quote-card-video.js?v=offline-still-export';
 import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper345';
 import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper345';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
@@ -1216,12 +1216,12 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                     return;
                 }
                 if (cardType() === 'video') {
-                    showStatus('Recording video… Keep this tab open.');
+                    showStatus('Preparing video…');
                     const output = document.createElement('canvas');
                     const draw = drawCurrent;
-                    const file = await recordQuoteCard(output, media => draw(output, media), {
+                    const file = await exportQuoteCard(output, media => draw(output, media), {
                         ...playbackOptions(), duration: duration(),
-                        signal: outputLifetime.signal, quoteId: quote.id,
+                        signal: outputLifetime.signal, quoteId: quote.id, onProgress: showStatus,
                     });
                     if (!disposed) {
                         downloadQuoteCard(file, card?.name);

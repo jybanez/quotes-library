@@ -1,0 +1,7 @@
+Mediabunny 1.66.7
+Copyright (c) 2025-present, Vanilagy and contributors
+MPL-2.0. See LICENSE in this directory.
+This is the unmodified mediabunny.min.mjs from the npm distribution, served with a .js extension.
+Corresponding source: https://github.com/Vanilagy/mediabunny/tree/v1.66.7
+Distribution: https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.7.tgz
+
