@@ -132,7 +132,7 @@ export async function prepareQuoteCardPlayback({ clip, clipDuration, clipVolume,
     }
 }
 
-async function validateQuoteCardVideo(file, canvas, signal) {
+async function validateQuoteCardVideo(file, canvas, signal, duration) {
     const url = URL.createObjectURL(file);
     try {
         const video = document.createElement('video');
@@ -146,6 +146,9 @@ async function validateQuoteCardVideo(file, canvas, signal) {
         });
         if (video.videoWidth !== canvas.width || video.videoHeight !== canvas.height) {
             throw new Error('The encoded video did not contain a full-size video track.');
+        }
+        if (duration !== undefined && (!Number.isFinite(video.duration) || Math.abs(video.duration - duration) > 0.1)) {
+            throw new Error('The encoded video duration did not match the card duration.');
         }
         return file;
     } catch (error) {
@@ -162,9 +165,9 @@ export async function exportQuoteCard(canvas, draw, options) {
         && typeof VideoEncoder === 'function' && typeof AudioEncoder === 'function') {
         try {
             draw();
-            const { renderStillQuoteCard } = await import('./quote-card-offline-video.js?v=1');
+            const { renderStillQuoteCard } = await import('./quote-card-offline-video.js?v=2');
             const file = await renderStillQuoteCard(canvas, options);
-            if (file) return await validateQuoteCardVideo(file, canvas, signal);
+            if (file) return await validateQuoteCardVideo(file, canvas, signal, options.duration);
         } catch (error) {
             signal.throwIfAborted();
             console.warn('Offline Quote Card export could not finish. Falling back to recording.', error);
