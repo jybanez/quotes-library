@@ -1,3 +1,4 @@
+import { bindCollectionOrdering } from './collection-ordering.js?v=audio-track-cards';
 import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgrade.js?v=saved-cards';
 import { prepareHelpers } from './helpers-ui.js?v=0.21.345-navbar';
 import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=video-timeline';
@@ -75,13 +76,15 @@ function editorContent(createIcon, socialSizes) {
             </fieldset>
             <fieldset data-video-music aria-labelledby="quote-card-music-heading" hidden>
                 <div class="quote-image-section-heading">
-                    <span id="quote-card-music-heading">Background Music / Audio</span>
-                </div>
-                <div class="quote-card-audio-add">
-                    <label>Saved track <select name="videoMusic" class="ui-input"><option value="">Choose a track</option></select></label>
-                    <button type="button" class="ui-button" data-add-track disabled>Add track</button>
+                    <span id="quote-card-music-heading">Audio</span>
                 </div>
                 <div data-audio-tracks></div>
+                <p id="quote-card-audio-order-help" class="quote-card-audio-assistive">Drag to reorder, or press Up or Down on a focused grip.</p>
+                <p class="quote-card-audio-assistive" role="status" data-audio-order-status></p>
+                <div class="quote-card-audio-add">
+                    <select name="videoMusic" class="ui-input" aria-label="Choose track"><option value="">Choose track</option></select>
+                    <button type="button" class="ui-button" data-add-track disabled>Add track</button>
+                </div>
                 <input type="file" name="musicUpload" accept=".mp3,audio/mpeg" multiple hidden>
                 <button type="button" class="ui-button" data-add-images>Upload</button>
                 <p role="status" data-image-status></p>
@@ -784,10 +787,44 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
 
     const trackList = musicFields.querySelector('[data-audio-tracks]');
     const addTrackButton = musicFields.querySelector('[data-add-track]');
+    const audioOrderStatus = musicFields.querySelector('[data-audio-order-status]');
+    const cancelAudioReorder = bindCollectionOrdering(trackList, moveTrack, {
+        scroller: form,
+        rowAttribute: 'data-audio-track',
+        gripSelector: '[data-audio-grip]',
+        previewClass: 'quote-card-audio-drag-preview',
+    });
+
+    function updateTrackGrips() {
+        audioTracks.forEach(({ grip }, index) => {
+            grip.disabled = audioTracks.length < 2;
+            grip.toggleAttribute('data-can-move-up', index > 0);
+            grip.toggleAttribute('data-can-move-down', index < audioTracks.length - 1);
+        });
+    }
+
+    function moveTrack(grip, placement, target) {
+        const index = audioTracks.findIndex(track => track.grip === grip);
+        if (index < 0) return;
+        const track = audioTracks[index];
+        if (placement === 'up') track.row.previousElementSibling?.before(track.row);
+        else if (placement === 'down') track.row.nextElementSibling?.after(track.row);
+        else if (placement === 'before') target.before(track.row);
+        else target.after(track.row);
+
+        const next = Array.from(trackList.children).indexOf(track.row);
+        if (next === index) return;
+        audioTracks.splice(index, 1);
+        audioTracks.splice(next, 0, track);
+        updateTrackGrips();
+        grip.focus({ preventScroll: true });
+        audioOrderStatus.textContent = track.name + ' moved to position ' + (next + 1) + ' of ' + audioTracks.length + '.';
+    }
+
 
     function setTracks(tracks) {
         const selected = musicSelect.value;
-        musicSelect.replaceChildren(new Option('Choose a track', ''), ...tracks.map(track => new Option(track.name, track.id)));
+        musicSelect.replaceChildren(new Option('Choose track', ''), ...tracks.map(track => new Option(track.name, track.id)));
         musicSelect.value = tracks.some(track => String(track.id) === selected) ? selected : '';
         addTrackButton.disabled = !musicSelect.value || uploadingMusic;
     }
@@ -803,22 +840,33 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
 
     function addTrack(id, name) {
         stopVideoPreview();
-        const row = document.createElement('fieldset');
+        const row = document.createElement('div');
         row.className = 'quote-card-audio-track';
-        row.innerHTML = '<legend></legend>'
+        row.setAttribute('data-audio-track', '');
+        row.setAttribute('role', 'group');
+        row.setAttribute('aria-label', name);
+        row.innerHTML = '<div class="quote-card-audio-name"></div>'
+            + '<div class="quote-card-audio-controls">'
+            + '<button class="ui-button" type="button" data-audio-grip aria-describedby="quote-card-audio-order-help"></button>'
+            + '<label>Start at <input class="ui-input" aria-label="Start at (seconds)" type="number" min="0" step="0.1" value="0"></label>'
             + '<label>Volume <input type="range" min="0" max="100" value="100" aria-valuetext="100%"></label>'
-            + '<label>Start at (seconds) <input class="ui-input" type="number" min="0" step="0.1" value="0"></label>'
-            + '<button class="ui-button" type="button">Remove</button>';
-        row.querySelector('legend').textContent = name;
-        const [volume, start] = row.querySelectorAll('input');
-        const remove = row.querySelector('button');
-        const track = { url: accountMusicUrl('file', { id }), volume, start };
+            + '<button class="ui-button" type="button" data-audio-remove></button></div>';
+        row.querySelector('.quote-card-audio-name').textContent = name;
+        const [start, volume] = row.querySelectorAll('input');
+        const grip = row.querySelector('[data-audio-grip]');
+        const remove = row.querySelector('[data-audio-remove]');
+        grip.setAttribute('aria-label', 'Reorder ' + name);
+        grip.title = 'Reorder track';
+        remove.title = 'Remove track';
+        remove.append(createIcon('actions.close', { size: 16, decorative: true }));
+        const track = { row, grip, name, url: accountMusicUrl('file', { id }), volume, start };
         remove.setAttribute('aria-label', 'Remove ' + name);
         remove.addEventListener('click', () => {
             stopVideoPreview();
             audioTracks.splice(audioTracks.indexOf(track), 1);
             if (!audioTracks.some(item => item.url === track.url)) audioBuffers.delete(track.url);
             row.remove();
+            updateTrackGrips();
             syncDuration();
             musicSelect.focus();
         });
@@ -833,6 +881,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         });
         audioTracks.push(track);
         trackList.append(row);
+        updateTrackGrips();
         syncDuration();
     }
 
@@ -1234,6 +1283,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             outputLifetime.abort();
             stopVideoPreview();
             releaseClip();
+            cancelAudioReorder();
             audioBuffers.clear();
             fonts.destroy();
             disposed = true;
