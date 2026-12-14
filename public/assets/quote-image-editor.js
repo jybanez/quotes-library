@@ -21,6 +21,18 @@ const shareIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" s
 const unlockMessage = 'Downloading quote images requires the Pro plan.';
 const minImageDimension = 256;
 const maxImageDimension = 4096;
+function formatAutoDuration(duration) {
+    const totalSeconds = Math.round(duration);
+    if (!totalSeconds) return 'Less than 1 sec';
+    const units = [
+        [Math.floor(totalSeconds / 3600), 'hour', 'hours'],
+        [Math.floor(totalSeconds / 60) % 60, 'min', 'mins'],
+        [totalSeconds % 60, 'sec', 'secs'],
+    ];
+    return new Intl.ListFormat('en').format(units.filter(([value]) => value)
+        .map(([value, single, plural]) => value + ' ' + (value === 1 ? single : plural)));
+}
+
 function statusFor(trigger) {
     return trigger.closest('.quote-controls, [data-saved-quote-cards]')?.querySelector('[data-quote-image-status]');
 }
@@ -972,7 +984,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             } else {
                 autoDurationState = 'ready';
                 autoDuration = lengths.length ? Math.max(...lengths) : 10;
-                durationStatus.textContent = Number(autoDuration.toFixed(2)) + ' seconds';
+                durationStatus.textContent = formatAutoDuration(autoDuration);
             }
         }
         updateTimeline(timelinePosition);
