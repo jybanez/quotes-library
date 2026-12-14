@@ -399,7 +399,7 @@ if ($canonical !== null) {
         <link rel="stylesheet" href="/assets/collection-cover.css?v=1">
         <link rel="stylesheet" href="/assets/public-collections.css?v=collection-comment-menu">
     <?php endif ?>
-    <?php if ($navbarConfig['search']): ?><link rel="stylesheet" href="/assets/public-search.css?v=3"><?php endif ?>
+    <?php if ($navbarConfig['search']): ?><link rel="stylesheet" href="/assets/public-search.css?v=author-portrait-size"><?php endif ?>
     <?php if (in_array($section, ['sources', 'sources-category', 'sources-work'], true)): ?>
         <link rel="stylesheet" href="/assets/public-sources.css?v=shared-sources-grid">
     <?php endif ?>
