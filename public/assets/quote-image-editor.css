@@ -63,6 +63,7 @@
 .quote-image-settings input[type=checkbox]{accent-color:var(--accent)}
 .quote-image-settings [data-add-images]{justify-self:start}
 .quote-image-settings p{font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}
+#quote-card-auto-duration{text-align:center}
 .quote-image-library{display:grid;gap:20px}
 .quote-image-library fieldset{border:0;padding:0;margin:0;min-width:0;display:grid;gap:8px}
 .quote-image-library legend{font-weight:750;margin-bottom:8px;padding:0}
@@ -220,8 +221,10 @@
   border:1px solid var(--line);border-radius:8px;padding:8px
 }
 .quote-card-audio-body{display:grid;min-width:0;gap:6px}
+.quote-card-audio-heading{display:grid;grid-template-columns:minmax(0,1fr) 28px;align-items:center;gap:6px}
 .quote-card-audio-name{font-size:.875rem;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.quote-card-audio-controls{display:grid;grid-template-columns:minmax(44px,3.4rem) minmax(42px,1fr) 28px;align-items:center;gap:6px}
+.quote-card-audio-controls{display:grid;grid-template-columns:minmax(0,4.45rem) minmax(0,1fr);align-items:center;gap:8px}
+.quote-card-audio-control{display:grid;grid-template-columns:14px minmax(0,1fr);align-items:center;gap:4px;min-width:0;color:var(--muted,#6b6278)}
 /* Keep the compact time input smaller than the Helper modal input default. */
 .quote-card-audio-controls input[type=number]{box-sizing:border-box;width:100%;min-width:0;height:28px;min-height:28px;padding:2px 4px;font-size:.75rem!important}
 .quote-card-audio-controls input[type=range]{width:100%;height:34px;min-width:0;margin:0;accent-color:var(--accent)}
@@ -234,11 +237,13 @@
 .quote-card-audio-track [data-audio-grip]::before{
   content:"";width:14px;height:28px;background:radial-gradient(circle,currentColor 1.35px,transparent 1.8px) 0 0/7px 7px
 }
-.quote-card-audio-controls [data-audio-remove].ui-button{
+.quote-card-audio-heading [data-audio-remove].ui-button{
   display:grid;place-items:center;width:28px;min-width:0;min-height:28px;padding:0;border:0;background:transparent;box-shadow:none
 }
-.quote-card-audio-controls [data-audio-remove].ui-button:hover{background:var(--ui-bg-soft,#ebe5f8)}
-.quote-card-audio-controls [data-audio-remove].ui-button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.quote-card-audio-heading [data-audio-remove].ui-button:hover{background:var(--ui-bg-soft,#ebe5f8)}
+.quote-card-audio-heading [data-audio-remove].ui-button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.quote-card-audio-track :is([data-audio-grip],[data-audio-remove]).ui-button{color:var(--muted,#6b6278)}
+.quote-card-audio-track:focus-within :is([data-audio-grip],[data-audio-remove]).ui-button{color:var(--ink,#241a3b)}
 .quote-card-audio-track[data-order-dragging]{opacity:.45}
 .quote-card-audio-track[data-order-drop=before]{box-shadow:0 -3px var(--accent)}
 .quote-card-audio-track[data-order-drop=after]{box-shadow:0 3px var(--accent)}
