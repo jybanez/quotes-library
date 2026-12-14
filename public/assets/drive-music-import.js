@@ -4,11 +4,14 @@ const status = document.querySelector('#import-status');
 const driveScope = 'https://www.googleapis.com/auth/drive.file';
 const channelId = location.hash.slice(1);
 const config = JSON.parse(page.dataset.config);
-const image = config.kind !== 'music';
-const background = config.kind === 'background';
-const fileType = background ? 'image or video' : image ? 'image' : 'MP3';
-const mimeTypes = image ? ['image/jpeg', 'image/png', 'image/webp'] : ['audio/mpeg'];
-if (background) mimeTypes.push('video/mp4', 'video/webm');
+const { kind } = config;
+const music = kind === 'music';
+const video = kind === 'video';
+const background = kind === 'background';
+const fileType = background ? 'image or video' : video ? 'video' : music ? 'MP3' : 'image';
+const imageTypes = ['image/jpeg', 'image/png', 'image/webp'];
+const videoTypes = ['video/mp4', 'video/webm'];
+const mimeTypes = background ? [...imageTypes, ...videoTypes] : video ? videoTypes : music ? ['audio/mpeg'] : imageTypes;
 
 function loadScript(src) {
     return new Promise((resolve, reject) => {
@@ -28,7 +31,7 @@ async function downloadFile(id, token, maxBytes) {
     if (!details.ok) throw new Error(`Drive did not provide details for this file. Try again or choose another ${fileType}.`);
     const metadata = await details.json();
     const size = Number(metadata.size);
-    const extension = background ? /\.(?:jpe?g|png|webp|mp4|webm)$/i : image ? /\.(?:jpe?g|png|webp)$/i : /\.mp3$/i;
+    const extension = background ? /\.(?:jpe?g|png|webp|mp4|webm)$/i : video ? /\.(?:mp4|webm)$/i : music ? /\.mp3$/i : /\.(?:jpe?g|png|webp)$/i;
     if (!metadata.capabilities?.canDownload || !mimeTypes.includes(metadata.mimeType)
         || typeof metadata.name !== 'string' || !extension.test(metadata.name)) {
         throw new Error(`Choose a downloadable ${fileType} in a supported format.`);
@@ -62,9 +65,9 @@ async function downloadFile(id, token, maxBytes) {
 
 async function setup() {
     if (window.top === window || !/^[a-f0-9-]{36}$/.test(channelId) || typeof BroadcastChannel !== 'function') {
-        throw new Error(image ? 'Open Drive import from an image editor.' : 'Open Drive import from your Background music playlist.');
+        throw new Error(music ? 'Open Drive import from your Background music playlist.' : 'Open Drive import from a media editor.');
     }
-    const channel = new BroadcastChannel((image ? 'quotes-drive-image-' : 'quotes-drive-music-') + channelId);
+    const channel = new BroadcastChannel((music ? 'quotes-drive-music-' : 'quotes-drive-image-') + channelId);
     const { clientId, browserKey, projectNumber, maxBytes, loginHint } = config;
     let finished = false;
     function finish(result) {
@@ -115,7 +118,7 @@ async function bindPicker({ channel, clientId, browserKey, projectNumber, maxByt
         },
         callback: result => {
             if (result.error || !result.access_token || !oauth.hasGrantedAllScopes(result, driveScope)) {
-                fail(image ? 'Drive access was not granted. No image was added.' : 'Drive access was not granted. No track was added.');
+                fail('Drive access was not granted. No file was added.');
                 return;
             }
             let token = result.access_token;
@@ -140,7 +143,7 @@ async function bindPicker({ channel, clientId, browserKey, projectNumber, maxByt
                             if (action !== api.Action.PICKED || !id) throw new Error('Google Picker did not return a file. Try choosing a file again.');
                             channel.postMessage({ type: 'selected', name: selected[api.Document.NAME] });
                             const file = await downloadFile(id, selectedToken, maxBytes);
-                            finish({ type: image ? 'save-image' : 'save-mp3', file });
+                            finish({ type: music ? 'save-mp3' : 'save-image', file });
                         } catch (error) {
                             fail(error instanceof TypeError
                                 ? 'Could not connect to Google Drive. Check your connection and try again.'

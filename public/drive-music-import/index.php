@@ -37,12 +37,13 @@ try {
     $kind = match ($_GET['kind'] ?? '') {
         'image' => 'image',
         'background' => 'background',
+        'video' => 'video',
         default => 'music',
     };
     $settings['kind'] = $kind;
     $limits = systemSettings();
     $settings['maxBytes'] = match ($kind) {
-        'background' => CUSTOMER_BACKGROUND_VIDEO_LIMIT_MB,
+        'background', 'video' => CUSTOMER_BACKGROUND_VIDEO_LIMIT_MB,
         'image' => min(SYSTEM_IMAGE_LIMIT_MB, (int) $limits['image_limit_mb']),
         default => min(SYSTEM_MP3_LIMIT_MB, (int) $limits['mp3_limit_mb']),
     } * 1_000_000;
@@ -79,10 +80,10 @@ header('Content-Type: text/html; charset=UTF-8');
 <body>
     <main id="drive-music-import" data-config="<?= $config ?>">
         <button type="button" id="pick" disabled><?= match ($kind) {
-            'background' => 'Choose image or video', 'image' => 'Choose image', default => 'Choose MP3',
+            'background' => 'Choose image or video', 'video' => 'Choose video', 'image' => 'Choose image', default => 'Choose MP3',
         } ?></button>
         <p id="import-status" role="status">Loading Google Picker…</p>
     </main>
-    <script type="module" src="/assets/drive-music-import.js?v=card-backgrounds"></script>
+    <script type="module" src="/assets/drive-music-import.js?v=video-section"></script>
 </body>
 </html>

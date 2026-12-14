@@ -87,7 +87,7 @@
 @keyframes quote-image-upload-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.quote-image-upload-placeholder::before{animation:none}}
 .quote-image-thumbnails img{display:block;width:100%;height:100%;object-fit:cover}
-.quote-image-icon-options .quote-image-thumbnail{font-size:.8rem;color:var(--ink);padding:8px}
+[data-video-clip] .quote-image-tile:first-child .quote-image-thumbnail,.quote-image-icon-options .quote-image-thumbnail{font-size:.8rem;color:var(--ink);padding:8px}
 .quote-image-icon-options img{object-fit:contain}
 .quote-image-remove{
   position:absolute;inset-block-start:3px;inset-inline-end:3px;display:grid;place-items:center;width:28px;height:28px;

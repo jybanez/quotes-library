@@ -113,7 +113,7 @@ export function mountDriveImagePicker(content, gallery, library, enabled, source
             if (data?.type !== (music ? 'save-mp3' : 'save-image') || !chooser.hidden || !(data.file instanceof File)) return;
             close();
             try {
-                await (source.uploadFiles ?? source.imagePicker.uploadFiles)([data.file], kind === 'background');
+                await (source.uploadFiles ?? source.imagePicker.uploadFiles)([data.file]);
             } finally {
                 active = undefined;
                 if (!library.signal.aborted) source.drive.removeAttribute('aria-disabled');
