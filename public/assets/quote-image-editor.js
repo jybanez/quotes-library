@@ -34,13 +34,12 @@ function editorContent(createIcon, socialSizes) {
     content.innerHTML = `
         <form class="quote-image-settings" aria-label="Image settings">
             <p class="quote-image-error quote-card-missing-media" role="status" data-card-missing-media hidden></p>
-            <label>Card Type
-                <select class="ui-input" name="cardType">
-                    <option value="image">Image</option>
-                    <option value="video">Video</option>
-                    <option value="print">Print (PDF)</option>
-                </select>
-            </label>
+            <fieldset aria-labelledby="quote-card-type-heading">
+                <div class="quote-image-section-heading">
+                    <span id="quote-card-type-heading">Card Type</span>
+                </div>
+                <div class="quote-card-type-options"></div>
+            </fieldset>
             <fieldset data-background-settings aria-labelledby="quote-image-background-heading">
                 <div class="quote-image-section-heading">
                     <span id="quote-image-background-heading">Background</span>
@@ -383,7 +382,7 @@ function bindPreview(content, canvas) {
     };
 }
 
-function createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal, { card, restored, onSaved }) {
+function createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal, createToggleGroup, { card, restored, onSaved }) {
     const content = editorContent(createIcon, quote.socialSizes);
     const canvas = content.querySelector('canvas');
     const form = content.querySelector('form');
@@ -448,7 +447,22 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     const videoPreview = form.querySelector('[data-video-preview]');
     const clearVideo = form.querySelector('[data-clear-video]');
     const clearMusic = form.querySelector('[data-clear-music]');
-    const cardType = () => form.elements.cardType.value;
+    const cardTypes = createToggleGroup(form.querySelector('.quote-card-type-options'), {
+        name: 'Card Type',
+        variant: 'segmented',
+        multi: false,
+        allowNone: false,
+        items: [
+            { id: 'image', label: 'Image', iconName: 'media.image', pressed: true },
+            { id: 'video', label: 'Video', iconName: 'media.video' },
+            { id: 'print', label: 'Print', iconName: 'assets.document' },
+        ].map(({ iconName, ...item }) => ({
+            ...item,
+            icon: createIcon(iconName, { size: 16, decorative: true }).outerHTML,
+        })),
+        onChange: redraw,
+    });
+    const cardType = () => cardTypes.getValue();
     const supportsShare = typeof navigator.share === 'function' && typeof navigator.canShare === 'function';
     const supportsCopy = typeof ClipboardItem === 'function' && typeof navigator.clipboard?.write === 'function'
         && ClipboardItem.supports?.('image/png') !== false;
@@ -998,6 +1012,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             }
         },
         destroy() {
+            cardTypes.destroy();
             outputLifetime.abort();
             stopVideoPreview();
             releaseClip();
@@ -1045,17 +1060,18 @@ export async function openQuoteImageEditor(trigger, { card, onSaved } = {}) {
                 onClose: close,
             });
         } else {
-            const [categoryImage, appIcon, library, { createIcon }, alert] = await Promise.all([
+            const [categoryImage, appIcon, library, { createIcon }, alert, createToggleGroup] = await Promise.all([
                 loadImage(quote.scene), loadImage(quotationIcon), openImageLibrary(controller.signal),
-                loader.get('ui.icons'), loader.get('ui.dialog.alert'),
+                loader.get('ui.icons'), loader.get('ui.dialog.alert'), loader.get('ui.toggle.group'),
             ]);
             const restored = card
                 ? await resolveCardImages(quote, card.design, card.unavailableAssets ?? [], { background: categoryImage, icon: appIcon })
                 : null;
-            editor = createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal, { card, restored, onSaved });
+            editor = createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal, createToggleGroup, { card, restored, onSaved });
             modal = createModal({
                 title: card ? 'Edit Quote Card' : 'Create Quote Card', content: editor.content, size: 'full', className: 'quote-image-editor-modal',
-                draggable: false, workspaceBridge: false, autoBusy: false, initialFocus: 'select[name="size"]',
+                draggable: false, workspaceBridge: false, autoBusy: false,
+                initialFocus: '.quote-card-type-options [aria-pressed="true"]',
                 headerActions: [
                     { id: 'save-design', label: 'Save design', className: 'quote-image-export quote-image-save-design',
                         icon: createIcon('actions.save', { size: 20, decorative: true }).outerHTML,
