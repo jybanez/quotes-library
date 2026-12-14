@@ -45,15 +45,21 @@
 }
 .quote-image-section-heading .image-source-button :is(svg,img){width:14px;height:14px}
 .quote-image-settings label{display:grid;gap:4px;font-size:.875rem}
+.quote-image-text-color{display:flex;align-items:end;gap:8px}
+.quote-image-text-color input[type=color]{width:64px;height:36px;padding:4px;cursor:pointer}
 .quote-image-settings label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px}
 .quote-image-settings label[hidden],.quote-image-settings [role=status]:empty,.quote-image-error:empty{display:none}
+.quote-image-settings [hidden],.quote-image-editor-modal .quote-image-export[hidden],.quote-card-pdf-page[hidden]{display:none}
+.quote-image-settings :is([data-video-media],[data-video-layout],[data-print-layout],[data-custom-paper]):not([hidden]){display:grid;gap:8px}
+.quote-image-settings input[type=file]{min-width:0;max-width:100%}
+.quote-card-pdf-page{display:block;width:auto;height:auto;max-width:100%;max-height:68dvh;margin-inline:auto}
 .quote-image-custom-size:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .quote-image-custom-size input{width:100%;min-width:0}
 .quote-image-custom-size p{grid-column:1/-1;color:var(--ui-danger)}
 .quote-image-settings input[type=range]{width:100%;margin:0;accent-color:var(--accent)}
 .quote-image-reserve-controls:not([hidden]){display:grid;gap:8px}
-.quote-image-settings [data-reserve-amount] > span{display:flex;justify-content:space-between;gap:8px}
-.quote-image-settings [data-reserve-percent]{font-variant-numeric:tabular-nums}
+.quote-image-settings :is([data-reserve-amount],[data-logo-size]) > span{display:flex;justify-content:space-between;gap:8px}
+.quote-image-settings :is([data-reserve-percent],[data-logo-percent]){font-variant-numeric:tabular-nums}
 .quote-image-settings input[type=checkbox]{accent-color:var(--accent)}
 .quote-image-settings [data-add-images]{justify-self:start}
 .quote-image-settings p{font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}

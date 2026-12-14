@@ -25,9 +25,9 @@ function wrapText(context, text, width) {
     return lines;
 }
 
-function drawBranding(context, { icon, text, position }, width, height, margin, edge) {
+function drawBranding(context, { icon, text, position, logoScale = 100 }, width, height, margin, edge, textColor) {
     if (!icon && !text) return 0;
-    const iconSize = icon ? Math.round(edge * 0.045) : 0;
+    const iconSize = icon ? Math.round(edge * 0.045 * logoScale / 100) : 0;
     const fontSize = Math.max(11, Math.round(edge * 0.024));
     const gap = icon && text ? Math.round(edge * 0.012) : 0;
     const rowHeight = Math.max(iconSize, text ? fontSize * 1.3 : 0);
@@ -47,7 +47,7 @@ function drawBranding(context, { icon, text, position }, width, height, margin, 
     if (text) {
         context.textAlign = 'left';
         context.textBaseline = 'middle';
-        context.fillStyle = '#fff';
+        context.fillStyle = textColor ?? '#fff';
         context.shadowColor = '#10152a';
         context.shadowBlur = 4;
         context.fillText(text, x + iconSize + gap, y + rowHeight / 2, textWidth);
@@ -79,7 +79,7 @@ function drawQuoteContent(context, quote, settings, width, height, imageEdge) {
     const edge = Math.min(width, height);
     const margin = Math.round(edge * 0.09);
     const textWidth = width - 2 * margin;
-    const brandSpace = drawBranding(context, settings.branding, width, height, margin, edge);
+    const brandSpace = drawBranding(context, settings.branding, width, height, margin, edge, settings.textColor);
     const textTop = margin + (settings.branding.position.startsWith('top-') ? brandSpace : 0);
     const textBottom = height - margin - (settings.branding.position.startsWith('bottom-') ? brandSpace : 0);
     const textHeight = textBottom - textTop;
@@ -134,11 +134,11 @@ function drawQuoteContent(context, quote, settings, width, height, imageEdge) {
     context.textAlign = settings.align;
     context.textBaseline = 'top';
     context.font = wordsFont;
-    context.fillStyle = '#fff';
+    context.fillStyle = settings.textColor ?? '#fff';
     const creditY = drawTextLines(context, words, textX, y, wordsStep, wordsSize, settings.effect);
 
     context.font = creditsFont;
-    context.fillStyle = '#f1eaff';
+    context.fillStyle = settings.textColor ?? '#f1eaff';
     drawTextLines(context, credits, textX, creditY + gap, creditsStep, creditSize, settings.effect);
 }
 
@@ -167,9 +167,11 @@ export function renderQuoteImage(canvas, quote, background, settings, regions) {
     const context = canvas.getContext('2d');
     context.fillStyle = '#161a34';
     context.fillRect(0, 0, width, height);
-    const scale = Math.max(width / background.naturalWidth, height / background.naturalHeight);
-    const imageWidth = background.naturalWidth * scale;
-    const imageHeight = background.naturalHeight * scale;
+    const sourceWidth = background.videoWidth ?? background.naturalWidth;
+    const sourceHeight = background.videoHeight ?? background.naturalHeight;
+    const scale = Math.max(width / sourceWidth, height / sourceHeight);
+    const imageWidth = sourceWidth * scale;
+    const imageHeight = sourceHeight * scale;
     context.drawImage(background, (width - imageWidth) * settings.cropX / 100,
         (height - imageHeight) * settings.cropY / 100, imageWidth, imageHeight);
     context.fillStyle = `rgba(13, 17, 36, ${settings.shade / 100})`;

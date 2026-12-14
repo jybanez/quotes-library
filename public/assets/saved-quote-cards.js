@@ -1,5 +1,5 @@
-import { openQuoteImageEditor } from './quote-image-editor.js?v=social-sizes';
-import { downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=1';
+import { openQuoteImageEditor } from './quote-image-editor.js?v=card-types';
+import { downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=card-types';
 import { cardNameLimit, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper345';
 import { cardNameDialog, deleteCardDialog } from './saved-quote-card-dialogs.js?v=1-helper345';
 
