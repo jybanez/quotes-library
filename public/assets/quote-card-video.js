@@ -1,5 +1,6 @@
-export async function recordQuoteCard(canvas, draw, { clip, music, duration, signal, quoteId }) {
-    const videoTypes = music
+export async function recordQuoteCard(canvas, draw, { clip, clipVolume = 0, music, duration, signal, quoteId }) {
+    const includeClipAudio = Boolean(clip && clipVolume > 0);
+    const videoTypes = music || includeClipAudio
         ? ['video/webm;codecs=vp8,opus', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/webm']
         : ['video/webm;codecs=vp8', 'video/mp4', 'video/webm'];
     const mimeType = typeof MediaRecorder === 'function'
@@ -11,32 +12,46 @@ export async function recordQuoteCard(canvas, draw, { clip, music, duration, sig
     let stream;
     let audioContext;
     let audioStream;
+    let recordingClip = clip;
     let musicSource;
     let recorder;
     let frame;
     let timer;
     let cancel;
     try {
-        if (music) {
+        if (music || includeClipAudio) {
             audioContext = new AudioContext();
             await audioContext.resume();
-            const response = await fetch(music, { signal });
-            if (!response.ok) throw new Error('The selected music could not be loaded.');
-            const buffer = await audioContext.decodeAudioData(await response.arrayBuffer());
-            musicSource = audioContext.createBufferSource();
-            musicSource.buffer = buffer;
-            musicSource.loop = true;
             const destination = audioContext.createMediaStreamDestination();
-            musicSource.connect(destination);
             audioStream = destination.stream;
+            if (includeClipAudio) {
+                // A new element lets each export own its audio graph and leaves preview volume intact.
+                recordingClip = clip.cloneNode();
+                recordingClip.loop = recordingClip.playsInline = true;
+                recordingClip.muted = false;
+                recordingClip.volume = 1;
+                const source = audioContext.createMediaElementSource(recordingClip);
+                const gain = audioContext.createGain();
+                gain.gain.value = clipVolume;
+                source.connect(gain).connect(destination);
+            }
+            if (music) {
+                const response = await fetch(music, { signal });
+                if (!response.ok) throw new Error('The selected music could not be loaded.');
+                const buffer = await audioContext.decodeAudioData(await response.arrayBuffer());
+                musicSource = audioContext.createBufferSource();
+                musicSource.buffer = buffer;
+                musicSource.loop = true;
+                musicSource.connect(destination);
+            }
         }
         signal.throwIfAborted();
-        if (clip) {
-            clip.currentTime = 0;
-            await clip.play();
+        if (recordingClip) {
+            recordingClip.currentTime = 0;
+            await recordingClip.play();
         }
         signal.throwIfAborted();
-        draw();
+        draw(recordingClip);
         stream = canvas.captureStream(30);
         for (const track of audioStream?.getAudioTracks() ?? []) stream.addTrack(track);
         recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 5_000_000 });
@@ -56,7 +71,7 @@ export async function recordQuoteCard(canvas, draw, { clip, music, duration, sig
             musicSource?.start();
             function paint() {
                 try {
-                    draw();
+                    draw(recordingClip);
                     stream.getVideoTracks()[0].requestFrame?.();
                 } catch (error) {
                     reject(error);
@@ -94,7 +109,11 @@ export async function recordQuoteCard(canvas, draw, { clip, music, duration, sig
         if (recorder && recorder.state !== 'inactive') recorder.stop();
         stream?.getTracks().forEach(track => track.stop());
         audioStream?.getTracks().forEach(track => track.stop());
+        recordingClip?.pause();
+        if (recordingClip !== clip) {
+            recordingClip.removeAttribute('src');
+            recordingClip.load();
+        }
         if (audioContext) await audioContext.close();
-        clip?.pause();
     }
 }

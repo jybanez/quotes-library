@@ -2,14 +2,14 @@ import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgr
 import { prepareHelpers } from './helpers-ui.js?v=0.21.345-navbar';
 import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=card-types';
 import { previewQuoteCardPdf, printPixelsPerInch, quoteCardPdf } from './quote-card-pdf.js?v=card-types';
-import { recordQuoteCard } from './quote-card-video.js?v=stored-media';
+import { recordQuoteCard } from './quote-card-video.js?v=clip-volume';
 import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper345';
 import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper345';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
-import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary, releaseVideo } from './customer-image-library.js?v=video-thumbnails';
-import { imageSourceButtons, mountDriveImagePicker } from './drive-image-picker.js?v=card-media';
+import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary, releaseVideo } from './customer-image-library.js?v=video-section';
+import { imageSourceButtons, mountDriveImagePicker } from './drive-image-picker.js?v=video-section';
 import { accountMusicUrl, loadAccountMusic, uploadAccountTrack } from './fullscreen-music.js?v=card-media';
 
 let opening = false;
@@ -53,10 +53,19 @@ function editorContent(createIcon, socialSizes) {
                     <span id="quote-image-background-heading">Background</span>
                 </div>
                 ${imagePickerFields('Upload')}
-                <p data-video-background-help hidden>Choose a still image or an MP4 or WebM clip up to 32 MB. Clips loop silently.</p>
                 <label>Horizontal crop <input type="range" name="cropX" min="0" max="100" value="50"></label>
                 <label>Vertical crop <input type="range" name="cropY" min="0" max="100" value="50"></label>
                 <label>Background shade <input type="range" name="shade" min="0" max="85" value="59"></label>
+            </fieldset>
+            <fieldset data-video-clip aria-labelledby="quote-card-video-heading" hidden>
+                <div class="quote-image-section-heading">
+                    <span id="quote-card-video-heading">Video</span>
+                </div>
+                ${imagePickerFields('Upload', 'video')}
+                <p>MP4 or WebM up to 32 MB. Choose No video to use the background image.</p>
+                <label>Video volume
+                    <input type="range" name="clipVolume" min="0" max="100" value="0" aria-valuetext="Muted" disabled>
+                </label>
             </fieldset>
             <fieldset data-video-music aria-labelledby="quote-card-music-heading" hidden>
                 <div class="quote-image-section-heading">
@@ -575,11 +584,8 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         const print = mode === 'print';
         form.querySelector('[data-image-size]').hidden = !image;
         form.querySelector('[data-video-duration]').hidden = !video;
-        form.querySelector('[data-video-background-help]').hidden = !video;
+        videoFields.hidden = !video;
         musicFields.hidden = !video;
-        backgroundSource.imagePicker.setVideoMode(video);
-        backgroundSource.upload.setAttribute('aria-label', video ? 'Upload background images or videos' : 'Upload background images');
-        backgroundSource.drive?.setAttribute('aria-label', video ? 'Import background images or videos from Google Drive' : 'Import background images from Google Drive');
         if (video) void ensureMusic();
         form.querySelector('[data-video-layout]').hidden = !video;
         form.querySelector('[data-print-layout]').hidden = !print;
@@ -659,7 +665,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                 const styles = await fonts.textStyles(quoteKey, attributionKey);
                 if (disposed || current !== revision) return;
                 const frameBackground = video && clip ? clip : background;
-                drawCurrent = target => drawQuoteCard(target, quote, settings, frameBackground, brandIcon, styles);
+                drawCurrent = (target, media = frameBackground) => drawQuoteCard(target, quote, settings, media, brandIcon, styles);
                 const regions = drawCurrent(canvas);
                 preview.setReservedArea(regions.reserved);
                 preview.update();
@@ -684,20 +690,37 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     const brandingSource = imageSourceButtons(brandingFields, createIcon, 'branding icons', {
         toolbarHost: brandingFields.querySelector('.quote-image-section-heading'),
     });
-    backgroundSource.driveKind = () => cardType() === 'video' ? 'background' : 'image';
     backgroundSource.imagePicker = mountImagePicker(backgroundFields, library, 'background',
-        [[quote.scene, 'Category scene']], categoryImage, (media, id, option, video) => {
-            if (video || cardType() === 'video') releaseClip();
-            if (video) {
-                clip = media;
-                redraw();
-                return;
-            }
+        [[quote.scene, 'Category scene']], categoryImage, (media, id) => {
             background = media;
             backgroundId = id;
             missing.delete('backgroundId');
             redraw();
-        }, { selectedId: backgroundId, allowMissingSelection: true, allowVideo: true });
+        }, { selectedId: backgroundId, allowMissingSelection: true });
+
+    const videoFields = form.querySelector('[data-video-clip]');
+    const videoSource = imageSourceButtons(videoFields, createIcon, 'background videos', {
+        toolbarHost: videoFields.querySelector('.quote-image-section-heading'),
+    });
+    const clipVolume = form.elements.clipVolume;
+    videoSource.driveKind = () => 'video';
+    videoSource.imagePicker = mountImagePicker(videoFields, library, 'video', [[null, 'No video']], null, media => {
+        releaseClip();
+        clip = media;
+        clipVolume.disabled = !clip;
+        syncClipVolume();
+        redraw();
+    });
+    clipVolume.addEventListener('input', syncClipVolume);
+
+    function syncClipVolume() {
+        const volume = clipVolume.valueAsNumber;
+        clipVolume.setAttribute('aria-valuetext', volume ? volume + '%' : 'Muted');
+        if (clip) {
+            clip.volume = volume / 100;
+            clip.muted = volume === 0;
+        }
+    }
     brandingSource.imagePicker = mountImagePicker(brandingFields, library, 'icon',
         [[quotationIcon, 'App icon'], [null, 'No icon']], appIcon, (image, id, option) => {
             brandIcon = image;
@@ -828,7 +851,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     shell.className = 'quote-image-editor-shell';
     shell.append(content);
     mountDriveImagePicker(shell, content, library, quote.driveImageImport === true,
-        [backgroundSource, brandingSource, musicSource], 'Back to quote card');
+        [backgroundSource, videoSource, brandingSource, musicSource], 'Back to quote card');
     function selectSavedFont(saved) {
         if (disposed) return;
         appendFont(saved);
@@ -884,7 +907,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         redraw();
     });
     form.addEventListener('input', event => {
-        if (event.target.matches('input[type=file], [name="showReserveGuide"]')) return;
+        if (event.target === clipVolume || event.target.matches('input[type=file], [name="showReserveGuide"]')) return;
         if (event.target === textColorInput) textColor = textColorInput.value;
         if (fontSelectors.includes(event.target)) {
             const { name, value } = event.target;
@@ -942,8 +965,8 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                     showStatus('Recording video… Keep this tab open.');
                     const output = document.createElement('canvas');
                     const draw = drawCurrent;
-                    const file = await recordQuoteCard(output, () => draw(output), {
-                        clip, music, duration: Number(form.elements.videoDuration.value),
+                    const file = await recordQuoteCard(output, media => draw(output, media), {
+                        clip, clipVolume: clipVolume.valueAsNumber / 100, music, duration: Number(form.elements.videoDuration.value),
                         signal: outputLifetime.signal, quoteId: quote.id,
                     });
                     if (!disposed) {

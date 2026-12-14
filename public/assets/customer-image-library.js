@@ -88,10 +88,11 @@ async function showVideoThumbnail(button, url, signal) {
     }
 }
 
-export function imagePickerFields(label) {
+export function imagePickerFields(label, kind = 'image') {
+    const accept = kind === 'video' ? '.mp4,.webm,video/mp4,video/webm' : '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp';
     return `
         <div class="quote-image-thumbnails" data-image-options></div>
-        <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple hidden>
+        <input type="file" accept="${accept}" multiple hidden>
         <button type="button" class="ui-button" data-add-images>${label}</button>
         <p role="status" data-image-status></p>`;
 }
@@ -172,26 +173,23 @@ async function confirmRemoval(title, video) {
 }
 
 export function mountImagePicker(fieldset, library, kind, options = [], defaultImage = null, onSelect = null,
-    { selectedId = null, selectedOption = 0, allowMissingSelection = false, allowDeletion = true, loadFullImage = true, allowVideo = false } = {}) {
+    { selectedId = null, selectedOption = 0, allowMissingSelection = false, allowDeletion = true, loadFullImage = true } = {}) {
     const gallery = fieldset.querySelector('[data-image-options]');
     const picker = fieldset.querySelector('input[type=file]');
     const upload = fieldset.querySelector('[data-add-images]');
     const status = fieldset.querySelector('[data-image-status]');
     const tiles = new Map();
-    const imageAccept = picker.accept;
+    const videoPicker = kind === 'video';
     const videoPreviews = new WeakMap();
-    const previewObserver = allowVideo ? new IntersectionObserver(entries => {
+    const previewObserver = videoPicker ? new IntersectionObserver(entries => {
         for (const { target, isIntersecting } of entries) {
-            if (!isIntersecting || !videoMode || !target.isConnected) continue;
+            if (!isIntersecting || !target.isConnected) continue;
             previewObserver.unobserve(target);
             void showVideoThumbnail(target, videoPreviews.get(target), library.signal);
         }
     }) : null;
     if (previewObserver) library.signal.addEventListener('abort', () => previewObserver.disconnect(), { once: true });
     let selected;
-    let selectedImage;
-    let selectedVideo;
-    let videoMode = false;
     let selection = 0;
 
     function showSelected(button) {
@@ -200,14 +198,9 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
         selected?.setAttribute('aria-pressed', 'true');
     }
 
-    function select(button, media, id = null, option = null, video = false) {
-        if (video) selectedVideo = button;
-        else {
-            selectedImage = button;
-            if (videoMode) selectedVideo = undefined;
-        }
+    function select(button, media, id = null, option = null) {
         showSelected(button);
-        onSelect(media, id, option, video);
+        onSelect(media, id, option);
     }
 
     async function choose(button, url, version, id, option, video = false) {
@@ -217,7 +210,7 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
         }
         try {
             const media = video ? await loadVideo(url, library.signal) : await loadImage(url);
-            if (!library.signal.aborted && version === selection && gallery.contains(button)) select(button, media, id, option, video);
+            if (!library.signal.aborted && version === selection && gallery.contains(button)) select(button, media, id, option);
             else if (video) releaseVideo(media);
         } catch {
             if (!library.signal.aborted && version === selection) status.textContent = video ? 'That video could not be opened.' : 'That image could not be opened.';
@@ -228,7 +221,6 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
         const tile = document.createElement('div');
         tile.className = 'quote-image-tile';
         tile.toggleAttribute('data-background-video', video);
-        tile.hidden = video && !videoMode;
         const thumbnail = document.createElement(onSelect ? 'button' : 'div');
         thumbnail.className = 'quote-image-thumbnail';
         thumbnail.title = title;
@@ -284,8 +276,7 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
                 previewObserver?.unobserve(thumbnail);
                 tile.remove();
                 tiles.delete(id);
-                if (selectedVideo === thumbnail) selectedVideo = undefined;
-                if (selected === thumbnail || selectedImage === thumbnail) {
+                if (selected === thumbnail) {
                     select(defaultButtons[0], defaultImage, null, 0);
                 }
                 updateEmpty();
@@ -317,10 +308,9 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
     }
 
     const defaultButtons = options.map(([url, name], index) => addTile(name, url, url, undefined, undefined, index));
-    library.images.filter(asset => asset.kind === kind || (allowVideo && asset.kind === 'video')).forEach(asset => addAsset(asset));
+    library.images.filter(asset => asset.kind === kind).forEach(asset => addAsset(asset));
     selected = tiles.get(String(selectedId));
     if (!selected && (selectedId === null || !allowMissingSelection)) selected = defaultButtons[selectedOption];
-    selectedImage = selected;
     selected?.setAttribute('aria-pressed', 'true');
     updateEmpty();
     upload.disabled = library.storage.limitBytes === 0;
@@ -331,7 +321,7 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
         void uploadFiles(files);
     });
 
-    async function uploadFiles(files, includeVideo = videoMode) {
+    async function uploadFiles(files) {
         if (!files.length) return;
         upload.disabled = true;
         status.textContent = '';
@@ -348,20 +338,15 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
         const errors = [];
         let first;
         let uploaded = 0;
-        let uploadedVideos = 0;
         try {
             for (const [index, file] of files.entries()) {
                 if (library.signal.aborted) return;
                 try {
-                    const video = includeVideo && (/^video\//i.test(file.type) || /\.(mp4|webm)$/i.test(file.name));
-                    const { image, created } = await library.add(video ? 'video' : kind, file);
+                    const { image, created } = await library.add(kind, file);
                     if (library.signal.aborted) return;
                     const thumbnail = addAsset(image, placeholders[index]);
-                    first ??= { thumbnail, id: image.id, video };
-                    if (created) {
-                        uploaded += 1;
-                        if (video) uploadedVideos += 1;
-                    }
+                    first ??= { thumbnail, id: image.id };
+                    if (created) uploaded += 1;
                 } catch (error) {
                     errors.push(`${file.name} — ${error.message}`);
                 } finally {
@@ -369,14 +354,14 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
                 }
             }
             if (library.signal.aborted) return;
-            if (first && onSelect && version === selection && (!first.video || videoMode)) {
-                await choose(first.thumbnail, customerImageUrl(first.id), version, first.id, null, first.video);
+            if (first && onSelect && version === selection) {
+                await choose(first.thumbnail, customerImageUrl(first.id), version, first.id, null, videoPicker);
             }
             if (library.signal.aborted) return;
             if (errors.length) status.textContent = errors.join(' ');
             else if (!status.textContent) updateEmpty();
-            if (uploadedVideos) {
-                notifyImageChange(uploaded === 1 ? 'Video saved to Media Storage.' : 'Backgrounds saved to Media Storage.');
+            if (uploaded && videoPicker) {
+                notifyImageChange(uploaded === 1 ? 'Video saved to Media Storage.' : 'Videos saved to Media Storage.');
             } else if (uploaded) {
                 notifyImageChange(uploaded === 1 ? 'Image uploaded.' : `${uploaded} images uploaded.`);
             }
@@ -387,17 +372,7 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
         }
     }
 
-    return {
-        uploadFiles,
-        setVideoMode(enabled) {
-            if (!allowVideo || enabled === videoMode) return;
-            videoMode = enabled;
-            selection++;
-            picker.accept = enabled ? imageAccept + ',video/mp4,video/webm,.mp4,.webm' : imageAccept;
-            for (const tile of gallery.querySelectorAll('[data-background-video]')) tile.hidden = !enabled;
-            showSelected(enabled && selectedVideo ? selectedVideo : selectedImage);
-        },
-    };
+    return { uploadFiles };
 }
 
 export async function openSavedImages() {
