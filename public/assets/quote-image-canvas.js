@@ -162,18 +162,25 @@ function drawTextLines(context, lines, x, y, step, size, effect) {
     return y;
 }
 
-export function renderQuoteImage(canvas, quote, background, settings, regions) {
+export function renderQuoteImage(canvas, quote, background, settings, regions, video) {
     const { width, height } = canvas;
     const context = canvas.getContext('2d');
     context.fillStyle = '#161a34';
     context.fillRect(0, 0, width, height);
-    const sourceWidth = background.videoWidth ?? background.naturalWidth;
-    const sourceHeight = background.videoHeight ?? background.naturalHeight;
-    const scale = Math.max(width / sourceWidth, height / sourceHeight);
-    const imageWidth = sourceWidth * scale;
-    const imageHeight = sourceHeight * scale;
-    context.drawImage(background, (width - imageWidth) * settings.cropX / 100,
-        (height - imageHeight) * settings.cropY / 100, imageWidth, imageHeight);
+    function drawMedia(media, scaleTo, x, y) {
+        const sourceWidth = media.videoWidth ?? media.naturalWidth;
+        const sourceHeight = media.videoHeight ?? media.naturalHeight;
+        if (!sourceWidth || !sourceHeight) return;
+        const scale = scaleTo(width / sourceWidth, height / sourceHeight);
+        const mediaWidth = sourceWidth * scale;
+        const mediaHeight = sourceHeight * scale;
+        context.drawImage(media, (width - mediaWidth) * x / 100,
+            (height - mediaHeight) * y / 100, mediaWidth, mediaHeight);
+    }
+    drawMedia(background, Math.max, settings.cropX, settings.cropY);
+    if (video?.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+        drawMedia(video, settings.videoFit === 'fit' ? Math.min : Math.max, settings.videoX, settings.videoY);
+    }
     context.fillStyle = `rgba(13, 17, 36, ${settings.shade / 100})`;
     context.fillRect(0, 0, width, height);
 
