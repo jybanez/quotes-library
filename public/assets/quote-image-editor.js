@@ -453,10 +453,13 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         multi: false,
         allowNone: false,
         items: [
-            { id: 'image', label: 'Image', pressed: true },
-            { id: 'video', label: 'Video' },
-            { id: 'print', label: 'Print' },
-        ],
+            { id: 'image', label: 'Image', iconName: 'media.image', pressed: true },
+            { id: 'video', label: 'Video', iconName: 'media.video' },
+            { id: 'print', label: 'Print', iconName: 'assets.document' },
+        ].map(({ iconName, ...item }) => ({
+            ...item,
+            icon: createIcon(iconName, { size: 16, decorative: true }).outerHTML,
+        })),
         onChange: redraw,
     });
     const cardType = () => cardTypes.getValue();
