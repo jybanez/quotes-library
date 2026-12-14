@@ -858,14 +858,16 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         row.setAttribute('role', 'group');
         row.setAttribute('aria-label', name);
         row.innerHTML = '<button class="ui-button" type="button" data-audio-grip aria-describedby="quote-card-audio-order-help"></button>'
-            + '<div class="quote-card-audio-body"><div class="quote-card-audio-name"></div>'
+            + '<div class="quote-card-audio-body"><div class="quote-card-audio-heading">'
+            + '<div class="quote-card-audio-name"></div><button class="ui-button" type="button" data-audio-remove></button></div>'
             + '<div class="quote-card-audio-controls">'
-            + '<input class="ui-input" title="Start at (seconds)" aria-label="Start at (seconds)" type="number" min="0" step="0.1" value="0">'
-            + '<input title="Volume" aria-label="Volume" type="range" min="0" max="100" value="100" aria-valuetext="100%">'
-            + '<button class="ui-button" type="button" data-audio-remove></button></div></div>';
+            + '<span class="quote-card-audio-control"><input class="ui-input" title="Start at (seconds)" aria-label="Start at (seconds)" type="number" min="0" step="0.1" value="0"></span>'
+            + '<span class="quote-card-audio-control"><input title="Volume" aria-label="Volume" type="range" min="0" max="100" value="100" aria-valuetext="100%"></span></div></div>';
         const title = row.querySelector('.quote-card-audio-name');
         title.textContent = title.title = name;
         const [start, volume] = row.querySelectorAll('input');
+        start.before(createIcon('time.clock', { size: 14, decorative: true }));
+        volume.before(createIcon('actions.volume', { size: 14, decorative: true }));
         const grip = row.querySelector('[data-audio-grip]');
         const remove = row.querySelector('[data-audio-remove]');
         grip.setAttribute('aria-label', 'Reorder ' + name);
