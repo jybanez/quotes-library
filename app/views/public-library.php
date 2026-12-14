@@ -342,7 +342,8 @@ if ($canonical !== null) {
     $description = mb_strimwidth($description, 0, 160, '…', 'UTF-8');
     $socialTopic = $section === 'quote' ? webTopicFor($rows[0], null) : $category;
     $socialTopic = in_array($socialTopic, LIBRARY_TOPICS, true) ? $socialTopic : 'peace';
-    $hasAuthorPreview = $section === 'author' && !empty($profile['has_portrait']);
+    $hasAuthorPreview = $section === 'author' && !empty($profile['has_portrait'])
+        && empty($profile['suppress_social_portrait']);
     $socialImage = $scope['origin'] . ($hasAuthorPreview ? webPublicPortraitUrl($authorId, $profile, original: true)
         : ($shareCard['path'] ?? LIBRARY_PATH . '/scenes/' . $socialTopic . '.webp'));
     $socialImageType = $hasAuthorPreview ? $profile['portrait_type'] : ($shareCard === null ? 'image/webp' : 'image/jpeg');
