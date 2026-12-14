@@ -1,8 +1,8 @@
 import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgrade.js?v=saved-cards';
 import { prepareHelpers } from './helpers-ui.js?v=0.21.345-navbar';
-import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=card-types';
+import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=video-timeline';
 import { previewQuoteCardPdf, printPixelsPerInch, quoteCardPdf } from './quote-card-pdf.js?v=card-types';
-import { recordQuoteCard } from './quote-card-video.js?v=clip-volume';
+import { clipTime, prepareQuoteCardPlayback, recordQuoteCard } from './quote-card-video.js?v=video-timeline';
 import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper345';
 import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper345';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
@@ -63,18 +63,24 @@ function editorContent(createIcon, socialSizes) {
                 </div>
                 ${imagePickerFields('Upload', 'video')}
                 <p>MP4 or WebM up to 32 MB. Choose No video to use the background image.</p>
-                <label>Video volume
-                    <input type="range" name="clipVolume" min="0" max="100" value="0" aria-valuetext="Muted" disabled>
-                </label>
+                <fieldset data-video-framing disabled>
+                    <label>Video fit <select name="videoFit" class="ui-input"><option value="fill">Fill</option><option value="fit">Fit</option></select></label>
+                    <label>Horizontal position <input type="range" name="videoX" min="0" max="100" value="50"></label>
+                    <label>Vertical position <input type="range" name="videoY" min="0" max="100" value="50"></label>
+                    <button type="button" class="ui-button" data-video-reset>Reset framing</button>
+                    <label>Video volume <input type="range" name="clipVolume" min="0" max="100" value="0" aria-valuetext="Muted"></label>
+                </fieldset>
             </fieldset>
             <fieldset data-video-music aria-labelledby="quote-card-music-heading" hidden>
                 <div class="quote-image-section-heading">
                     <span id="quote-card-music-heading">Background Music / Audio</span>
                 </div>
-                <label>Saved track
-                    <select name="videoMusic" class="ui-input"><option value="">No music</option></select>
-                </label>
-                <input type="file" name="musicUpload" accept=".mp3,audio/mpeg" hidden>
+                <div class="quote-card-audio-add">
+                    <label>Saved track <select name="videoMusic" class="ui-input"><option value="">Choose a track</option></select></label>
+                    <button type="button" class="ui-button" data-add-track disabled>Add track</button>
+                </div>
+                <div data-audio-tracks></div>
+                <input type="file" name="musicUpload" accept=".mp3,audio/mpeg" multiple hidden>
                 <button type="button" class="ui-button" data-add-images>Upload</button>
                 <p role="status" data-image-status></p>
             </fieldset>
@@ -115,8 +121,6 @@ function editorContent(createIcon, socialSizes) {
                             <option value="1920x1080">Widescreen · 1920 × 1080</option>
                         </select>
                     </label>
-                    <button type="button" class="ui-button" data-video-preview>Play preview</button>
-                    <p role="status" data-video-status></p>
                 </div>
                 <div data-print-layout hidden>
                     <label>Paper size
@@ -257,6 +261,13 @@ function editorContent(createIcon, socialSizes) {
                     <button type="button" class="ui-button" data-zoom="in" aria-label="Zoom in">+</button>
                 </div>
                 <button type="button" class="ui-button" data-zoom="fit">Fit</button>
+            </div>
+            <div class="quote-card-transport" role="group" aria-label="Video playback" hidden>
+                <button type="button" class="ui-button" data-video-preview>Play</button>
+                <button type="button" class="ui-button" data-video-restart>Restart</button>
+                <input type="range" min="0" max="10" step="0.1" value="0" aria-label="Playback position" data-video-seek>
+                <span data-video-time>0:00 / 0:10</span>
+                <p class="quote-image-error" role="status" data-video-status></p>
             </div>
             <p class="quote-image-error" role="status" data-render-status></p>
         </section>`;
@@ -446,13 +457,20 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     let copying = false;
     let paper;
     let clip;
-    let music;
-    let musicPlayer;
     let playback;
+    let timelinePosition = 0;
+    let resumeAfterSeek = false;
+    const audioTracks = [];
+    const audioBuffers = new Map();
     let drawCurrent;
     const outputLifetime = new AbortController();
-    const videoStatus = form.querySelector('[data-video-status]');
-    const videoPreview = form.querySelector('[data-video-preview]');
+    const transport = content.querySelector('.quote-card-transport');
+    const videoStatus = transport.querySelector('[data-video-status]');
+    const videoPreview = transport.querySelector('[data-video-preview]');
+    const restart = transport.querySelector('[data-video-restart]');
+    const seek = transport.querySelector('[data-video-seek]');
+    const time = transport.querySelector('[data-video-time]');
+    const duration = () => Number(form.elements.videoDuration.value);
     const cardTypes = createToggleGroup(form.querySelector('.quote-card-type-options'), {
         name: 'Card Type',
         variant: 'segmented',
@@ -528,7 +546,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             saveButton.hidden = !image;
             saveButton.disabled = !ready;
         }
-        videoPreview.disabled = !ready || downloading;
+        videoPreview.disabled = restart.disabled = seek.disabled = !ready || downloading;
         if (downloadButton) downloadButton.disabled = missing.size > 0 || (!ready && !pendingRender) || downloading;
         if (downloadButton) {
             const label = { image: 'Download', video: 'Download video', print: 'Preview PDF' }[cardType()];
@@ -586,6 +604,13 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         form.querySelector('[data-video-duration]').hidden = !video;
         videoFields.hidden = !video;
         musicFields.hidden = !video;
+        transport.hidden = !video;
+        content.querySelector('.quote-image-preview').setAttribute('aria-label', video ? 'Video preview' : 'Image preview');
+        updateTimeline(timelinePosition);
+        for (const track of audioTracks) {
+            track.start.max = duration();
+            track.start.value = Math.min(track.start.valueAsNumber || 0, duration());
+        }
         if (video) void ensureMusic();
         form.querySelector('[data-video-layout]').hidden = !video;
         form.querySelector('[data-print-layout]').hidden = !print;
@@ -664,8 +689,14 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             try {
                 const styles = await fonts.textStyles(quoteKey, attributionKey);
                 if (disposed || current !== revision) return;
-                const frameBackground = video && clip ? clip : background;
-                drawCurrent = (target, media = frameBackground) => drawQuoteCard(target, quote, settings, media, brandIcon, styles);
+                const framing = video ? {
+                    videoFit: form.elements.videoFit.value,
+                    videoX: form.elements.videoX.valueAsNumber,
+                    videoY: form.elements.videoY.valueAsNumber,
+                } : {};
+                const design = { ...settings, ...framing };
+                drawCurrent = (target, media = video ? clip : undefined) =>
+                    drawQuoteCard(target, quote, design, background, brandIcon, styles, media);
                 const regions = drawCurrent(canvas);
                 preview.setReservedArea(regions.reserved);
                 preview.update();
@@ -707,20 +738,25 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     videoSource.imagePicker = mountImagePicker(videoFields, library, 'video', [[null, 'No video']], null, media => {
         releaseClip();
         clip = media;
-        clipVolume.disabled = !clip;
-        syncClipVolume();
+        videoFields.querySelector('[data-video-framing]').disabled = !clip;
+        if (clip) {
+            clip.addEventListener('seeked', () => {
+                if (!playback && cardType() === 'video') drawCurrent?.(canvas);
+            }, { signal: outputLifetime.signal });
+            clip.currentTime = clipTime(clip, timelinePosition);
+        }
         redraw();
     });
-    clipVolume.addEventListener('input', syncClipVolume);
-
-    function syncClipVolume() {
+    clipVolume.addEventListener('input', () => {
         const volume = clipVolume.valueAsNumber;
         clipVolume.setAttribute('aria-valuetext', volume ? volume + '%' : 'Muted');
-        if (clip) {
-            clip.volume = volume / 100;
-            clip.muted = volume === 0;
-        }
-    }
+        stopVideoPreview();
+    });
+    videoFields.querySelector('[data-video-reset]').addEventListener('click', () => {
+        form.elements.videoFit.value = 'fill';
+        form.elements.videoX.value = form.elements.videoY.value = 50;
+        redraw();
+    });
     brandingSource.imagePicker = mountImagePicker(brandingFields, library, 'icon',
         [[quotationIcon, 'App icon'], [null, 'No icon']], appIcon, (image, id, option) => {
             brandIcon = image;
@@ -742,9 +778,14 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     musicSource.upload.disabled = !library.storage.limitBytes;
     musicSource.upload.addEventListener('click', () => musicUpload.click());
 
-    function setTracks(tracks, id = musicSelect.value) {
-        musicSelect.replaceChildren(new Option('No music', ''), ...tracks.map(track => new Option(track.name, track.id)));
-        musicSelect.value = tracks.some(track => String(track.id) === id) ? id : '';
+    const trackList = musicFields.querySelector('[data-audio-tracks]');
+    const addTrackButton = musicFields.querySelector('[data-add-track]');
+
+    function setTracks(tracks) {
+        const selected = musicSelect.value;
+        musicSelect.replaceChildren(new Option('Choose a track', ''), ...tracks.map(track => new Option(track.name, track.id)));
+        musicSelect.value = tracks.some(track => String(track.id) === selected) ? selected : '';
+        addTrackButton.disabled = !musicSelect.value || uploadingMusic;
     }
 
     function ensureMusic() {
@@ -756,34 +797,66 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         return musicList;
     }
 
-    function selectMusic() {
+    function addTrack(id, name) {
         stopVideoPreview();
-        releaseMusic();
-        if (!musicSelect.value) return;
-        music = accountMusicUrl('file', { id: musicSelect.value });
-        musicPlayer = new Audio(music);
-        musicPlayer.loop = true;
+        const row = document.createElement('fieldset');
+        row.className = 'quote-card-audio-track';
+        row.innerHTML = '<legend></legend>'
+            + '<label>Volume <input type="range" min="0" max="100" value="100" aria-valuetext="100%"></label>'
+            + '<label>Start at (seconds) <input class="ui-input" type="number" min="0" step="0.1" value="0"></label>'
+            + '<button class="ui-button" type="button">Remove</button>';
+        row.querySelector('legend').textContent = name;
+        const [volume, start] = row.querySelectorAll('input');
+        const remove = row.querySelector('button');
+        const track = { url: accountMusicUrl('file', { id }), volume, start };
+        start.max = duration();
+        remove.setAttribute('aria-label', 'Remove ' + name);
+        remove.addEventListener('click', () => {
+            stopVideoPreview();
+            audioTracks.splice(audioTracks.indexOf(track), 1);
+            if (!audioTracks.some(item => item.url === track.url)) audioBuffers.delete(track.url);
+            row.remove();
+            musicSelect.focus();
+        });
+        row.addEventListener('input', () => {
+            volume.setAttribute('aria-valuetext', volume.value + '%');
+            stopVideoPreview();
+        });
+        start.addEventListener('change', () => {
+            start.value = Math.max(0, Math.min(start.valueAsNumber || 0, duration()));
+        });
+        audioTracks.push(track);
+        trackList.append(row);
     }
 
-    musicSource.uploadFiles = async ([file]) => {
-        if (!file || uploadingMusic) return;
+    musicSource.uploadFiles = async files => {
+        if (!files.length || uploadingMusic) return;
         uploadingMusic = true;
-        musicSource.upload.disabled = true;
-        musicSelect.disabled = true;
+        musicSource.upload.disabled = musicSelect.disabled = addTrackButton.disabled = true;
         musicSource.status.textContent = 'Saving music…';
+        const errors = [];
         try {
             await ensureMusic();
-            const result = await uploadAccountTrack(file, { signal: library.signal });
-            if (disposed) return;
-            setTracks(result.tracks, result.trackId);
-            selectMusic();
-            musicSource.status.textContent = result.created ? 'Saved to your music library.' : 'Selected from your music library.';
-        } catch (error) {
-            if (!disposed) musicSource.status.textContent = error.message;
+            for (const file of files) {
+                try {
+                    const result = await uploadAccountTrack(file, { signal: library.signal });
+                    if (disposed) return;
+                    setTracks(result.tracks);
+                    const saved = result.tracks.find(track => String(track.id) === String(result.trackId));
+                    if (saved) addTrack(saved.id, saved.name);
+                } catch (error) {
+                    if (disposed) return;
+                    errors.push(file.name + ' — ' + error.message);
+                }
+            }
+            musicSource.status.textContent = errors.join(' ') || 'Audio added.';
         } finally {
-            uploadingMusic = false;
-            musicSource.upload.disabled = !library.storage.limitBytes;
-            musicSelect.disabled = false;
+            if (!disposed) {
+                uploadingMusic = false;
+                musicSource.upload.disabled = !library.storage.limitBytes;
+                musicSelect.disabled = false;
+                addTrackButton.disabled = !musicSelect.value;
+            }
         }
     };
     musicUpload.addEventListener('change', () => {
@@ -791,15 +864,59 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         musicUpload.value = '';
         void musicSource.uploadFiles(files);
     });
-    musicSelect.addEventListener('change', selectMusic);
+    musicSelect.addEventListener('change', () => { addTrackButton.disabled = !musicSelect.value; });
+    addTrackButton.addEventListener('click', () => {
+        if (!musicSelect.value) return;
+        addTrack(musicSelect.value, musicSelect.selectedOptions[0].text);
+        musicSelect.value = '';
+        addTrackButton.disabled = true;
+        musicSelect.focus();
+    });
+
+    function playbackOptions() {
+        const length = duration();
+        return {
+            clip,
+            clipVolume: clipVolume.valueAsNumber / 100,
+            buffers: audioBuffers,
+            tracks: audioTracks.map(({ url, volume, start }) => ({
+                url, volume: volume.valueAsNumber / 100,
+                startAt: Math.max(0, Math.min(start.valueAsNumber || 0, length)),
+            })).filter(track => track.startAt < length),
+        };
+    }
+
+    function updateTimeline(seconds) {
+        const length = duration();
+        timelinePosition = Math.min(length, Math.max(0, seconds));
+        const format = value => '0:' + String(Math.floor(value)).padStart(2, '0');
+        seek.max = length;
+        seek.value = timelinePosition;
+        seek.setAttribute('aria-valuetext', timelinePosition.toFixed(1) + ' of ' + length + ' seconds');
+        time.textContent = format(timelinePosition) + ' / ' + format(length);
+    }
+
+    function seekPreview(seconds) {
+        updateTimeline(seconds);
+        if (clip && cardType() === 'video') {
+            const next = clipTime(clip, timelinePosition);
+            if (Math.abs(clip.currentTime - next) > 0.001) {
+                clip.currentTime = next;
+                return;
+            }
+        }
+        drawCurrent?.(canvas);
+    }
 
     function stopVideoPreview() {
         if (!playback) return;
-        cancelAnimationFrame(playback.frame);
+        const run = playback;
         playback = undefined;
-        clip?.pause();
-        musicPlayer?.pause();
-        videoPreview.textContent = 'Play preview';
+        const pausedAt = run.media ? run.position + run.media.elapsed() : timelinePosition;
+        cancelAnimationFrame(run.frame);
+        run.controller.abort();
+        videoPreview.textContent = 'Play';
+        seekPreview(pausedAt);
     }
 
     function releaseClip() {
@@ -808,45 +925,57 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         clip = undefined;
     }
 
-    function releaseMusic() {
-        if (musicPlayer) {
-            musicPlayer.pause();
-            musicPlayer.removeAttribute('src');
-            musicPlayer.load();
-        }
-        music = musicPlayer = undefined;
-    }
-
-    videoPreview.addEventListener('click', async () => {
-        if (playback) {
-            stopVideoPreview();
-            return;
-        }
-        const previewRun = playback = {};
-        const duration = Number(form.elements.videoDuration.value) * 1000;
-        videoPreview.textContent = 'Stop preview';
+    async function playVideoPreview() {
+        if (!ready || downloading || playback) return;
+        if (timelinePosition >= duration()) seekPreview(0);
+        const run = playback = { controller: new AbortController(), position: timelinePosition };
+        videoPreview.textContent = 'Pause';
         videoStatus.textContent = '';
         try {
-            if (clip) clip.currentTime = 0;
-            if (musicPlayer) musicPlayer.currentTime = 0;
-            await Promise.all([clip?.play(), musicPlayer?.play()]);
-            const started = performance.now();
-            function tick(now) {
-                if (playback !== previewRun) return;
-                if (now - started >= duration) {
+            const media = await prepareQuoteCardPlayback({ ...playbackOptions(), signal: run.controller.signal });
+            await media.start(run.position);
+            if (run !== playback) return;
+            run.media = media;
+            function tick() {
+                if (run !== playback) return;
+                const next = run.position + media.elapsed();
+                if (next >= duration()) {
                     stopVideoPreview();
                     return;
                 }
-                if (clip) drawCurrent(canvas);
-                previewRun.frame = requestAnimationFrame(tick);
+                updateTimeline(next);
+                if (media.video) drawCurrent(canvas, media.video);
+                run.frame = requestAnimationFrame(tick);
             }
-            if (playback === previewRun) previewRun.frame = requestAnimationFrame(tick);
-        } catch {
-            if (playback !== previewRun) return;
+            tick();
+        } catch (error) {
+            if (run !== playback) return;
             stopVideoPreview();
-            videoStatus.textContent = 'The preview could not play. Check your video and music files.';
+            videoStatus.textContent = error.message || 'The preview could not play.';
         }
+    }
+
+    videoPreview.addEventListener('click', () => {
+        if (playback) stopVideoPreview();
+        else void playVideoPreview();
     });
+    restart.addEventListener('click', () => {
+        const playing = Boolean(playback);
+        stopVideoPreview();
+        seekPreview(0);
+        if (playing) void playVideoPreview();
+    });
+    seek.addEventListener('input', () => {
+        const next = seek.valueAsNumber;
+        resumeAfterSeek ||= Boolean(playback);
+        stopVideoPreview();
+        seekPreview(next);
+    });
+    seek.addEventListener('change', () => {
+        if (resumeAfterSeek) void playVideoPreview();
+        resumeAfterSeek = false;
+    });
+
     const shell = document.createElement('div');
     shell.className = 'quote-image-editor-shell';
     shell.append(content);
@@ -907,7 +1036,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         redraw();
     });
     form.addEventListener('input', event => {
-        if (event.target === clipVolume || event.target.matches('input[type=file], [name="showReserveGuide"]')) return;
+        if (event.target === clipVolume || trackList.contains(event.target) || event.target === musicSelect || event.target.matches('input[type=file], [name="showReserveGuide"]')) return;
         if (event.target === textColorInput) textColor = textColorInput.value;
         if (fontSelectors.includes(event.target)) {
             const { name, value } = event.target;
@@ -966,7 +1095,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                     const output = document.createElement('canvas');
                     const draw = drawCurrent;
                     const file = await recordQuoteCard(output, media => draw(output, media), {
-                        clip, clipVolume: clipVolume.valueAsNumber / 100, music, duration: Number(form.elements.videoDuration.value),
+                        ...playbackOptions(), duration: duration(),
                         signal: outputLifetime.signal, quoteId: quote.id,
                     });
                     if (!disposed) {
@@ -1044,7 +1173,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             outputLifetime.abort();
             stopVideoPreview();
             releaseClip();
-            releaseMusic();
+            audioBuffers.clear();
             fonts.destroy();
             disposed = true;
             clearTimeout(encodeTimer);

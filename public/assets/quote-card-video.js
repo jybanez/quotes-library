@@ -1,85 +1,138 @@
-export async function recordQuoteCard(canvas, draw, { clip, clipVolume = 0, music, duration, signal, quoteId }) {
-    const includeClipAudio = Boolean(clip && clipVolume > 0);
-    const videoTypes = music || includeClipAudio
-        ? ['video/webm;codecs=vp8,opus', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/webm']
-        : ['video/webm;codecs=vp8', 'video/mp4', 'video/webm'];
-    const mimeType = typeof MediaRecorder === 'function'
-        && videoTypes.find(type => MediaRecorder.isTypeSupported(type));
-    if (!mimeType || typeof canvas.captureStream !== 'function') {
-        throw new Error('This browser can’t export short videos.');
+import { releaseVideo } from './customer-image-library.js?v=video-section';
+
+export function clipTime(clip, position) {
+    return Number.isFinite(clip.duration) && clip.duration > 0 ? position % clip.duration : 0;
+}
+
+export async function prepareQuoteCardPlayback({ clip, clipVolume, tracks, buffers, signal, exportAudio = false }) {
+    const audible = tracks.filter(track => track.volume > 0);
+    const clipAudio = Boolean(clip && clipVolume > 0);
+    const context = clipAudio || audible.length ? new AudioContext() : null;
+    const destination = context && exportAudio ? context.createMediaStreamDestination() : null;
+    const output = destination ?? context?.destination;
+    const video = clip?.cloneNode();
+    const clipGain = clipAudio ? context.createGain() : null;
+    let started = 0;
+    let closed = false;
+
+    function close() {
+        if (closed) return;
+        closed = true;
+        signal.removeEventListener('abort', close);
+        if (video) releaseVideo(video);
+        destination?.stream.getTracks().forEach(track => track.stop());
+        if (context && context.state !== 'closed') void context.close();
     }
 
+    const now = () => context ? context.currentTime : performance.now() / 1000;
+    try {
+        signal.throwIfAborted();
+        signal.addEventListener('abort', close, { once: true });
+        await context?.resume();
+        if (video) {
+            video.loop = video.playsInline = true;
+            video.volume = 1;
+            video.muted = !clipAudio;
+            if (clipGain) {
+                clipGain.gain.value = 0;
+                context.createMediaElementSource(video).connect(clipGain).connect(output);
+            }
+        }
+        const decoded = await Promise.all(audible.map(async track => {
+            let buffer = buffers.get(track.url);
+            if (!buffer) {
+                const response = await fetch(track.url, { signal });
+                if (!response.ok) throw new Error('A selected audio track could not be loaded.');
+                buffer = await context.decodeAudioData(await response.arrayBuffer());
+                signal.throwIfAborted();
+                buffers.set(track.url, buffer);
+            }
+            return { ...track, buffer };
+        }));
+        signal.throwIfAborted();
+        return {
+            video, audioStream: destination?.stream, elapsed: () => Math.max(0, now() - started), close,
+            async start(position, beforeStart) {
+                signal.throwIfAborted();
+                if (video) {
+                    video.currentTime = clipTime(clip, position);
+                    await video.play();
+                }
+                signal.throwIfAborted();
+                beforeStart?.();
+                started = now();
+                if (destination) {
+                    const silence = context.createConstantSource();
+                    silence.offset.value = 0;
+                    silence.connect(destination);
+                    silence.start(started);
+                }
+                if (clipGain) clipGain.gain.setValueAtTime(clipVolume, started);
+                for (const { volume, startAt, buffer } of decoded) {
+                    const offset = Math.max(0, position - startAt);
+                    if (offset >= buffer.duration) continue;
+                    const source = context.createBufferSource();
+                    source.buffer = buffer;
+                    const gain = context.createGain();
+                    gain.gain.value = volume;
+                    source.connect(gain).connect(output);
+                    source.start(started + Math.max(0, startAt - position), offset);
+                }
+            },
+        };
+    } catch (error) {
+        close();
+        throw error;
+    }
+}
+
+export async function recordQuoteCard(canvas, draw, { duration, quoteId, signal, ...options }) {
+    const playback = await prepareQuoteCardPlayback({ ...options, signal, exportAudio: true });
     let stream;
-    let audioContext;
-    let audioStream;
-    let recordingClip = clip;
-    let musicSource;
     let recorder;
     let frame;
-    let timer;
     let cancel;
     try {
-        if (music || includeClipAudio) {
-            audioContext = new AudioContext();
-            await audioContext.resume();
-            const destination = audioContext.createMediaStreamDestination();
-            audioStream = destination.stream;
-            if (includeClipAudio) {
-                // A new element lets each export own its audio graph and leaves preview volume intact.
-                recordingClip = clip.cloneNode();
-                recordingClip.loop = recordingClip.playsInline = true;
-                recordingClip.muted = false;
-                recordingClip.volume = 1;
-                const source = audioContext.createMediaElementSource(recordingClip);
-                const gain = audioContext.createGain();
-                gain.gain.value = clipVolume;
-                source.connect(gain).connect(destination);
-            }
-            if (music) {
-                const response = await fetch(music, { signal });
-                if (!response.ok) throw new Error('The selected music could not be loaded.');
-                const buffer = await audioContext.decodeAudioData(await response.arrayBuffer());
-                musicSource = audioContext.createBufferSource();
-                musicSource.buffer = buffer;
-                musicSource.loop = true;
-                musicSource.connect(destination);
-            }
-        }
-        signal.throwIfAborted();
-        if (recordingClip) {
-            recordingClip.currentTime = 0;
-            await recordingClip.play();
-        }
-        signal.throwIfAborted();
-        draw(recordingClip);
-        stream = canvas.captureStream(30);
-        for (const track of audioStream?.getAudioTracks() ?? []) stream.addTrack(track);
-        recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 5_000_000 });
-        const chunks = [];
-        const recording = new Promise((resolve, reject) => {
-            recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
-            recorder.onerror = () => reject(new Error('The browser couldn’t encode the video.'));
-            recorder.onstop = () => {
-                const type = recorder.mimeType || mimeType;
-                const extension = type.startsWith('video/mp4') ? 'mp4' : 'webm';
-                if (chunks.length) resolve(new File(chunks, `quote-${quoteId}-${canvas.width}x${canvas.height}.${extension}`, { type }));
-                else reject(new Error('The browser returned an empty video.'));
-            };
-            cancel = () => reject(signal.reason);
-            signal.addEventListener('abort', cancel, { once: true });
-            recorder.start();
-            musicSource?.start();
-            function paint() {
-                try {
-                    draw(recordingClip);
-                    stream.getVideoTracks()[0].requestFrame?.();
-                } catch (error) {
-                    reject(error);
-                }
-            }
-            paint();
-            frame = setInterval(paint, 1000 / 30);
-            timer = setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, duration * 1000);
+        const videoTypes = playback.audioStream
+            ? ['video/webm;codecs=vp8,opus', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/webm']
+            : ['video/webm;codecs=vp8', 'video/mp4', 'video/webm'];
+        const mimeType = typeof MediaRecorder === 'function' && videoTypes.find(type => MediaRecorder.isTypeSupported(type));
+        if (!mimeType || typeof canvas.captureStream !== 'function') throw new Error('This browser can’t export short videos.');
+
+        let recording;
+        await playback.start(0, () => {
+            draw(playback.video);
+            stream = canvas.captureStream(30);
+            for (const track of playback.audioStream?.getAudioTracks() ?? []) stream.addTrack(track);
+            recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 5_000_000 });
+            const chunks = [];
+            recording = new Promise((resolve, reject) => {
+                recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+                recorder.onerror = () => reject(new Error('The browser couldn’t encode the video.'));
+                recorder.onstop = () => {
+                    const type = recorder.mimeType || mimeType;
+                    const extension = type.startsWith('video/mp4') ? 'mp4' : 'webm';
+                    if (chunks.length) resolve(new File(chunks, 'quote-' + quoteId + '-' + canvas.width + 'x' + canvas.height + '.' + extension, { type }));
+                    else reject(new Error('The browser returned an empty video.'));
+                };
+                cancel = () => reject(signal.reason);
+                signal.addEventListener('abort', cancel, { once: true });
+                recorder.start();
+                frame = setInterval(() => {
+                    try {
+                        if (playback.elapsed() >= duration) {
+                            clearInterval(frame);
+                            recorder.stop();
+                            return;
+                        }
+                        draw(playback.video);
+                        stream.getVideoTracks()[0].requestFrame?.();
+                    } catch (error) {
+                        reject(error);
+                    }
+                }, 1000 / 30);
+            });
+            void recording.catch(() => {});
         });
         const file = await recording;
         const url = URL.createObjectURL(file);
@@ -87,9 +140,10 @@ export async function recordQuoteCard(canvas, draw, { clip, clipVolume = 0, musi
             const video = document.createElement('video');
             const validation = AbortSignal.any([signal, AbortSignal.timeout(8000)]);
             await new Promise((resolve, reject) => {
+                validation.throwIfAborted();
                 video.addEventListener('loadedmetadata', resolve, { once: true, signal: validation });
                 video.addEventListener('error', reject, { once: true, signal: validation });
-                validation.addEventListener('abort', reject, { once: true });
+                validation.addEventListener('abort', reject, { once: true, signal: validation });
                 video.src = url;
             });
             if (video.videoWidth !== canvas.width || video.videoHeight !== canvas.height) {
@@ -103,17 +157,10 @@ export async function recordQuoteCard(canvas, draw, { clip, clipVolume = 0, musi
             URL.revokeObjectURL(url);
         }
     } finally {
-        clearTimeout(timer);
         clearInterval(frame);
         if (cancel) signal.removeEventListener('abort', cancel);
         if (recorder && recorder.state !== 'inactive') recorder.stop();
         stream?.getTracks().forEach(track => track.stop());
-        audioStream?.getTracks().forEach(track => track.stop());
-        recordingClip?.pause();
-        if (recordingClip !== clip) {
-            recordingClip.removeAttribute('src');
-            recordingClip.load();
-        }
-        if (audioContext) await audioContext.close();
+        playback.close();
     }
 }
