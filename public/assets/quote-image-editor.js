@@ -55,9 +55,9 @@ function editorContent(createIcon, socialSizes) {
                 <div class="quote-card-type-options"></div>
                 <label data-video-duration hidden>Duration
                     <select name="videoDuration" class="ui-input" aria-describedby="quote-card-auto-duration">
-                        <option value="auto">Auto</option>
+                        <option value="auto" selected>Auto</option>
                         <option value="5">5 seconds</option>
-                        <option value="10" selected>10 seconds</option>
+                        <option value="10">10 seconds</option>
                         <option value="15">15 seconds</option>
                     </select>
                 </label>

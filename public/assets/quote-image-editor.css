@@ -63,6 +63,7 @@
 .quote-image-settings input[type=checkbox]{accent-color:var(--accent)}
 .quote-image-settings [data-add-images]{justify-self:start}
 .quote-image-settings p{font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}
+#quote-card-auto-duration{text-align:center}
 .quote-image-library{display:grid;gap:20px}
 .quote-image-library fieldset{border:0;padding:0;margin:0;min-width:0;display:grid;gap:8px}
 .quote-image-library legend{font-weight:750;margin-bottom:8px;padding:0}
