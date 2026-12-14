@@ -225,7 +225,7 @@ function webPortrait(array $profile, ?int $authorId, string $name, string $class
     <?php
 }
 
-function webPortraitCredit(array $profile, bool $research): void
+function webPortraitCredit(array $profile, bool $research, ?string $sourcePath = null): void
 {
     if (empty($profile['has_portrait'])) {
         return;
@@ -234,19 +234,27 @@ function webPortraitCredit(array $profile, bool $research): void
     <p class="author-credit" id="portrait-credit">
         <?php if ($research): ?><strong><?= webE($profile['portrait_kind']) ?></strong><br><?php endif ?>
         <?php if (!$research && !empty($profile['portrait_posthumous'])): ?><strong>Posthumous depiction</strong><br><?php endif ?>
-        <?= webE($profile['portrait_credit']) ?>
-        <?php if ($research && ($source = webSourceLink($profile['portrait_source']))): ?>
+        <?= webE($sourcePath === null ? $profile['portrait_credit'] : webPortraitCreditSummary($profile['portrait_credit'])) ?>
+        <?php if ($sourcePath !== null): ?>
+            <br><a class="text-link" href="<?= webE($sourcePath) ?>">Portrait source &amp; credits</a>
+            <?php if (!empty($profile['portrait_license_label']) && webSourceLink($profile['portrait_license_url'] ?? null) !== null): ?>
+                · <a class="text-link" href="<?= webE($sourcePath . '#portrait-license') ?>"><?= webE($profile['portrait_license_label']) ?></a>
+            <?php endif ?>
+        <?php elseif ($research && ($source = webSourceLink($profile['portrait_source']))): ?>
             <br><a class="text-link" href="<?= webE($source) ?>" rel="noreferrer">Portrait source</a> ·
             <?php if ($license = webSourceLink($profile['portrait_license'])): ?>
                 <a class="text-link" href="<?= webE($license) ?>" rel="noreferrer"><?= webE($profile['portrait_rights']) ?></a>
             <?php else: ?><?= webE($profile['portrait_rights']) ?><?php endif ?>
         <?php elseif (!$research && ($source = webSourceLink($profile['portrait_source_url'] ?? null))): ?>
-            <br><a class="text-link" href="<?= webE($source) ?>" rel="noreferrer">Portrait source</a>
+            <br><a class="text-link" href="<?= webE($source) ?>" rel="noreferrer"><?= webE(($profile['portrait_source_label'] ?? '') ?: 'Portrait source') ?></a>
             <?php if ($parent = webSourceLink($profile['portrait_parent_url'] ?? null)): ?>
-                · <a class="text-link" href="<?= webE($parent) ?>" rel="noreferrer">Parent reproduction</a>
+                · <a class="text-link" href="<?= webE($parent) ?>" rel="noreferrer"><?= webE(($profile['portrait_parent_label'] ?? '') ?: 'Parent reproduction') ?></a>
+            <?php endif ?>
+            <?php if ($catalog = webSourceLink($profile['portrait_catalog_url'] ?? null)): ?>
+                · <a class="text-link" href="<?= webE($catalog) ?>" rel="noreferrer">Museum catalog</a>
             <?php endif ?>
             <?php if ($license = webSourceLink($profile['portrait_license_url'] ?? null)): ?>
-                · <a class="text-link" href="<?= webE($license) ?>" rel="license noreferrer"><?= webE($profile['portrait_license_label']) ?></a>
+                · <a id="portrait-license" class="text-link" href="<?= webE($license) ?>" rel="license noreferrer"><?= webE($profile['portrait_license_label']) ?></a>
             <?php endif ?>
         <?php endif ?>
     </p>
@@ -331,6 +339,7 @@ if ($canonical !== null) {
         'sources' => 'Explore the sources behind published Modern Voices quotes.',
         'sources-category' => 'Browse published Modern Voices sources in ' . $title . '.',
         'sources-work' => 'Read published Modern Voices quotes and source credits for ' . $title . '.',
+        'sources-portrait' => 'View the original portrait source and attribution for ' . $portraitAuthor . '.',
         'api-manual' => 'Learn how to create API keys and use the Quotes Library API to retrieve and verify catalog releases.',
         'pricing' => 'Compare Free, Plus, and Pro plans for Quotes Library.',
         'pricing-detail' => 'Explore what comes with ' . $title . ' on Quotes Library.',
@@ -401,7 +410,7 @@ if ($canonical !== null) {
         <link rel="stylesheet" href="/assets/public-collections.css?v=collection-comment-menu">
     <?php endif ?>
     <?php if ($navbarConfig['search']): ?><link rel="stylesheet" href="/assets/public-search.css?v=author-portrait-size"><?php endif ?>
-    <?php if (in_array($section, ['sources', 'sources-category', 'sources-work'], true)): ?>
+    <?php if (in_array($section, ['sources', 'sources-category', 'sources-work', 'sources-portrait'], true)): ?>
         <link rel="stylesheet" href="/assets/public-sources.css?v=shared-sources-grid">
     <?php endif ?>
     <script type="module" src="/assets/library-navbar-start.js?v=offline-still-export"></script>

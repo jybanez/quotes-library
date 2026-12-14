@@ -386,6 +386,9 @@ function webPublicAuthorProfiles(array $scope, array $ids): array
         portrait_credit, portrait_alt, portrait_type, portrait_source_url, portrait_license_url, portrait_license_label,
         $portraitVersion AS portrait_version,
         NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.parent_reproduction_url')), 'null') AS portrait_parent_url,
+        NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.portrait_source_label')), 'null') AS portrait_source_label,
+        NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.parent_reproduction_label')), 'null') AS portrait_parent_label,
+        NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.portrait_catalog_url')), 'null') AS portrait_catalog_url,
         JSON_EXTRACT(portrait_evidence, '$.posthumous_depiction') = CAST('true' AS JSON) AS portrait_posthumous,
         JSON_TYPE(JSON_EXTRACT(portrait_evidence, '$.suppress_social_portrait')) = 'BOOLEAN'
             AND JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.suppress_social_portrait')) = 'true'
