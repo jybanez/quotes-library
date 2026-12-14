@@ -8,6 +8,46 @@ const SAVED_QUOTE_CARD_MEDIA = [
     'backgroundId' => 'background', 'iconId' => 'icon', 'quoteFontId' => 'font', 'attributionFontId' => 'font',
 ];
 const SAVED_QUOTE_CARD_SIZES = ['1080x1350', '1080x1080', '1080x1440', '1080x1920', '1200x628', '1920x1080', '1440x1080'];
+const QUOTE_CARD_SOCIAL_SIZES = [
+    'Facebook' => [
+        'facebook-story' => ['Story', '1080x1920'],
+        'facebook-reel' => ['Reel', '1080x1920'],
+        'facebook-feed-portrait' => ['Feed Post (Portrait)', '1080x1350'],
+        'facebook-feed-square' => ['Feed Post (Square)', '1080x1080'],
+        'facebook-profile' => ['Page Profile Photo', '320x320'],
+        'facebook-banner' => ['Page Cover', '851x315'],
+        'facebook-link-preview' => ['Link Preview', '1200x630'],
+    ],
+    'YouTube' => [
+        'youtube-profile' => ['Profile Photo', '800x800'],
+        'youtube-banner' => ['Channel Banner', '2560x1440'],
+        'youtube-thumbnail' => ['Video Thumbnail', '3840x2160'],
+        'youtube-shorts-thumbnail' => ['Shorts Thumbnail', '2160x3840'],
+        'youtube-shorts' => ['Shorts Canvas', '1080x1920'],
+        'youtube-post' => ['Community Post', '1080x1080'],
+    ],
+    'X' => [
+        'x-post-landscape' => ['Image Post (Landscape)', '1600x900'],
+        'x-post-square' => ['Image Post (Square)', '1080x1080'],
+        'x-profile' => ['Profile Photo', '400x400'],
+        'x-banner' => ['Profile Banner', '1500x500'],
+    ],
+    'Instagram' => [
+        'instagram-story' => ['Story', '1080x1920'],
+        'instagram-reel' => ['Reel', '1080x1920'],
+        'instagram-feed-tall' => ['Feed Post (Tall)', '1080x1440'],
+        'instagram-feed-portrait' => ['Feed Post (Portrait)', '1080x1350'],
+        'instagram-feed-square' => ['Feed Post (Square)', '1080x1080'],
+        'instagram-feed-landscape' => ['Feed Post (Landscape)', '1080x566'],
+        'instagram-profile' => ['Profile Photo', '320x320'],
+    ],
+    'TikTok' => [
+        'tiktok-post' => ['Photo Post / Carousel', '1080x1920'],
+        'tiktok-story' => ['Story', '1080x1920'],
+        'tiktok-video' => ['Video Canvas', '1080x1920'],
+        'tiktok-profile' => ['Profile Photo', '400x400'],
+    ],
+];
 
 function savedQuoteCardId(mixed $value): string
 {
@@ -39,11 +79,12 @@ function savedQuoteCardDesign(mixed $value): array
         $design[$key] = $value[$key] === null ? null : savedQuoteCardId($value[$key]);
     }
     $value += ['quoteFontPreset' => 'default', 'attributionFontPreset' => 'default'];
+    $socialSizes = array_merge(...array_values(QUOTE_CARD_SOCIAL_SIZES));
     $choices = [
         'quoteFontPreset' => ['default', 'lora', 'inter'],
         'attributionFontPreset' => ['default', 'lora', 'inter'],
         'iconMode' => ['app', 'none', 'custom'],
-        'size' => [...SAVED_QUOTE_CARD_SIZES, 'custom'],
+        'size' => [...SAVED_QUOTE_CARD_SIZES, ...array_keys($socialSizes), 'custom'],
         'align' => ['left', 'center', 'right'],
         'position' => ['top', 'center', 'bottom'],
         'reserveSide' => ['none', 'top', 'bottom', 'left', 'right'],
@@ -74,7 +115,8 @@ function savedQuoteCardDesign(mixed $value): array
     if (($design['iconMode'] === 'custom') !== ($design['iconId'] !== null)) {
         throw new InputError('Choose a saved icon when using custom branding.');
     }
-    if ($design['size'] !== 'custom' && $design['size'] !== $design['width'] . 'x' . $design['height']) {
+    $presetDimensions = $socialSizes[$design['size']][1] ?? $design['size'];
+    if ($design['size'] !== 'custom' && $presetDimensions !== $design['width'] . 'x' . $design['height']) {
         throw new InputError('The image dimensions do not match the size preset.');
     }
     if (array_diff_key($value, $design)) {
