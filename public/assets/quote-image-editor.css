@@ -221,14 +221,15 @@
 }
 .quote-card-audio-body{display:grid;min-width:0;gap:6px}
 .quote-card-audio-name{font-size:.875rem;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.quote-card-audio-controls{display:grid;grid-template-columns:minmax(48px,4.3rem) minmax(42px,1fr) 28px;align-items:center;gap:6px}
-.quote-card-audio-controls input[type=number]{width:100%;min-width:0;min-height:34px;padding:4px}
+.quote-card-audio-controls{display:grid;grid-template-columns:minmax(44px,3.4rem) minmax(42px,1fr) 28px;align-items:center;gap:6px}
+/* Keep the compact time input smaller than the Helper modal input default. */
+.quote-card-audio-controls input[type=number]{box-sizing:border-box;width:100%;min-width:0;height:28px;min-height:28px;padding:2px 4px;font-size:.75rem!important}
 .quote-card-audio-controls input[type=range]{width:100%;height:34px;min-width:0;margin:0;accent-color:var(--accent)}
 .quote-card-audio-track [data-audio-grip].ui-button{
-  display:grid;place-items:center;width:36px;min-height:36px;padding:0;cursor:grab;touch-action:none;user-select:none
+  display:grid;place-items:center;align-self:stretch;width:36px;min-height:36px;padding:0;cursor:grab;touch-action:none;user-select:none
 }
 .quote-card-audio-track [data-audio-grip]::before{
-  content:"";width:14px;height:21px;background:radial-gradient(circle,currentColor 1.35px,transparent 1.8px) 0 0/7px 7px
+  content:"";width:14px;height:28px;background:radial-gradient(circle,currentColor 1.35px,transparent 1.8px) 0 0/7px 7px
 }
 .quote-card-audio-controls [data-audio-remove].ui-button{
   display:grid;place-items:center;width:28px;min-width:0;min-height:28px;padding:0;border:0;background:transparent;box-shadow:none
