@@ -1,15 +1,15 @@
 import { bindCollectionOrdering } from './collection-ordering.js?v=audio-track-cards';
 import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgrade.js?v=saved-cards';
 import { prepareHelpers } from './helpers-ui.js?v=0.21.345-navbar';
-import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=offline-background-video';
+import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=video-audiograph';
 import { previewQuoteCardPdf, printPixelsPerInch, quoteCardPdf } from './quote-card-pdf.js?v=card-types';
-import { clipTime, exportQuoteCard, loadMediaDuration, prepareQuoteCardPlayback } from './quote-card-video.js?v=video-loop-progress';
+import { clipTime, exportQuoteCard, loadMediaDuration, loopFade, loopOverlap, overlapFrames, prepareQuoteCardPlayback } from './quote-card-video.js?v=video-audiograph';
 import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper345';
 import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper345';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
-import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary, releaseVideo } from './customer-image-library.js?v=video-section';
+import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary, releaseVideo } from './customer-image-library.js?v=video-picker-duration';
 import { imageSourceButtons, mountDriveImagePicker } from './drive-image-picker.js?v=video-section';
 import { accountMusicUrl, loadAccountMusic, uploadAccountTrack } from './fullscreen-music.js?v=card-media';
 
@@ -93,6 +93,14 @@ function editorContent(createIcon, socialSizes) {
                     <label>Horizontal position <input type="range" name="videoX" min="0" max="100" value="50"></label>
                     <label>Vertical position <input type="range" name="videoY" min="0" max="100" value="50"></label>
                     <button type="button" class="ui-button" data-video-reset>Reset framing</button>
+                    <label>Loop transition
+                        <select name="loopTransition" class="ui-input">
+                            <option value="cut">Cut</option>
+                            <option value="crossfade">Crossfade</option>
+                            <option value="background">Fade through background</option>
+                            <option value="black">Dip to black</option>
+                        </select>
+                    </label>
                     <label>Video volume <input type="range" name="clipVolume" min="0" max="100" value="0" aria-valuetext="Muted"></label>
                 </fieldset>
             </fieldset>
@@ -107,6 +115,7 @@ function editorContent(createIcon, socialSizes) {
                     <select name="videoMusic" class="ui-input" aria-label="Choose track"><option value="">Choose track</option></select>
                     <button type="button" class="ui-button" data-add-track disabled>Add track</button>
                 </div>
+                <label><input type="checkbox" name="showAudiograph"> Show audiograph</label>
                 <input type="file" name="musicUpload" accept=".mp3,audio/mpeg" multiple hidden>
                 <button type="button" class="ui-button" data-add-images>Upload</button>
                 <p role="status" data-image-status></p>
@@ -485,6 +494,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     let copying = false;
     let paper;
     let clip;
+    let previewIncoming;
     let playback;
     let timelinePosition = 0;
     let resumeAfterSeek = false;
@@ -735,11 +745,13 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                     videoFit: form.elements.videoFit.value,
                     videoX: form.elements.videoX.valueAsNumber,
                     videoY: form.elements.videoY.valueAsNumber,
+                    loopTransition: form.elements.loopTransition.value,
+                    showAudiograph: form.elements.showAudiograph.checked,
                 } : {};
                 const design = { ...settings, ...framing };
-                drawCurrent = (target, media = video ? clip : undefined, layers) =>
-                    drawQuoteCard(target, quote, design, background, brandIcon, styles, media, layers);
-                const regions = drawCurrent(canvas);
+                drawCurrent = (target, media = video ? clip : undefined, layers, fade = currentLoopFade(), incoming, mix, audiograph) =>
+                    drawQuoteCard(target, quote, design, background, brandIcon, styles, media, layers, fade, incoming, mix, audiograph);
+                const regions = video ? drawPausedVideo() : drawCurrent(canvas);
                 preview.setReservedArea(regions.reserved);
                 preview.update();
                 showStatus();
@@ -783,7 +795,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         videoFields.querySelector('[data-video-framing]').disabled = !clip;
         if (clip) {
             clip.addEventListener('seeked', () => {
-                if (!playback && cardType() === 'video') drawCurrent?.(canvas);
+                if (!playback && cardType() === 'video') drawPausedVideo();
             }, { signal: outputLifetime.signal });
             clip.currentTime = clipTime(clip, timelinePosition, clipDuration());
         }
@@ -1029,6 +1041,9 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         return {
             clip,
             clipDuration: clipDuration(),
+            duration: length,
+            loopTransition: form.elements.loopTransition.value,
+            showAudiograph: form.elements.showAudiograph.checked,
             clipVolume: clipVolume.valueAsNumber / 100,
             buffers: audioBuffers,
             tracks: audioTracks.map(track => ({
@@ -1036,6 +1051,32 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                 startAt: startAt(track),
             })).filter(track => track.startAt < length),
         };
+    }
+
+    function currentLoopFade() {
+        return clip ? loopFade(timelinePosition, clipDuration(), duration(), form.elements.loopTransition.value) : 0;
+    }
+
+    function drawPausedVideo() {
+        const length = clipDuration();
+        const overlap = clip ? loopOverlap(length, duration(), form.elements.loopTransition.value) : 0;
+        if (!overlap) return drawCurrent?.(canvas);
+        const { time, incomingTime, mix } = overlapFrames(timelinePosition, length, overlap);
+        if (Math.abs(clip.currentTime - time) > 0.001) clip.currentTime = time;
+        if (incomingTime !== undefined) {
+            if (!previewIncoming) {
+                previewIncoming = clip.cloneNode();
+                previewIncoming.muted = true;
+                previewIncoming.preload = 'auto';
+                for (const event of ['loadeddata', 'seeked']) {
+                    previewIncoming.addEventListener(event, () => {
+                        if (!playback && cardType() === 'video') drawPausedVideo();
+                    }, { signal: outputLifetime.signal });
+                }
+            }
+            if (Math.abs(previewIncoming.currentTime - incomingTime) > 0.001) previewIncoming.currentTime = incomingTime;
+        }
+        return drawCurrent?.(canvas, clip, undefined, 0, previewIncoming, mix);
     }
 
     function updateTimeline(seconds) {
@@ -1054,6 +1095,10 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     function seekPreview(seconds) {
         updateTimeline(seconds);
         if (clip && cardType() === 'video') {
+            if (loopOverlap(clipDuration(), duration(), form.elements.loopTransition.value)) {
+                drawPausedVideo();
+                return;
+            }
             const next = clipTime(clip, timelinePosition, clipDuration());
             if (Math.abs(clip.currentTime - next) > 0.001) {
                 clip.currentTime = next;
@@ -1077,7 +1122,9 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     function releaseClip() {
         stopVideoPreview();
         if (clip) releaseVideo(clip);
+        if (previewIncoming) releaseVideo(previewIncoming);
         clip = undefined;
+        previewIncoming = undefined;
     }
 
     async function playVideoPreview() {
@@ -1099,7 +1146,10 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                     return;
                 }
                 updateTimeline(next);
-                if (media.video) drawCurrent(canvas, media.video);
+                if (media.video || form.elements.showAudiograph.checked) {
+                    const { video, incoming, mix } = media.frameAt(timelinePosition);
+                    drawCurrent(canvas, video, undefined, currentLoopFade(), incoming, mix, media.audiograph());
+                }
                 run.frame = requestAnimationFrame(tick);
             }
             tick();
@@ -1252,8 +1302,9 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                     const output = document.createElement('canvas');
                     const draw = drawCurrent;
                     const layers = clip ? {} : undefined;
-                    const file = await exportQuoteCard(output, media => draw(output, media, layers), {
-                        ...playbackOptions(), duration: duration(),
+                    const file = await exportQuoteCard(output, (media, fade = 0, incoming, mix, audiograph) =>
+                        draw(output, media, layers, fade, incoming, mix, audiograph), {
+                        ...playbackOptions(),
                         signal: outputLifetime.signal, quoteId: quote.id,
                         onProgress: message => { if (!disposed) setVideoBusy(message); },
                     });

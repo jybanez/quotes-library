@@ -101,7 +101,7 @@ async function start() {
         if (collections && !find('[data-collection-create-upgrade]')) await mountCustomerCollections(collections, uiLoader, showError);
         const savedCards = find('[data-saved-quote-cards]');
         if (savedCards) {
-            const { mountSavedQuoteCards } = await import('./saved-quote-cards.js?v=video-loop-progress');
+            const { mountSavedQuoteCards } = await import('./saved-quote-cards.js?v=video-audiograph');
             mountSavedQuoteCards(savedCards, uiLoader);
         }
         const notifications = find('[data-notification-timeline]');
