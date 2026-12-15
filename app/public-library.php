@@ -91,6 +91,29 @@ function webSourceLink(?string $url): ?string
         ? $url : null;
 }
 
+function webLinkedPortraitCredit(array $profile): ?string
+{
+    $creator = $profile['portrait_creator_name'] ?? '';
+    $license = $profile['portrait_license_label'] ?? '';
+    $creatorUrl = webSourceLink($profile['portrait_creator_url'] ?? null);
+    $sourceUrl = webSourceLink($profile['portrait_source_url'] ?? null);
+    $licenseUrl = webSourceLink($profile['portrait_license_url'] ?? null);
+    if ($creator === '' || $license === '' || !$creatorUrl || !$sourceUrl || !$licenseUrl) {
+        return null;
+    }
+
+    // Link the exact approved wording while leaving other credit formats on the existing path.
+    [$title, $tail] = array_pad(explode(" by $creator, ", $profile['portrait_credit'], 2), 2, '');
+    if ($title === '' || !str_starts_with($tail, "$license.")) {
+        return null;
+    }
+
+    return '<a class="text-link" href="' . webE($sourceUrl) . '" rel="noreferrer">' . webE($title) . '</a> by '
+        . '<a class="text-link" href="' . webE($creatorUrl) . '" rel="noreferrer">' . webE($creator) . '</a>, '
+        . '<a id="portrait-license" class="text-link" href="' . webE($licenseUrl)
+        . '" rel="license noreferrer">' . webE($license) . '</a>' . webE(substr($tail, strlen($license)));
+}
+
 function webQuoteSourceDetails(array $scope, array $quote): ?array
 {
     if (!empty($scope['research'])) {
@@ -388,6 +411,8 @@ function webPublicAuthorProfiles(array $scope, array $ids): array
         JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.promotion_excluded_portrait_sha256'))
             AS promotion_excluded_portrait_sha256,
         NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.parent_reproduction_url')), 'null') AS portrait_parent_url,
+        NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.creator_name')), 'null') AS portrait_creator_name,
+        NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.creator_url')), 'null') AS portrait_creator_url,
         JSON_EXTRACT(portrait_evidence, '$.posthumous_depiction') = CAST('true' AS JSON) AS portrait_posthumous,
         JSON_TYPE(JSON_EXTRACT(portrait_evidence, '$.suppress_social_portrait')) = 'BOOLEAN'
             AND JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.suppress_social_portrait')) = 'true'

@@ -16,6 +16,26 @@ function assertSources(bool $condition, string $label): void
     }
 }
 
+$portrait = [
+    'portrait_credit' => 'Portrait.jpg by Creator, CC BY-SA 4.0. Cropped & resized.',
+    'portrait_creator_name' => 'Creator',
+    'portrait_creator_url' => 'https://example.com/creator',
+    'portrait_source_url' => 'https://example.com/portrait',
+    'portrait_license_url' => 'https://creativecommons.org/licenses/by-sa/4.0/',
+    'portrait_license_label' => 'CC BY-SA 4.0',
+];
+$linkedPortrait = webLinkedPortraitCredit($portrait);
+assertSources($linkedPortrait !== null
+    && html_entity_decode(strip_tags($linkedPortrait), ENT_QUOTES, 'UTF-8') === $portrait['portrait_credit']
+    && str_contains($linkedPortrait, 'href="https://example.com/portrait" rel="noreferrer">Portrait.jpg</a>')
+    && str_contains($linkedPortrait, 'href="https://example.com/creator" rel="noreferrer">Creator</a>')
+    && str_contains($linkedPortrait, 'rel="license noreferrer">CC BY-SA 4.0</a>'),
+    'Optional creator attribution must link the source, creator, and license without changing the credit.');
+assertSources(webLinkedPortraitCredit(array_diff_key($portrait, ['portrait_creator_url' => true])) === null
+    && webLinkedPortraitCredit(array_replace($portrait, ['portrait_creator_url' => 'http://example.com/creator'])) === null
+    && webLinkedPortraitCredit(array_replace($portrait, ['portrait_credit' => 'An existing credit line.'])) === null,
+    'Missing or unsupported creator attribution must retain the existing credit path.');
+
 $talk = 'https://www.ted.com/talks/example';
 $book = 'https://example.com/edition-one';
 $secondBook = 'https://example.com/edition-two';

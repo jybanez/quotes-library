@@ -230,22 +230,25 @@ function webPortraitCredit(array $profile, bool $research): void
     if (empty($profile['has_portrait'])) {
         return;
     }
+    $linkedCredit = $research ? null : webLinkedPortraitCredit($profile);
     ?>
     <p class="author-credit" id="portrait-credit">
         <?php if ($research): ?><strong><?= webE($profile['portrait_kind']) ?></strong><br><?php endif ?>
         <?php if (!$research && !empty($profile['portrait_posthumous'])): ?><strong>Posthumous depiction</strong><br><?php endif ?>
-        <?= webE($profile['portrait_credit']) ?>
+        <?= $linkedCredit ?? webE($profile['portrait_credit']) ?>
         <?php if ($research && ($source = webSourceLink($profile['portrait_source']))): ?>
             <br><a class="text-link" href="<?= webE($source) ?>" rel="noreferrer">Portrait source</a> ·
             <?php if ($license = webSourceLink($profile['portrait_license'])): ?>
                 <a class="text-link" href="<?= webE($license) ?>" rel="noreferrer"><?= webE($profile['portrait_rights']) ?></a>
             <?php else: ?><?= webE($profile['portrait_rights']) ?><?php endif ?>
         <?php elseif (!$research && ($source = webSourceLink($profile['portrait_source_url'] ?? null))): ?>
-            <br><a class="text-link" href="<?= webE($source) ?>" rel="noreferrer">Portrait source</a>
+            <?php if ($linkedCredit === null): ?>
+                <br><a class="text-link" href="<?= webE($source) ?>" rel="noreferrer">Portrait source</a>
+            <?php endif ?>
             <?php if ($parent = webSourceLink($profile['portrait_parent_url'] ?? null)): ?>
                 · <a class="text-link" href="<?= webE($parent) ?>" rel="noreferrer">Parent reproduction</a>
             <?php endif ?>
-            <?php if ($license = webSourceLink($profile['portrait_license_url'] ?? null)): ?>
+            <?php if ($linkedCredit === null && ($license = webSourceLink($profile['portrait_license_url'] ?? null))): ?>
                 · <a class="text-link" href="<?= webE($license) ?>" rel="license noreferrer"><?= webE($profile['portrait_license_label']) ?></a>
             <?php endif ?>
         <?php endif ?>
