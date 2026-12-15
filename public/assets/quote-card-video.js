@@ -189,7 +189,7 @@ async function validateQuoteCardVideo(file, canvas, signal, duration) {
 }
 
 export async function exportQuoteCard(canvas, draw, options) {
-    const { clip, clipVolume, tracks, signal, onProgress } = options;
+    const { clip, clipVolume, tracks, signal, onProgress, showAudiograph } = options;
     const canMixOffline = typeof OfflineAudioContext === 'function' && typeof AudioEncoder === 'function';
     const needsAudio = tracks.length > 0 || (clip && clipVolume > 0);
     if (typeof VideoEncoder === 'function' && (!clip || typeof VideoDecoder === 'function') && (!needsAudio || canMixOffline)) {
@@ -200,10 +200,14 @@ export async function exportQuoteCard(canvas, draw, options) {
             if (file) return await validateQuoteCardVideo(file, canvas, signal, options.duration);
         } catch (error) {
             signal.throwIfAborted();
+            if (showAudiograph) {
+                throw new Error('This browser couldn’t export the audiograph. Turn it off to try exporting the video.', { cause: error });
+            }
             console.warn('Offline Quote Card export could not finish. Falling back to recording.', error);
         }
     }
     signal.throwIfAborted();
+    if (showAudiograph) throw new Error('Audiograph export requires a browser that supports frame-by-frame MP4 encoding.');
     onProgress?.('Recording video… Keep this tab open.');
     return recordQuoteCard(canvas, draw, options);
 }
@@ -213,7 +217,7 @@ export async function recordQuoteCard(canvas, draw, { duration, quoteId, signal,
     const fadeAt = position => playback.video ? loopFade(position, options.clipDuration, duration, options.loopTransition) : 0;
     const drawAt = position => {
         const { video, incoming, mix } = playback.frameAt(position);
-        draw(video, fadeAt(position), incoming, mix, playback.audiograph());
+        draw(video, fadeAt(position), incoming, mix);
     };
     let stream;
     let recorder;
