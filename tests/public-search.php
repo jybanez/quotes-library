@@ -62,6 +62,14 @@ try {
     $second = webSearch($scope, 'writing', $first['next']);
     assertSearch($second['results'] && !array_intersect(array_column($first['results'], 'key'), array_column($second['results'], 'key')),
         'Continuation must not duplicate or drop the remaining page.');
+    $firstQuotes = webSearch($scope, 'writing', '', quotesOnly: true);
+    assertSearch(count($firstQuotes['results']) === WEB_SEARCH_BATCH && $firstQuotes['next'] !== null,
+        'Quote-only search must fill pages with quotes.');
+    $nextQuotes = webSearch($scope, 'writing', $firstQuotes['next'], quotesOnly: true);
+    assertSearch($nextQuotes['results']
+        && array_unique(array_column([...$firstQuotes['results'], ...$nextQuotes['results']], 'type')) === ['quote']
+        && !array_intersect(array_column($firstQuotes['results'], 'key'), array_column($nextQuotes['results'], 'key')),
+        'Quote-only search must exclude other result types across pages.');
 
     assertSearch(webSearch($scope, 'Anna Julia Cooper', '')['results'][0]['key'] === 'author:1640'
         && webSearch($scope, 'wisdom', '')['results'][0]['key'] === 'topic:wisdom',

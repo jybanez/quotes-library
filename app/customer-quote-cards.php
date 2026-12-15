@@ -280,7 +280,8 @@ function savedQuoteCardWrite(int $userId, array $payload, callable $requireQuote
             query('DELETE FROM customer_quote_cards WHERE id=? AND user_id=?', [$id, $userId]);
             return ['deleted' => true];
         }
-        $quoteId = $original === null ? savedQuoteCardId($payload['quoteId'] ?? null) : (string) $original['quote_id'];
+        $quoteId = $original === null || ($intent === 'update' && array_key_exists('quoteId', $payload))
+            ? savedQuoteCardId($payload['quoteId'] ?? null) : (string) $original['quote_id'];
         $requireQuote((int) $quoteId);
         $name = input($payload, 'name', 100, true);
         $previous = $original === null ? [] : json_decode($original['design'], true, flags: JSON_THROW_ON_ERROR);
@@ -292,8 +293,8 @@ function savedQuoteCardWrite(int $userId, array $payload, callable $requireQuote
             }
         }
         if ($intent === 'update') {
-            query('UPDATE customer_quote_cards SET name=?, design=?, version=version+1, updated_at=UTC_TIMESTAMP(6)
-                WHERE id=? AND user_id=?', [$name, jsonValue($design), $id, $userId]);
+            query('UPDATE customer_quote_cards SET quote_id=?, name=?, design=?, version=version+1, updated_at=UTC_TIMESTAMP(6)
+                WHERE id=? AND user_id=?', [$quoteId, $name, jsonValue($design), $id, $userId]);
         } else {
             query('INSERT INTO customer_quote_cards (user_id,quote_id,name,design) VALUES (?,?,?,?)',
                 [$userId, $quoteId, $name, jsonValue($design)]);

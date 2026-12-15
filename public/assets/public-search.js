@@ -7,10 +7,15 @@ function element(tag, className, text) {
     return node;
 }
 
-function searchRow(result) {
+function searchRow(result, choose) {
     const item = element('li', 'library-search-item');
-    const link = element('a', 'library-search-link library-search-' + result.type);
-    link.href = result.url;
+    const link = element(choose ? 'button' : 'a', 'library-search-link library-search-' + result.type);
+    if (choose) {
+        link.type = 'button';
+        link.addEventListener('click', () => void choose(result, link));
+    } else {
+        link.href = result.url;
+    }
     if (result.type === 'author' && result.portrait) {
         const image = element('img', 'library-search-portrait');
         image.src = result.portrait;
@@ -22,7 +27,7 @@ function searchRow(result) {
     }
     const text = element('div', 'library-search-text');
     const label = { quote: 'Quote', author: 'Author', topic: 'Topic', source: 'Source' }[result.type];
-    text.append(element('span', 'library-search-type', label));
+    if (!choose) text.append(element('span', 'library-search-type', label));
     text.append(element('strong', 'library-search-title', result.title));
     if (result.type === 'quote') {
         text.append(element('span', 'library-search-credit', [result.author, result.source].filter(Boolean).join(' · ')));
@@ -40,20 +45,23 @@ export async function openLibrarySearch(trigger, loader) {
     if (searchOpen) return;
     searchOpen = true;
     try {
-        await showSearch(trigger, loader);
+        showSearch(trigger, await loader.get('ui.action.modal'));
     } catch (error) {
         searchOpen = false;
         throw error;
     }
 }
 
-async function showSearch(trigger, loader) {
-    const createModal = await loader.get('ui.action.modal');
+export function openQuoteSearch(trigger, createModal, { select, signal }) {
+    showSearch(trigger, createModal, { select, signal });
+}
+
+function showSearch(trigger, createModal, { select, signal } = {}) {
     const content = element('div', 'library-search-content');
     const form = element('form', 'library-search-form');
     form.setAttribute('role', 'search');
     const label = element('label', '', 'Search Quotes Library');
-    label.htmlFor = 'library-search-query';
+    label.htmlFor = select ? 'quote-card-search-query' : 'library-search-query';
     const row = element('div', 'library-search-form-row');
     const input = element('input');
     input.id = label.htmlFor;
@@ -79,7 +87,7 @@ async function showSearch(trigger, loader) {
     more.hidden = true;
     const sentinel = element('div', 'library-search-sentinel');
     sentinel.setAttribute('aria-hidden', 'true');
-    scroll.append(list, status, more, sentinel);
+    scroll.append(...(select ? [status, list] : [list, status]), more, sentinel);
     content.append(form, scroll);
 
     let query = '';
@@ -87,6 +95,7 @@ async function showSearch(trigger, loader) {
     let pending;
     let failed = false;
     let closed = false;
+    let selection;
     const seen = new Set();
     const observer = new IntersectionObserver(([entry]) => {
         if (entry.isIntersecting && cursor && !failed) void load();
@@ -108,7 +117,7 @@ async function showSearch(trigger, loader) {
     }
 
     async function load() {
-        if (!query || pending || closed || cursor === null) return;
+        if (!query || pending || selection || closed || cursor === null) return;
         const controller = new AbortController();
         pending = controller;
         failed = false;
@@ -117,6 +126,7 @@ async function showSearch(trigger, loader) {
         status.textContent = 'Searching…';
         try {
             const params = new URLSearchParams({ q: query });
+            if (select) params.set('type', 'quote');
             if (cursor) params.set('after', cursor);
             const response = await fetch('/library/search?' + params, {
                 signal: controller.signal, headers: { Accept: 'application/json' }, cache: 'no-store',
@@ -128,7 +138,7 @@ async function showSearch(trigger, loader) {
             for (const result of results) {
                 if (seen.has(result.key)) continue;
                 seen.add(result.key);
-                added.push(searchRow(result));
+                added.push(searchRow(result, select && choose));
             }
             list.append(...added);
             cursor = next;
@@ -137,7 +147,7 @@ async function showSearch(trigger, loader) {
             more.textContent = 'Load more';
             status.textContent = seen.size === 0 ? 'No results found.'
                 : cursor === null ? 'End of results.' : `${seen.size} results loaded.`;
-            if (focusMore && more.hidden) (added[0]?.querySelector('a') ?? scroll).focus({ preventScroll: true });
+            if (focusMore && more.hidden) (added[0]?.querySelector('a, button') ?? scroll).focus({ preventScroll: true });
             if (cursor !== null) {
                 observer.unobserve(sentinel);
                 observer.observe(sentinel);
@@ -162,22 +172,52 @@ async function showSearch(trigger, loader) {
     });
     form.addEventListener('submit', event => {
         event.preventDefault();
+        if (selection) return;
         reset(input.value.trim());
         if (query) void load();
         else status.textContent = 'Enter words to search for.';
     });
     more.addEventListener('click', () => void load());
 
+    async function choose(result, button) {
+        if (selection || closed) return;
+        const controller = new AbortController();
+        selection = controller;
+        pending?.abort();
+        pending = undefined;
+        list.setAttribute('aria-busy', 'true');
+        button.setAttribute('aria-disabled', 'true');
+        input.readOnly = submit.disabled = true;
+        status.textContent = 'Loading quote…';
+        try {
+            await select(result.key.slice('quote:'.length), controller.signal);
+            if (!controller.signal.aborted) modal.close();
+        } catch (error) {
+            if (!controller.signal.aborted) status.textContent = error.message;
+        } finally {
+            if (selection === controller) {
+                selection = undefined;
+                list.removeAttribute('aria-busy');
+                button.removeAttribute('aria-disabled');
+                more.removeAttribute('aria-disabled');
+                input.readOnly = submit.disabled = false;
+            }
+        }
+    }
+
+    const closeOnAbort = () => modal.close();
     const modal = createModal({
-        title: 'Search', content, className: 'library-search-dialog',
+        title: select ? 'Choose a quote' : 'Search', content, className: 'library-search-dialog',
         initialFocus: input, workspaceBridge: false,
         onClose() {
             closed = true;
             pending?.abort();
+            selection?.abort();
+            signal?.removeEventListener('abort', closeOnAbort);
             observer.disconnect();
             modal.destroy();
-            searchOpen = false;
-            if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+            if (!select) searchOpen = false;
+            if (!signal?.aborted && trigger?.isConnected) trigger.focus({ preventScroll: true });
         },
     });
     if (modal.open() === false) {
@@ -185,4 +225,5 @@ async function showSearch(trigger, loader) {
         modal.destroy();
         throw new Error('Search could not open.');
     }
+    signal?.addEventListener('abort', closeOnAbort, { once: true });
 }
