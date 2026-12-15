@@ -662,6 +662,20 @@ try {
             }
             exit;
         }
+    } elseif (webSourcesAvailable($scope) && preg_match('#\A/sources/portrait/([1-9][0-9]{0,18})/?\z#D', $route, $portraitRoute)) {
+        $authorId = positiveId($portraitRoute[1]);
+        $portraitAuthor = webLibraryCredit($scope, $authorId, 'author');
+        $profile = $portraitAuthor === null ? [] : webAuthorProfile($scope, $authorId);
+        if (empty($profile['has_portrait']) || webSourceLink($profile['portrait_source_url'] ?? null) === null) {
+            throw new InputError('Portrait source not found.', 404);
+        }
+        $canonicalPath = webPortraitSourcePath($authorId);
+        if ($path !== $canonicalPath) {
+            header('Location: ' . $canonicalPath, true, 308);
+            exit;
+        }
+        $section = 'sources-portrait';
+        $title = 'Portrait source for ' . $portraitAuthor;
     } elseif (preg_match('#\A/sources(?:/([a-z-]+)(?:/([a-f0-9]{24}))?)?/?\z#D', $route, $sourceRoute)) {
         $sourceCategory = $sourceRoute[1] ?? null;
         $sourceWork = $sourceRoute[2] ?? null;

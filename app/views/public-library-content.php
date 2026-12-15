@@ -43,6 +43,18 @@
     <?php require __DIR__ . '/public-member-profile.php'; ?>
 <?php elseif ($section === 'public-collections'): ?>
     <?php require __DIR__ . '/public-collections-directory.php'; ?>
+<?php elseif ($section === 'sources-portrait'): ?>
+    <div class="wrap page sources-directory">
+        <nav class="crumb sources-breadcrumb" aria-label="Sources breadcrumb">
+            <a href="<?= webE(webSourcesPath()) ?>">All Sources</a><span aria-hidden="true">/</span>
+            <span aria-current="page">Portrait source</span>
+        </nav>
+        <header class="sources-heading">
+            <h1 class="page-title"><?= webE($title) ?></h1>
+            <p><a class="text-link" href="<?= webE(webAuthorPath($authorId, $portraitAuthor)) ?>"><?= webE($portraitAuthor) ?>’s author profile</a></p>
+        </header>
+        <?php webSourceCreditsPanel(static function () use ($profile): void { webPortraitCredit($profile, false); }); ?>
+    </div>
 <?php elseif (in_array($section, ['sources', 'sources-category', 'sources-work'], true)): ?>
     <?php require __DIR__ . '/public-sources.php'; ?>
 <?php elseif ($section === 'pricing'): ?>
@@ -426,7 +438,8 @@
                     <?php if ($research && ($reference = webSourceLink($profile['reference_url'] ?? null))): ?>
                         <a class="text-link" href="<?= webE($reference) ?>" rel="noreferrer">Author research reference</a>
                     <?php endif ?>
-                    <?php webPortraitCredit($profile, $research); ?>
+                    <?php webPortraitCredit($profile, $research, webSourcesAvailable($scope)
+                        && webSourceLink($profile['portrait_source_url'] ?? null) !== null ? webPortraitSourcePath($authorId) : null); ?>
                 </div>
             </section>
             <h2 class="subhead">Quotes by work</h2>

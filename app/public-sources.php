@@ -19,6 +19,21 @@ function webSourcesPath(?string $category = null, ?string $workId = null): strin
         . ($workId === null ? '' : '/' . rawurlencode($workId));
 }
 
+function webPortraitSourcePath(int $authorId): string
+{
+    return webSourcesPath('portrait', (string) $authorId);
+}
+
+function webPortraitCreditSummary(string $credit): string
+{
+    // The linked portrait source retains the complete, approved wording and disclosures.
+    $summary = preg_replace([
+        '/(?:,\s*|\s+)via (?:Flickr and )?Wikimedia Commons(?=[.;,]|\s*$)/iu',
+        '/(?:^|(?<=\.)\s+)(?:Site (?:solo crop|crop|resize) and WebP conversion|Resized and converted to WebP)\.(?=\s|$)/iu',
+    ], '', $credit);
+    return trim($summary ?? $credit);
+}
+
 function webSourceCategories(): array
 {
     $categories = [];
