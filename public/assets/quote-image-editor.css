@@ -44,7 +44,7 @@
 [data-current-quote], [data-current-quote-author]{margin:0;overflow-wrap:anywhere}
 [data-current-quote-author]{color:var(--ui-muted);font-size:.875rem}
 .quote-image-section-heading .image-source-toolbar{margin-inline-start:auto;justify-content:flex-end;gap:3px}
-.quote-image-section-heading .image-source-button.ui-button{
+.quote-image-section-heading :is(.image-source-button,[data-change-quote]).ui-button{
   min-height:34px;padding:4px;gap:3px;font-size:.75rem
 }
 .quote-image-section-heading .image-source-button :is(svg,img){width:14px;height:14px}
