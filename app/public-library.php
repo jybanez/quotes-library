@@ -91,13 +91,42 @@ function webSourceLink(?string $url): ?string
         ? $url : null;
 }
 
+/** Placement requirements tied to the reviewed portrait bytes, outside editable evidence. */
+function webPinnedPortraitCreditApproval(array $profile): ?array
+{
+    if ((int) ($profile['author_id'] ?? 0) !== 1367
+        || ($profile['portrait_version'] ?? null) !== 'e6ff80998e7968725fb64abe75d1bda7329769489f4dc371e9a2d2a27ba334bb') {
+        return null;
+    }
+
+    return [
+        'credit' => 'USDA photo by Bob Nichols, 20161006-OSEC-RBN-7327. Public domain. Cropped, resized and converted to WebP.',
+        'links' => [
+            ['role' => 'creator', 'text' => 'USDA photo by Bob Nichols',
+                'url' => 'https://www.flickr.com/photos/usdagov/29594476534/'],
+            ['role' => 'source', 'text' => '20161006-OSEC-RBN-7327',
+                'url' => 'https://commons.wikimedia.org/wiki/File:20161006-OSEC-RBN-7327_%2829594476534%29.jpg'],
+            ['role' => 'license', 'text' => 'Public domain',
+                'url' => 'https://creativecommons.org/publicdomain/mark/1.0/'],
+        ],
+    ];
+}
+
+function webPortraitRequiresVerifiedCredit(array $profile): bool
+{
+    return !empty($profile['portrait_credit_links_required']) || webPinnedPortraitCreditApproval($profile) !== null;
+}
+
+
 /** Render the approved labels in order, only with the approved destination for each role. */
 function webVerifiedPortraitCredit(array $profile): ?string
 {
     $spans = json_decode($profile['portrait_credit_links'] ?? 'null');
     $approved = json_decode($profile['portrait_approved_credit_links'] ?? 'null');
     $credit = $profile['portrait_credit'] ?? '';
-    if (!is_array($spans) || !is_array($approved) || count($spans) !== 3 || count($approved) !== 3 || $credit === '') {
+    $pinned = webPinnedPortraitCreditApproval($profile);
+    if (($pinned !== null && $credit !== $pinned['credit'])
+        || !is_array($spans) || !is_array($approved) || count($spans) !== 3 || count($approved) !== 3 || $credit === '') {
         return null;
     }
 
@@ -110,6 +139,14 @@ function webVerifiedPortraitCredit(array $profile): ?string
     $rendered = '';
     foreach ($spans as $index => $span) {
         $pair = $approved[$index];
+        $pinnedPair = $pinned['links'][$index] ?? null;
+        if ($pinnedPair !== null && (
+            ($pair->role ?? null) !== $pinnedPair['role']
+            || ($pair->text ?? null) !== $pinnedPair['text']
+            || ($pair->url ?? null) !== $pinnedPair['url']
+        )) {
+            return null;
+        }
         $role = $span->role ?? null;
         $text = $span->text ?? null;
         if (!is_string($role) || !is_string($text) || trim($text) === ''
@@ -136,12 +173,12 @@ function webVerifiedPortraitCredit(array $profile): ?string
 
 function webPublicPortraitCreditEligible(array $profile): bool
 {
-    return empty($profile['portrait_credit_links_required']) || webVerifiedPortraitCredit($profile) !== null;
+    return !webPortraitRequiresVerifiedCredit($profile) || webVerifiedPortraitCredit($profile) !== null;
 }
 
 function webLinkedPortraitCredit(array $profile): ?string
 {
-    if (!empty($profile['portrait_credit_links_required'])) {
+    if (webPortraitRequiresVerifiedCredit($profile)) {
         return webVerifiedPortraitCredit($profile);
     }
 

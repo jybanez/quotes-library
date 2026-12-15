@@ -121,6 +121,36 @@ foreach ([
     assertSources(!webPublicPortraitCreditEligible($record) && webLinkedPortraitCredit($record) === null,
         'Required explicit credit must fail placement for ' . $case);
 }
+$pinnedElizabeth = $elizabeth + [
+    'author_id' => 1367,
+    'portrait_version' => 'e6ff80998e7968725fb64abe75d1bda7329769489f4dc371e9a2d2a27ba334bb',
+];
+foreach ([
+    'missing marker' => [],
+    'false marker' => ['portrait_credit_links_required' => false],
+    'non-Boolean marker' => ['portrait_credit_links_required' => 'false'],
+] as $case => $marker) {
+    $record = $pinnedElizabeth;
+    unset($record['portrait_credit_links_required']);
+    $record += $marker;
+    assertSources(webPublicPortraitCreditEligible($record) && webLinkedPortraitCredit($record) === $html,
+        'Pinned portrait must use the exact approved links with a ' . $case);
+    unset($record['portrait_credit_links']);
+    assertSources(!webPublicPortraitCreditEligible($record) && webLinkedPortraitCredit($record) === null,
+        'Pinned portrait must fail placement for missing spans with a ' . $case);
+}
+$record = $pinnedElizabeth;
+unset($record['portrait_credit_links_required'], $record['portrait_credit_links'], $record['portrait_approved_credit_links']);
+assertSources(!webPublicPortraitCreditEligible($record) && webLinkedPortraitCredit($record) === null,
+    'Pinned portrait must fail placement when all credit evidence fields are absent.');
+$substituted = json_decode($pinnedElizabeth['portrait_approved_credit_links'], true, flags: JSON_THROW_ON_ERROR);
+$substituted[0]['url'] = 'https://example.test/replacement';
+assertSources(!webPublicPortraitCreditEligible(array_replace($pinnedElizabeth, [
+    'portrait_creator_url' => $substituted[0]['url'],
+    'portrait_approved_credit_links' => json_encode($substituted),
+])), 'Pinned portrait must reject replacement approved-pair evidence.');
+
+
 $legacy = $creatorCredit + ['portrait_credit' => 'A & B by Sandro Halank, CC BY-SA 4.0. Cropped.'];
 assertSources(webPublicPortraitCreditEligible($legacy)
     && webLinkedPortraitCredit($legacy + ['portrait_credit_links' => 'invalid']) === webLinkedPortraitCredit($legacy),
