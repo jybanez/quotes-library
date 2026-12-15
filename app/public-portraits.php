@@ -3,6 +3,56 @@ declare(strict_types=1);
 
 const PUBLIC_PORTRAIT_VARIANT_VERSION = '2';
 
+function webPublicPortraitPairPath(int $authorId, int $position): string
+{
+    return webAuthorPath($authorId) . '/portrait-pair/' . $position;
+}
+
+function webPublicPortraitPair(array $scope, int $authorId): array
+{
+    if (!webSourcesAvailable($scope) || $scope['country'] === null || !profileImageFileReads()) {
+        return [];
+    }
+    $stored = webQuery($scope, "SELECT JSON_EXTRACT(portrait_evidence, '$.portrait_pair')
+        FROM public_author_profiles WHERE author_id = ? AND country_code = ?
+            AND portrait IS NULL AND portrait_file_key IS NULL
+            AND portrait_cleared_at <= ? AND (portrait_expires_on IS NULL OR portrait_expires_on >= DATE(?))",
+        [$authorId, $scope['country'], $scope['now'], $scope['now']])->fetchColumn();
+    $pair = json_decode(is_string($stored) ? $stored : '', true);
+    if (!is_array($pair) || !array_is_list($pair) || count($pair) !== 2) {
+        return [];
+    }
+
+    foreach ($pair as &$portrait) {
+        if (!is_array($portrait) || !is_string($portrait['image_key'] ?? null)
+            || !is_string($portrait['image_sha256'] ?? null) || !is_int($portrait['image_size'] ?? null)
+            || $portrait['image_size'] < 1 || $portrait['image_size'] > 262144) {
+            return [];
+        }
+        foreach (['name', 'alt', 'title', 'creator', 'license', 'edits'] as $field) {
+            if (!is_string($portrait[$field] ?? null) || trim($portrait[$field]) === '') {
+                return [];
+            }
+        }
+        foreach (['source_url', 'license_url'] as $field) {
+            if (!is_string($portrait[$field] ?? null) || webSourceLink($portrait[$field]) === null) {
+                return [];
+            }
+        }
+        try {
+            $portrait['bytes'] = profileImageRead($portrait);
+        } catch (InputError) {
+            return [];
+        }
+        if ($portrait['bytes'] === null
+            || array_slice(getimagesizefromstring($portrait['bytes']) ?: [], 0, 3) !== [540, 540, IMAGETYPE_WEBP]) {
+            return [];
+        }
+    }
+    unset($portrait);
+    return $pair;
+}
+
 function webPublicPortraitUrl(int $authorId, array $profile, bool $thumbnail = false, bool $original = false): string
 {
     $path = webAuthorPath($authorId) . '/portrait';
