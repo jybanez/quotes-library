@@ -161,7 +161,10 @@
                             <?php if ($discoverBanner): ?></div><?php endif ?>
                             <?php if ($category === null): ?>
                                 <div class="featured-byline">
-                                    <?php if (!empty($profile['has_portrait'])) {
+                                    <?php
+                                    $promotionExcluded = !empty($profile['portrait_version'])
+                                        && ($profile['promotion_excluded_portrait_sha256'] ?? null) === $profile['portrait_version'];
+                                    if (!empty($profile['has_portrait']) && !$promotionExcluded) {
                                         webPortrait($profile, $quote['author_id'], $quote['author'], 'featured-portrait',
                                             thumbnail: $research, linkCredit: true, research: $research,
                                             canonicalName: $quote['canonical_author_name'] ?? null);

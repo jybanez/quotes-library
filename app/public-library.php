@@ -385,6 +385,8 @@ function webPublicAuthorProfiles(array $scope, array $ids): array
     $profiles = webQuery($scope, "SELECT author_id, IF(biography_approved_at <= ?, biography, NULL) AS biography,
         portrait_credit, portrait_alt, portrait_type, portrait_source_url, portrait_license_url, portrait_license_label,
         $portraitVersion AS portrait_version,
+        JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.promotion_excluded_portrait_sha256'))
+            AS promotion_excluded_portrait_sha256,
         NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.parent_reproduction_url')), 'null') AS portrait_parent_url,
         JSON_EXTRACT(portrait_evidence, '$.posthumous_depiction') = CAST('true' AS JSON) AS portrait_posthumous,
         JSON_TYPE(JSON_EXTRACT(portrait_evidence, '$.suppress_social_portrait')) = 'BOOLEAN'
