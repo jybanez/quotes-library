@@ -2,17 +2,19 @@ import {
     AudioBufferSource, BufferTarget, EncodedPacket, EncodedVideoPacketSource, Mp4OutputFormat, Output, WebMOutputFormat,
     canEncodeAudio,
 } from './vendor/mediabunny/mediabunny-1.66.7.min.js';
-import { decodeQuoteCardTracks } from './quote-card-video.js?v=still-export-playback';
+import { decodeQuoteCardTracks } from './quote-card-video.js?v=compact-still-mp4';
 
 const sampleRate = 48000;
 const channels = 2;
 const blockFrames = 15 * sampleRate;
 const audioBitrate = 128000;
-const frameRate = 30;
-const loopFrames = 2 * frameRate;
+const loopFrames = 60;
+// MP4 spreads the same number of still frames over four seconds at the same bitrate per frame.
 const formats = [
-    { codec: 'avc', videoCodec: 'avc1.640028', audioCodec: 'aac', container: Mp4OutputFormat, extension: 'mp4' },
-    { codec: 'vp8', videoCodec: 'vp8', audioCodec: 'opus', container: WebMOutputFormat, extension: 'webm' },
+    { codec: 'avc', videoCodec: 'avc1.640028', audioCodec: 'aac', container: Mp4OutputFormat, extension: 'mp4',
+        frameRate: 15, bitrate: 8000000 },
+    { codec: 'vp8', videoCodec: 'vp8', audioCodec: 'opus', container: WebMOutputFormat, extension: 'webm',
+        frameRate: 30, bitrate: 16000000 },
 ];
 
 async function encodeStillLoop(canvas, config, signal) {
@@ -32,6 +34,7 @@ async function encodeStillLoop(canvas, config, signal) {
         signal.throwIfAborted();
         encoder.configure(config);
         const { width, height } = canvas;
+        const frameRate = config.framerate;
         const { data } = canvas.getContext('2d').getImageData(0, 0, width, height);
         const image = new VideoFrame(data, { format: 'RGBA', codedWidth: width, codedHeight: height, timestamp: 0 });
         try {
@@ -68,8 +71,8 @@ async function encodeStillLoop(canvas, config, signal) {
     }
 }
 
-async function addStillFrames(source, loop, duration, signal) {
-    // Reuse the short keyframe-led sequence at a normal frame rate without re-encoding the image.
+async function addStillFrames(source, loop, frameRate, duration, signal) {
+    // Reuse the short keyframe-led sequence without re-encoding the image.
     const count = Math.ceil(duration * frameRate);
     for (let index = 0; index < count; index++) {
         signal.throwIfAborted();
@@ -125,7 +128,10 @@ async function renderFormat(canvas, format, config, { duration, quoteId, tracks,
         ]);
         signal.throwIfAborted();
         await output.start();
-        await Promise.all([addStillFrames(video, loop, duration, signal), addMixedAudio(audio, decoded, duration, signal)]);
+        await Promise.all([
+            addStillFrames(video, loop, format.frameRate, duration, signal),
+            addMixedAudio(audio, decoded, duration, signal),
+        ]);
         signal.throwIfAborted();
         await output.finalize();
         signal.throwIfAborted();
@@ -144,7 +150,7 @@ export async function renderStillQuoteCard(canvas, options) {
     for (const format of formats) {
         const config = {
             codec: format.videoCodec, width: canvas.width, height: canvas.height,
-            bitrate: 16000000, framerate: frameRate, latencyMode: 'realtime',
+            bitrate: format.bitrate, framerate: format.frameRate, latencyMode: 'realtime',
             hardwareAcceleration: format.codec === 'vp8' ? 'prefer-software' : 'no-preference',
         };
         try {
