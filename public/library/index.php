@@ -332,7 +332,7 @@ try {
     $reflectionAvatarRequest = preg_match('#\A/quote/([1-9][0-9]{0,18})/(?:reflection-avatar/([a-f0-9]{32})|reply-avatar/([1-9][0-9]{0,18}))/([a-f0-9]{64})\z#D',
         $route, $avatarMatch, PREG_UNMATCHED_AS_NULL) === 1;
     $assetRequest = $shareCardRequest || $reflectionAvatarRequest
-        || preg_match('#\A/(?:quote/[0-9]+/copy|author/[0-9]+/portrait)\z#D', $route) === 1;
+        || preg_match('#\A/(?:quote/[0-9]+/copy|author/[0-9]+/(?:portrait|portrait-pair/[12]))\z#D', $route) === 1;
     $fragment = !$assetRequest && isset($_SERVER['HTTP_X_QUOTES_LIBRARY_FRAGMENT']);
     if (!$assetRequest) {
         header('Vary: X-Quotes-Library-Fragment' . ($communityRequest ? ', Accept' : ''));
@@ -593,6 +593,22 @@ try {
                 $reflections = (require $fixturePath)[$id] ?? [];
             }
         }
+    } elseif (preg_match('#\A/author/([1-9][0-9]{0,18})/portrait-pair/([12])\z#D', $route, $pairMatch)) {
+        $authorId = positiveId($pairMatch[1]);
+        $pair = webSourcesAvailable($scope) && webLibraryCredit($scope, $authorId, 'author') !== null
+            ? webPublicPortraitPair($scope, $authorId) : [];
+        if (!$pair) {
+            throw new InputError('Portrait not available.', 404);
+        }
+        $bytes = $pair[(int)$pairMatch[2] - 1]['bytes'];
+        $libraryDb->commit();
+        header('Cache-Control: no-store');
+        header('Content-Type: image/webp');
+        header('Content-Length: ' . strlen($bytes));
+        if ($method === 'GET') {
+            echo $bytes;
+        }
+        exit;
     } elseif ($canReadCatalog && preg_match('#\A/author/([1-9][0-9]{0,18})(?:(/portrait)|_[A-Za-z0-9_%\-]+)?\z#D', $route, $match)) {
         $authorId = positiveId($match[1]);
         $section = 'author';
@@ -615,6 +631,7 @@ try {
             exit;
         }
         $profile = $shell ? [] : webAuthorProfile($scope, $authorId);
+        $portraitPair = $publicAuthorPage ? webPublicPortraitPair($scope, $authorId) : [];
         if (isset($match[2])) {
             if (empty($profile['has_portrait'])) {
                 throw new InputError('Portrait not available.', 404);

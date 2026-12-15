@@ -474,6 +474,21 @@ body:has(.scene-quote, .features-home) .review{position:relative;z-index:1}
     .author-top:has(> .author-profile-portrait) { flex-direction: column; align-items: flex-start; }
 }
 .author-credit { margin-top: .4rem; font-size: .8rem; color: var(--muted); }
+.author-portrait-pair { display: grid; grid-template-columns: repeat(2, 180px); gap: 24px; margin-bottom: 24px; }
+.author-portrait-pair figure { margin: 0; min-width: 0; }
+.author-portrait-pair img { display: block; width: 180px; height: 180px; border-radius: 5px; }
+.author-portrait-pair figcaption { min-width: 0; margin-top: .4rem; overflow-wrap: anywhere; }
+.author-portrait-pair-default { display: none; }
+@media (max-width: 560px) {
+    .author-portrait-pair { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .author-portrait-pair figure { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: start; gap: 12px; }
+    .author-portrait-pair img { width: 120px; height: 120px; }
+    .author-portrait-pair figcaption { margin-top: 0; }
+}
+@media (width < 340px) {
+    .author-portrait-pair { display: none; }
+    .author-portrait-pair-default { display: block; }
+}
 .quote-hero h1, .result blockquote { white-space: pre-line; }
 .quote-hero h1.quote-stanza-indented,
 .result.quote-stanza-indented blockquote { white-space: pre-wrap; }

@@ -429,6 +429,26 @@
                     <?php webPortraitCredit($profile, $research); ?>
                 </div>
             </section>
+            <?php if (!empty($portraitPair)): ?>
+                <div class="author-portrait-pair">
+                    <?php foreach ($portraitPair as $index => $portrait): ?>
+                        <figure>
+                            <picture>
+                                <source media="(min-width: 340px)" srcset="<?= webE(webPublicPortraitPairPath($authorId, $index + 1)) ?>">
+                                <img alt="<?= webE($portrait['alt']) ?>" width="540" height="540">
+                            </picture>
+                            <figcaption>
+                                <strong><?= webE($portrait['name']) ?></strong>
+                                <p class="author-credit"><a class="text-link" href="<?= webE($portrait['source_url']) ?>"
+                                    rel="noreferrer"><?= webE($portrait['title']) ?></a> by <?= webE($portrait['creator']) ?>,
+                                    <a class="text-link" href="<?= webE($portrait['license_url']) ?>"
+                                        rel="license noreferrer"><?= webE($portrait['license']) ?></a>. <?= webE($portrait['edits']) ?></p>
+                            </figcaption>
+                        </figure>
+                    <?php endforeach ?>
+                </div>
+                <p class="author-portrait-pair-default"><a class="text-link" href="<?= webE(webAuthorPath($authorId, $title)) ?>">View joint author profile</a></p>
+            <?php endif ?>
             <h2 class="subhead">Quotes by work</h2>
             <div class="works">
                 <?php $work = false; foreach (array_slice($rows, 0, 12) as $quote): ?>

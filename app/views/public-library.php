@@ -392,7 +392,7 @@ if ($canonical !== null) {
     <?php endif ?>
     <link rel="modulepreload" href="/assets/helpers/helpers.ui.bundle.min.js?v=0.21.345">
     <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.345" data-ui-bundle="ui">
-    <link rel="stylesheet" href="/assets/public-library.css?v=authors-az">
+    <link rel="stylesheet" href="/assets/public-library.css?v=author-portrait-pair">
     <link rel="stylesheet" href="/assets/quote-player.css?v=16-discover-type">
     <?php if (in_array($section, ['pricing', 'pricing-detail'], true)): ?><link rel="stylesheet" href="/assets/plan-details.css?v=1"><?php endif ?>
     <?php require __DIR__ . '/quotation-head.php'; ?>
