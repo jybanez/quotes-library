@@ -50,6 +50,14 @@ function editorContent(createIcon, socialSizes) {
     content.innerHTML = `
         <form class="quote-image-settings" aria-label="Image settings">
             <p class="quote-image-error quote-card-missing-media" role="status" data-card-missing-media hidden></p>
+            <fieldset data-quote-selection aria-labelledby="quote-card-quote-heading">
+                <div class="quote-image-section-heading">
+                    <span id="quote-card-quote-heading">Quote</span>
+                    <button type="button" class="ui-button" data-change-quote>Change quote</button>
+                </div>
+                <p data-current-quote dir="auto"></p>
+                <p data-current-quote-author dir="auto"></p>
+            </fieldset>
             <fieldset aria-labelledby="quote-card-type-heading">
                 <div class="quote-image-section-heading">
                     <span id="quote-card-type-heading">Card Type</span>
@@ -74,14 +82,6 @@ function editorContent(createIcon, socialSizes) {
                 </label>
                 <p id="quote-card-duration-error" class="quote-image-error" role="status" hidden></p>
                 <p id="quote-card-auto-duration" role="status" hidden></p>
-            </fieldset>
-            <fieldset data-quote-selection aria-labelledby="quote-card-quote-heading">
-                <div class="quote-image-section-heading">
-                    <span id="quote-card-quote-heading">Quote</span>
-                    <button type="button" class="ui-button" data-change-quote>Change quote</button>
-                </div>
-                <p data-current-quote dir="auto"></p>
-                <p data-current-quote-author dir="auto"></p>
             </fieldset>
             <fieldset data-background-settings aria-labelledby="quote-image-background-heading">
                 <div class="quote-image-section-heading">
@@ -1528,7 +1528,7 @@ export async function openQuoteImageEditor(trigger, { card, onSaved } = {}) {
                 title: card ? 'Edit Quote Card' : 'Create Quote Card', content: editor.content, size: 'full', className: 'quote-image-editor-modal',
                 draggable: false, workspaceBridge: false, autoBusy: false,
                 closeWhileBusy: true, escapeCloseWhileBusy: true,
-                initialFocus: '.quote-card-type-options [aria-pressed="true"]',
+                initialFocus: '[data-change-quote]',
                 headerActions: [
                     { id: 'save-design', label: 'Save design', className: 'quote-image-export quote-image-save-design',
                         icon: createIcon('actions.save', { size: 20, decorative: true }).outerHTML,
