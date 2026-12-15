@@ -1,15 +1,15 @@
 import { bindCollectionOrdering } from './collection-ordering.js?v=audio-track-cards';
 import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgrade.js?v=saved-cards';
-import { prepareHelpers } from './helpers-ui.js?v=0.21.345-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.346-navbar';
 import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=helper-audiograph-styles';
 import { previewQuoteCardPdf, printPixelsPerInch, quoteCardPdf } from './quote-card-pdf.js?v=card-types';
-import { clipTime, exportQuoteCard, loadMediaDuration, loopFade, loopOverlap, overlapFrames, prepareQuoteCardPlayback } from './quote-card-video.js?v=helper-audiograph-styles';
-import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper345';
-import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper345';
+import { clipTime, exportQuoteCard, loadMediaDuration, loopFade, loopOverlap, overlapFrames, prepareQuoteCardPlayback } from './quote-card-video.js?v=helper-media-player';
+import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper346';
+import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper346';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
-import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary, releaseVideo } from './customer-image-library.js?v=video-picker-duration';
+import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary, releaseVideo } from './customer-image-library.js?v=video-picker-duration-helper346';
 import { imageSourceButtons, mountDriveImagePicker } from './drive-image-picker.js?v=video-section';
 import { accountMusicUrl, loadAccountMusic, uploadAccountTrack } from './fullscreen-music.js?v=card-media';
 import { audiographStyles } from './quote-card-audiograph.js?v=helper-styles';
@@ -316,13 +316,7 @@ function editorContent(createIcon, socialSizes) {
                 </div>
                 <button type="button" class="ui-button" data-zoom="fit">Fit</button>
             </div>
-            <div class="quote-card-transport" role="group" aria-label="Video playback" hidden>
-                <button type="button" class="ui-button" data-video-preview>Play</button>
-                <button type="button" class="ui-button" data-video-restart>Restart</button>
-                <input type="range" min="0" max="10" step="0.1" value="0" aria-label="Playback position" data-video-seek>
-                <span data-video-time>0:00 / 0:10</span>
-                <p class="quote-image-error" role="status" data-video-status></p>
-            </div>
+            <div class="quote-card-transport" hidden></div>
             <p class="quote-image-error" role="status" data-render-status></p>
         </section>`;
     content.querySelector('.quote-image-zoom-toggle').append(createIcon('actions.search', { size: 17, decorative: true }));
@@ -458,7 +452,8 @@ function bindPreview(content, canvas) {
     };
 }
 
-function createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal, createToggleGroup, { card, restored, onSaved }) {
+function createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal, createToggleGroup, createMediaPlayer,
+    { card, restored, onSaved }) {
     const content = editorContent(createIcon, quote.socialSizes);
     const canvas = content.querySelector('canvas');
     const form = content.querySelector('form');
@@ -516,16 +511,13 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     let playback;
     let timelinePosition = 0;
     let resumeAfterSeek = false;
+    let listeningVolume = 1;
+    let listeningMuted = false;
     const audioTracks = [];
     const audioBuffers = new Map();
     let drawCurrent;
     const outputLifetime = new AbortController();
     const transport = content.querySelector('.quote-card-transport');
-    const videoStatus = transport.querySelector('[data-video-status]');
-    const videoPreview = transport.querySelector('[data-video-preview]');
-    const restart = transport.querySelector('[data-video-restart]');
-    const seek = transport.querySelector('[data-video-seek]');
-    const time = transport.querySelector('[data-video-time]');
     const durationField = form.elements.videoDuration;
     const customDurationField = form.elements.customVideoDuration;
     const customDurationLabel = form.querySelector('[data-custom-video-duration]');
@@ -545,6 +537,39 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         (durationField.value === 'auto' && autoDurationState !== 'ready')
         || (durationField.value === 'custom' && !validCustomDuration())
     );
+    const player = createMediaPlayer(transport, { durationMs: 0, disabled: true }, {
+        ariaLabel: 'Video playback',
+        seekLabel: 'Playback position',
+        showVolume: true,
+        onTogglePlay(playing) {
+            if (playing) return playVideoPreview();
+            stopVideoPreview();
+        },
+        onRestart() {
+            const playing = Boolean(playback);
+            stopVideoPreview();
+            seekPreview(0);
+            if (playing) return playVideoPreview();
+        },
+        onSeek(ms, { eventName }) {
+            resumeAfterSeek ||= Boolean(playback);
+            stopVideoPreview();
+            seekPreview(ms / 1000);
+            if (eventName !== 'input') {
+                const resume = resumeAfterSeek;
+                resumeAfterSeek = false;
+                if (resume) return playVideoPreview();
+            }
+        },
+        onVolumeChange(volume) {
+            listeningVolume = volume;
+            syncListeningLevel();
+        },
+        onMute(muted) {
+            listeningMuted = muted;
+            syncListeningLevel();
+        },
+    });
     const cardTypes = createToggleGroup(form.querySelector('.quote-card-type-options'), {
         name: 'Card Type',
         variant: 'segmented',
@@ -620,7 +645,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             saveButton.hidden = !image;
             saveButton.disabled = !ready;
         }
-        videoPreview.disabled = restart.disabled = seek.disabled = !ready || downloading || waitingForDuration();
+        syncPlayer();
         if (downloadButton) downloadButton.disabled = missing.size > 0 || (!ready && !pendingRender) || downloading || waitingForDuration();
         if (downloadButton) {
             const label = { image: 'Download', video: 'Download video', print: 'Preview PDF' }[cardType()];
@@ -1102,17 +1127,28 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         return drawCurrent?.(canvas, clip, undefined, 0, previewIncoming, mix);
     }
 
-    function updateTimeline(seconds) {
+    function updateTimeline(seconds, refreshPlayer = true) {
         const length = duration();
         timelinePosition = Math.min(length, Math.max(0, seconds));
-        const format = value => {
-            const seconds = Math.floor(value);
-            return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
-        };
-        seek.max = length;
-        seek.value = timelinePosition;
-        seek.setAttribute('aria-valuetext', timelinePosition.toFixed(1) + ' of ' + length.toFixed(1) + ' seconds');
-        time.textContent = format(timelinePosition) + ' / ' + format(length);
+        if (refreshPlayer) player.setCurrent(timelinePosition * 1000);
+    }
+
+    function syncPlayer() {
+        const video = cardType() === 'video';
+        player.update({
+            currentMs: timelinePosition * 1000,
+            durationMs: video && !waitingForDuration() ? duration() * 1000 : 0,
+            isPlaying: Boolean(playback?.media),
+            loading: video && ((durationField.value === 'auto' && autoDurationState === 'loading')
+                || Boolean(playback && !playback.media)),
+            disabled: !video || !ready || downloading,
+        });
+    }
+
+    const listeningLevel = () => listeningMuted ? 0 : listeningVolume;
+    function syncListeningLevel() {
+        playback?.media?.setListeningLevel(listeningLevel());
+        player.update({ volume: listeningVolume, muted: listeningMuted });
     }
 
     function seekPreview(seconds) {
@@ -1138,8 +1174,8 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         const pausedAt = run.media ? run.position + run.media.elapsed() : timelinePosition;
         cancelAnimationFrame(run.frame);
         run.controller.abort();
-        videoPreview.textContent = 'Play';
         seekPreview(pausedAt);
+        syncPlayer();
     }
 
     function releaseClip() {
@@ -1151,58 +1187,43 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     }
 
     async function playVideoPreview() {
-        if (!ready || downloading || playback || waitingForDuration()) return;
+        if (disposed || !ready || downloading || playback || waitingForDuration()) return;
         if (timelinePosition >= duration()) seekPreview(0);
         const run = playback = { controller: new AbortController(), position: timelinePosition };
-        videoPreview.textContent = 'Pause';
-        videoStatus.textContent = '';
+        player.clearError();
+        syncPlayer();
         try {
             const media = await prepareQuoteCardPlayback({ ...playbackOptions(), signal: run.controller.signal });
+            media.setListeningLevel(listeningLevel());
             await media.start(run.position);
             if (run !== playback) return;
             run.media = media;
-            function tick() {
+            syncPlayer();
+            let lastPlayerUpdate = -Infinity;
+            function tick(now) {
                 if (run !== playback) return;
                 const next = run.position + media.elapsed();
                 if (next >= duration()) {
                     stopVideoPreview();
                     return;
                 }
-                updateTimeline(next);
+                // Let the Helper finish its 150 ms slider animation between updates.
+                const refreshPlayer = now - lastPlayerUpdate >= 150;
+                updateTimeline(next, refreshPlayer);
+                if (refreshPlayer) lastPlayerUpdate = now;
                 if (media.video || form.elements.showAudiograph.checked) {
                     const { video, incoming, mix } = media.frameAt(timelinePosition);
                     drawCurrent(canvas, video, undefined, currentLoopFade(), incoming, mix, media.audiograph(timelinePosition));
                 }
                 run.frame = requestAnimationFrame(tick);
             }
-            tick();
+            tick(performance.now());
         } catch (error) {
             if (run !== playback) return;
             stopVideoPreview();
-            videoStatus.textContent = error.message || 'The preview could not play.';
+            player.setError(error.message || 'The preview could not play.');
         }
     }
-
-    videoPreview.addEventListener('click', () => {
-        if (playback) stopVideoPreview();
-        else void playVideoPreview();
-    });
-    restart.addEventListener('click', () => {
-        const playing = Boolean(playback);
-        stopVideoPreview();
-        seekPreview(0);
-        if (playing) void playVideoPreview();
-    });
-    seek.addEventListener('input', () => {
-        const next = seek.valueAsNumber;
-        resumeAfterSeek ||= Boolean(playback);
-        stopVideoPreview();
-        seekPreview(next);
-    });
-    seek.addEventListener('change', () => {
-        if (resumeAfterSeek) void playVideoPreview();
-        resumeAfterSeek = false;
-    });
 
     const shell = document.createElement('div');
     shell.className = 'quote-image-editor-shell';
@@ -1408,6 +1429,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             cardTypes.destroy();
             outputLifetime.abort();
             stopVideoPreview();
+            player.destroy();
             releaseClip();
             cancelAudioReorder();
             audioBuffers.clear();
@@ -1454,14 +1476,15 @@ export async function openQuoteImageEditor(trigger, { card, onSaved } = {}) {
                 onClose: close,
             });
         } else {
-            const [categoryImage, appIcon, library, { createIcon }, alert, createToggleGroup] = await Promise.all([
+            const [categoryImage, appIcon, library, { createIcon }, alert, createToggleGroup, createMediaPlayer] = await Promise.all([
                 loadImage(quote.scene), loadImage(quotationIcon), openImageLibrary(controller.signal),
-                loader.get('ui.icons'), loader.get('ui.dialog.alert'), loader.get('ui.toggle.group'),
+                loader.get('ui.icons'), loader.get('ui.dialog.alert'), loader.get('ui.toggle.group'), loader.get('ui.media.player'),
             ]);
             const restored = card
                 ? await resolveCardImages(quote, card.design, card.unavailableAssets ?? [], { background: categoryImage, icon: appIcon })
                 : null;
-            editor = createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal, createToggleGroup, { card, restored, onSaved });
+            editor = createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal, createToggleGroup,
+                createMediaPlayer, { card, restored, onSaved });
             modal = createModal({
                 title: card ? 'Edit Quote Card' : 'Create Quote Card', content: editor.content, size: 'full', className: 'quote-image-editor-modal',
                 draggable: false, workspaceBridge: false, autoBusy: false,
