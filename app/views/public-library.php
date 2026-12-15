@@ -231,7 +231,10 @@ function webPortraitCredit(array $profile, bool $research, ?string $sourcePath =
         return;
     }
     $linkedCredit = $research || $sourcePath !== null ? null : webLinkedPortraitCredit($profile);
-    $credit = $sourcePath === null ? $profile['portrait_credit'] : webPortraitCreditSummary($profile['portrait_credit']);
+    $licenseLabel = $profile['portrait_license_label'] ?? null;
+    $creditLicense = $licenseLabel && webSourceLink($profile['portrait_license_url'] ?? null) !== null
+        ? $licenseLabel : null;
+    $credit = $sourcePath === null ? $profile['portrait_credit'] : webPortraitCreditSummary($profile['portrait_credit'], $creditLicense);
     ?>
     <p class="author-credit" id="portrait-credit">
         <?php if ($research): ?><strong><?= webE($profile['portrait_kind']) ?></strong><br><?php endif ?>
@@ -239,8 +242,8 @@ function webPortraitCredit(array $profile, bool $research, ?string $sourcePath =
         <?= $linkedCredit ?? webE($credit) ?>
         <?php if ($sourcePath !== null): ?>
             <br><a class="text-link" href="<?= webE($sourcePath) ?>">Portrait source &amp; credits</a>
-            <?php if (!empty($profile['portrait_license_label']) && webSourceLink($profile['portrait_license_url'] ?? null) !== null): ?>
-                · <a class="text-link" href="<?= webE($sourcePath . '#portrait-license') ?>"><?= webE($profile['portrait_license_label']) ?></a>
+            <?php if ($creditLicense !== null): ?>
+                · <a class="text-link" href="<?= webE($sourcePath . '#portrait-license') ?>"><?= webE($creditLicense) ?></a>
             <?php endif ?>
         <?php elseif ($research && ($source = webSourceLink($profile['portrait_source']))): ?>
             <br><a class="text-link" href="<?= webE($source) ?>" rel="noreferrer">Portrait source</a> ·
