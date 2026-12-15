@@ -105,8 +105,8 @@ function webLinkedPortraitCredit(array $profile): ?string
     // Use only the supported credit formats, preserving every separator in the approved text.
     $creatorPattern = preg_quote($creator, '~');
     $licensePattern = preg_quote($license, '~');
-    $pattern = '~\A(?<title>.+?)(?<beforeCreator> by |\. )' . $creatorPattern
-        . '(?<beforeLicense>, (?:Wikimedia Commons, )?)' . $licensePattern . '(?<tail>\..*)\z~s';
+    $pattern = '~\A(?<title>.+?)(?<beforeCreator>, photo by | by |\. )' . $creatorPattern
+        . '(?<beforeLicense> for Wikimedia Malaysia, via Wikimedia Commons, |, (?:Wikimedia Commons, )?)' . $licensePattern . '(?<tail>\..*)\z~s';
     if (!preg_match($pattern, $profile['portrait_credit'], $parts)) {
         return null;
     }
