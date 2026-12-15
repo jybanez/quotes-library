@@ -91,8 +91,54 @@ function webSourceLink(?string $url): ?string
         ? $url : null;
 }
 
+/** Render reviewed credit spans using only the existing approved destination fields. */
+function webVerifiedPortraitCredit(array $profile): ?string
+{
+    $spans = json_decode($profile['portrait_credit_links'] ?? 'null', true);
+    if (!is_array($spans) || !array_is_list($spans) || count($spans) !== 3) {
+        return null;
+    }
+
+    $destinations = [
+        'creator' => $profile['portrait_creator_url'] ?? null,
+        'source' => $profile['portrait_source_url'] ?? null,
+        'license' => $profile['portrait_license_url'] ?? null,
+    ];
+    $credit = $profile['portrait_credit'];
+    $cursor = 0;
+    $rendered = '';
+    foreach ($spans as $span) {
+        $role = $span['role'] ?? null;
+        $text = $span['text'] ?? null;
+        if (!is_string($role) || !is_string($text) || trim($text) === ''
+            || ($role === 'license' && $text !== ($profile['portrait_license_label'] ?? null))) {
+            return null;
+        }
+
+        $url = webSourceLink($destinations[$role] ?? null);
+        $offset = strpos($credit, $text, $cursor);
+        if ($url === null || $offset === false || substr_count($credit, $text) !== 1) {
+            return null;
+        }
+
+        $attributes = $role === 'license' ? ' id="portrait-license" rel="license noreferrer"' : ' rel="noreferrer"';
+        $rendered .= webE(substr($credit, $cursor, $offset - $cursor))
+            . '<a class="text-link" href="' . webE($url) . '"' . $attributes . '>' . webE($text) . '</a>';
+        $cursor = $offset + strlen($text);
+        unset($destinations[$role]);
+    }
+
+    return $rendered . webE(substr($credit, $cursor));
+}
+
+
 function webLinkedPortraitCredit(array $profile): ?string
 {
+    if (isset($profile['portrait_credit_links'])) {
+        return webVerifiedPortraitCredit($profile);
+    }
+
+
     $creator = $profile['portrait_creator_name'] ?? '';
     $license = $profile['portrait_license_label'] ?? '';
     $creatorUrl = webSourceLink($profile['portrait_creator_url'] ?? null);
@@ -419,6 +465,7 @@ function webPublicAuthorProfiles(array $scope, array $ids): array
         NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.parent_reproduction_url')), 'null') AS portrait_parent_url,
         NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.creator_name')), 'null') AS portrait_creator_name,
         NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.creator_url')), 'null') AS portrait_creator_url,
+        NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.credit_links')), 'null') AS portrait_credit_links,
         JSON_EXTRACT(portrait_evidence, '$.posthumous_depiction') = CAST('true' AS JSON) AS portrait_posthumous,
         JSON_TYPE(JSON_EXTRACT(portrait_evidence, '$.suppress_social_portrait')) = 'BOOLEAN'
             AND JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.suppress_social_portrait')) = 'true'

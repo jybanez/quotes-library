@@ -68,6 +68,37 @@ assertSources(str_contains($elisLinked, '>Ahmad Ali Karim</a> for Wikimedia Mala
     'Only the photographer name should be linked.');
 
 
+$elizabethCredit = 'USDA photo by Bob Nichols, 20161006-OSEC-RBN-7327. Public domain. Cropped, resized and converted to WebP.';
+$elizabethSpans = [
+    ['role' => 'creator', 'text' => 'USDA photo by Bob Nichols'],
+    ['role' => 'source', 'text' => '20161006-OSEC-RBN-7327'],
+    ['role' => 'license', 'text' => 'Public domain'],
+];
+$elizabeth = [
+    'portrait_credit' => $elizabethCredit,
+    'portrait_creator_url' => 'https://www.flickr.com/photos/usdagov/29594476534/',
+    'portrait_source_url' => 'https://commons.wikimedia.org/wiki/File:20161006-OSEC-RBN-7327_%2829594476534%29.jpg',
+    'portrait_license_url' => 'https://creativecommons.org/publicdomain/mark/1.0/',
+    'portrait_license_label' => 'Public domain',
+    'portrait_credit_links' => json_encode($elizabethSpans),
+];
+$html = webLinkedPortraitCredit($elizabeth);
+assertSources($html !== null && strip_tags($html) === $elizabethCredit, 'Verified spans must preserve the approved credit.');
+preg_match_all('/href="([^"]+)"/', $html, $destinations);
+assertSources($destinations[1] === [$elizabeth['portrait_creator_url'], $elizabeth['portrait_source_url'],
+    $elizabeth['portrait_license_url']], 'Verified destinations must appear in approved order.');
+assertSources(substr_count($html, 'id="portrait-license"') === 1, 'Rights status must have one internal fragment.');
+foreach ([
+    ['portrait_credit_links' => json_encode(array_reverse($elizabethSpans))],
+    ['portrait_credit' => $elizabethCredit . ' Public domain.'],
+    ['portrait_creator_url' => 'http://example.test/creator'],
+    ['portrait_credit_links' => json_encode([$elizabethSpans[0], $elizabethSpans[0], $elizabethSpans[2]])],
+] as $invalid) {
+    assertSources(webLinkedPortraitCredit(array_replace($elizabeth, $invalid)) === null,
+        'Invalid verified spans must use the existing fallback.');
+}
+
+
 $portraitSummaries = [
     [
         'Official portrait of Bridget Phillipson by Chris McAndrew / UK Parliament. Official 3:2 crop, further site crop and WebP conversion.',
