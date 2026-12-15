@@ -80,7 +80,13 @@ $elizabeth = [
     'portrait_source_url' => 'https://commons.wikimedia.org/wiki/File:20161006-OSEC-RBN-7327_%2829594476534%29.jpg',
     'portrait_license_url' => 'https://creativecommons.org/publicdomain/mark/1.0/',
     'portrait_license_label' => 'Public domain',
+    'portrait_credit_links_required' => true,
     'portrait_credit_links' => json_encode($elizabethSpans),
+    'portrait_approved_credit_links' => json_encode([
+        $elizabethSpans[0] + ['url' => 'https://www.flickr.com/photos/usdagov/29594476534/'],
+        $elizabethSpans[1] + ['url' => 'https://commons.wikimedia.org/wiki/File:20161006-OSEC-RBN-7327_%2829594476534%29.jpg'],
+        $elizabethSpans[2] + ['url' => 'https://creativecommons.org/publicdomain/mark/1.0/'],
+    ]),
 ];
 $html = webLinkedPortraitCredit($elizabeth);
 assertSources($html !== null && strip_tags($html) === $elizabethCredit, 'Verified spans must preserve the approved credit.');
@@ -88,15 +94,37 @@ preg_match_all('/href="([^"]+)"/', $html, $destinations);
 assertSources($destinations[1] === [$elizabeth['portrait_creator_url'], $elizabeth['portrait_source_url'],
     $elizabeth['portrait_license_url']], 'Verified destinations must appear in approved order.');
 assertSources(substr_count($html, 'id="portrait-license"') === 1, 'Rights status must have one internal fragment.');
+assertSources(webPublicPortraitCreditEligible($elizabeth), 'Approved explicit credit must be eligible for placement.');
 foreach ([
-    ['portrait_credit_links' => json_encode(array_reverse($elizabethSpans))],
-    ['portrait_credit' => $elizabethCredit . ' Public domain.'],
-    ['portrait_creator_url' => 'http://example.test/creator'],
-    ['portrait_credit_links' => json_encode([$elizabethSpans[0], $elizabethSpans[0], $elizabethSpans[2]])],
-] as $invalid) {
-    assertSources(webLinkedPortraitCredit(array_replace($elizabeth, $invalid)) === null,
-        'Invalid verified spans must use the existing fallback.');
+    'missing spans' => ['portrait_credit_links' => null],
+    'missing approved pairs' => ['portrait_approved_credit_links' => null],
+    'malformed JSON' => ['portrait_credit_links' => '[{'],
+    'numeric-key JSON object' => ['portrait_credit_links' => json_encode((object) $elizabethSpans)],
+    'duplicate roles' => ['portrait_credit_links' => json_encode([$elizabethSpans[0], $elizabethSpans[0], $elizabethSpans[2]])],
+    'reversed order' => ['portrait_credit_links' => json_encode(array_reverse($elizabethSpans))],
+    'swapped roles' => ['portrait_credit_links' => json_encode([
+        ['role' => 'source', 'text' => $elizabethSpans[0]['text']],
+        ['role' => 'creator', 'text' => $elizabethSpans[1]['text']],
+        $elizabethSpans[2],
+    ])],
+    'swapped destinations' => [
+        'portrait_creator_url' => $elizabeth['portrait_source_url'],
+        'portrait_source_url' => $elizabeth['portrait_creator_url'],
+    ],
+    'partial label' => ['portrait_credit_links' => json_encode([
+        ['role' => 'creator', 'text' => 'Bob Nichols'], $elizabethSpans[1], $elizabethSpans[2],
+    ])],
+    'ambiguous label' => ['portrait_credit' => $elizabethCredit . ' Public domain.'],
+    'non-HTTPS destination' => ['portrait_creator_url' => 'http://example.test/creator'],
+] as $case => $invalid) {
+    $record = array_replace($elizabeth, $invalid);
+    assertSources(!webPublicPortraitCreditEligible($record) && webLinkedPortraitCredit($record) === null,
+        'Required explicit credit must fail placement for ' . $case);
 }
+$legacy = $creatorCredit + ['portrait_credit' => 'A & B by Sandro Halank, CC BY-SA 4.0. Cropped.'];
+assertSources(webPublicPortraitCreditEligible($legacy)
+    && webLinkedPortraitCredit($legacy + ['portrait_credit_links' => 'invalid']) === webLinkedPortraitCredit($legacy),
+    'Legacy profiles must retain the existing renderer.');
 
 
 $portraitSummaries = [
