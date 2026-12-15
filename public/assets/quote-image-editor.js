@@ -3,7 +3,7 @@ import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgr
 import { prepareHelpers } from './helpers-ui.js?v=0.21.345-navbar';
 import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=video-timeline';
 import { previewQuoteCardPdf, printPixelsPerInch, quoteCardPdf } from './quote-card-pdf.js?v=card-types';
-import { clipTime, exportQuoteCard, loadMediaDuration, prepareQuoteCardPlayback } from './quote-card-video.js?v=compact-still-mp4';
+import { clipTime, exportQuoteCard, loadMediaDuration, prepareQuoteCardPlayback } from './quote-card-video.js?v=custom-video-duration';
 import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper345';
 import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper345';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
@@ -59,8 +59,18 @@ function editorContent(createIcon, socialSizes) {
                         <option value="5">5 seconds</option>
                         <option value="10">10 seconds</option>
                         <option value="15">15 seconds</option>
+                        <option value="30">30 seconds</option>
+                        <option value="45">45 seconds</option>
+                        <option value="60">1 minute</option>
+                        <option value="180">3 minutes</option>
+                        <option value="custom">Custom</option>
                     </select>
                 </label>
+                <label data-custom-video-duration hidden>Duration (seconds)
+                    <input type="number" name="customVideoDuration" class="ui-input" value="30" min="1" step="1"
+                        aria-describedby="quote-card-duration-error" required disabled>
+                </label>
+                <p id="quote-card-duration-error" class="quote-image-error" role="status" hidden></p>
                 <p id="quote-card-auto-duration" role="status" hidden></p>
             </fieldset>
             <fieldset data-background-settings aria-labelledby="quote-image-background-heading">
@@ -488,12 +498,24 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     const seek = transport.querySelector('[data-video-seek]');
     const time = transport.querySelector('[data-video-time]');
     const durationField = form.elements.videoDuration;
+    const customDurationField = form.elements.customVideoDuration;
+    const customDurationLabel = form.querySelector('[data-custom-video-duration]');
+    const durationError = form.querySelector('#quote-card-duration-error');
     const durationStatus = form.querySelector('#quote-card-auto-duration');
     const mediaDurations = new Map();
     let autoDuration = 10;
     let autoDurationState = 'ready';
-    const duration = () => durationField.value === 'auto' ? autoDuration : Number(durationField.value);
-    const waitingForDuration = () => cardType() === 'video' && durationField.value === 'auto' && autoDurationState !== 'ready';
+    const validCustomDuration = () => customDurationField.validity.valid
+        && Number.isSafeInteger(customDurationField.valueAsNumber);
+    function duration() {
+        if (durationField.value === 'auto') return autoDuration;
+        if (durationField.value === 'custom') return validCustomDuration() ? customDurationField.valueAsNumber : 0;
+        return Number(durationField.value);
+    }
+    const waitingForDuration = () => cardType() === 'video' && (
+        (durationField.value === 'auto' && autoDurationState !== 'ready')
+        || (durationField.value === 'custom' && !validCustomDuration())
+    );
     const cardTypes = createToggleGroup(form.querySelector('.quote-card-type-options'), {
         name: 'Card Type',
         variant: 'segmented',
@@ -970,7 +992,14 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     }
 
     function syncDuration() {
-        const auto = cardType() === 'video' && durationField.value === 'auto';
+        const video = cardType() === 'video';
+        const auto = video && durationField.value === 'auto';
+        const custom = video && durationField.value === 'custom';
+        customDurationLabel.hidden = customDurationField.disabled = !custom;
+        const invalid = custom && !validCustomDuration();
+        durationError.hidden = !invalid;
+        durationError.textContent = invalid ? 'Enter a whole number of seconds greater than zero.' : '';
+        customDurationField.setAttribute('aria-invalid', String(invalid));
         durationStatus.hidden = !auto;
         if (auto) {
             const lengths = audioTracks.map(track => {

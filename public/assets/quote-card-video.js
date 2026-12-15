@@ -161,11 +161,11 @@ async function validateQuoteCardVideo(file, canvas, signal, duration) {
 
 export async function exportQuoteCard(canvas, draw, options) {
     const { clip, tracks, signal, onProgress } = options;
-    if (!clip && tracks.length && typeof OfflineAudioContext === 'function'
-        && typeof VideoEncoder === 'function' && typeof AudioEncoder === 'function') {
+    const canMixOffline = typeof OfflineAudioContext === 'function' && typeof AudioEncoder === 'function';
+    if (!clip && typeof VideoEncoder === 'function' && (!tracks.length || canMixOffline)) {
         try {
             draw();
-            const { renderStillQuoteCard } = await import('./quote-card-offline-video.js?v=3');
+            const { renderStillQuoteCard } = await import('./quote-card-offline-video.js?v=4');
             const file = await renderStillQuoteCard(canvas, options);
             if (file) return await validateQuoteCardVideo(file, canvas, signal, options.duration);
         } catch (error) {
@@ -186,10 +186,12 @@ export async function recordQuoteCard(canvas, draw, { duration, quoteId, signal,
     let cancel;
     try {
         const videoTypes = playback.audioStream
-            ? ['video/webm;codecs=vp8,opus', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/webm']
-            : ['video/webm;codecs=vp8', 'video/mp4', 'video/webm'];
+            ? ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4']
+            : ['video/mp4;codecs=avc1', 'video/mp4'];
         const mimeType = typeof MediaRecorder === 'function' && videoTypes.find(type => MediaRecorder.isTypeSupported(type));
-        if (!mimeType || typeof canvas.captureStream !== 'function') throw new Error('This browser can’t export short videos.');
+        if (!mimeType || typeof canvas.captureStream !== 'function') {
+            throw new Error('This browser can’t export MP4 video. Try a browser that supports MP4 recording.');
+        }
 
         let recording;
         await playback.start(0, () => {
@@ -202,10 +204,10 @@ export async function recordQuoteCard(canvas, draw, { duration, quoteId, signal,
                 recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
                 recorder.onerror = () => reject(new Error('The browser couldn’t encode the video.'));
                 recorder.onstop = () => {
-                    const type = recorder.mimeType || mimeType;
-                    const extension = type.startsWith('video/mp4') ? 'mp4' : 'webm';
-                    if (chunks.length) resolve(new File(chunks, 'quote-' + quoteId + '-' + canvas.width + 'x' + canvas.height + '.' + extension, { type }));
-                    else reject(new Error('The browser returned an empty video.'));
+                    const type = chunks[0]?.type || recorder.mimeType || mimeType;
+                    if (!chunks.length) reject(new Error('The browser returned an empty video.'));
+                    else if (type.split(';', 1)[0] !== 'video/mp4') reject(new Error('The browser did not return an MP4 video.'));
+                    else resolve(new File(chunks, 'quote-' + quoteId + '-' + canvas.width + 'x' + canvas.height + '.mp4', { type: 'video/mp4' }));
                 };
                 cancel = () => reject(signal.reason);
                 signal.addEventListener('abort', cancel, { once: true });
