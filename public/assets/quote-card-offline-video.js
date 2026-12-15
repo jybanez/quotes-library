@@ -2,7 +2,7 @@ import {
     ALL_FORMATS, AudioBufferSource, BlobSource, BufferTarget, EncodedPacket,
     EncodedVideoPacketSource, Input, Mp4OutputFormat, Output, VideoSampleSink, canEncodeAudio,
 } from './vendor/mediabunny/mediabunny-1.66.7.min.js';
-import { decodeQuoteCardTracks } from './quote-card-video.js?v=offline-background-video';
+import { decodeQuoteCardTracks } from './quote-card-video.js?v=video-loop-progress';
 
 const sampleRate = 48000;
 const channels = 2;
@@ -127,18 +127,21 @@ async function addMixedAudio(source, decoded, duration, signal) {
     source.close();
 }
 
-function encodeMovingLoop(canvas, config, inputTrack, draw, duration, signal, onProgress) {
+async function encodeMovingLoop(canvas, config, inputTrack, draw, duration, signal, onProgress) {
     const sink = new VideoSampleSink(inputTrack);
+    const firstTimestamp = await inputTrack.getFirstTimestamp();
     const fps = config.framerate;
     const frameCount = Math.ceil(duration * fps);
     function* times() {
-        for (let frame = 0; frame < frameCount; frame++) yield frame / fps;
+        // Some clips have no frame at zero. Hold their first video frame through the lead-in.
+        for (let frame = 0; frame < frameCount; frame++) yield Math.max(firstTimestamp, frame / fps);
     }
     return encodeLoop(config, signal, async enqueue => {
         let index = 0;
         for await (const frame of sink.samplesAtTimestamps(times())) {
             try {
                 signal.throwIfAborted();
+                if (!frame) throw new Error('The video background is missing a frame.');
                 draw(frame);
             } finally {
                 frame?.close();
@@ -156,6 +159,7 @@ export async function renderOfflineQuoteCard(canvas, draw, options) {
     const { clip, clipDuration, clipVolume, signal } = options;
     if (!clip) return renderQuoteCard(canvas, draw, options);
     if (!Number.isFinite(clipDuration) || clipDuration <= 0) return null;
+    options.onProgress?.('Loading background video…');
     const response = await fetch(clip.currentSrc || clip.src, { signal });
     if (!response.ok) throw new Error('The video background could not be loaded.');
     const blob = await response.blob();
