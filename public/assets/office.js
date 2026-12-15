@@ -3,7 +3,7 @@ import { renderReport, loadBatchHistory, openReview, openManual } from './workfl
 import { startPublisherPreview } from './publisher-preview.js?v=557.2';
 import { startCustomerKeys } from './customer-keys.js?v=535';
 import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=password-reset-helper346';
-import { mountLibraryNavbar } from './library-navbar.js?v=source-results-helper346';
+import { mountLibraryNavbar } from './library-navbar.js?v=quote-picker';
 import { mountDiscussionReports } from './reflection-reports.js?v=collection-comments';
 import { mountNotificationTimeline } from './customer-area.js?v=5';
 import { mountMyReflections } from './quote-engagement.js?v=0.21.346-navbar';
@@ -101,7 +101,7 @@ async function start() {
         if (collections && !find('[data-collection-create-upgrade]')) await mountCustomerCollections(collections, uiLoader, showError);
         const savedCards = find('[data-saved-quote-cards]');
         if (savedCards) {
-            const { mountSavedQuoteCards } = await import('./saved-quote-cards.js?v=helper-media-player');
+            const { mountSavedQuoteCards } = await import('./saved-quote-cards.js?v=quote-picker');
             mountSavedQuoteCards(savedCards, uiLoader);
         }
         const notifications = find('[data-notification-timeline]');

@@ -2,7 +2,7 @@ import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=password-re
 import { mountQuoteEngagement } from './quote-engagement.js?v=0.21.346-navbar';
 import { updateQuotationLockup } from './quotation-brand.js?v=835.3';
 import { openQuoteCollectionPicker } from './quote-collections.js?v=saved-cards-helper346';
-import { mountQuoteImageIcon, openQuoteImageEditor } from './quote-image-editor.js?v=helper-media-player';
+import { mountQuoteImageIcon, openQuoteImageEditor } from './quote-image-editor.js?v=quote-picker';
 
 const navbar = document.querySelector('[data-library-navbar]');
 const feedback = document.querySelector('#auth-feedback');
@@ -35,7 +35,7 @@ main.addEventListener('click', async event => {
 
 try {
     const config = JSON.parse(navbar.dataset.libraryNavbar);
-    const { mountLibraryNavbar } = await import('./library-navbar.js?v=source-results-helper346');
+    const { mountLibraryNavbar } = await import('./library-navbar.js?v=quote-picker');
     let openAuth;
     let navbarInstance = await mountLibraryNavbar(navbar, config, (...args) => openAuth?.(...args), reportError);
     new ResizeObserver(() => {

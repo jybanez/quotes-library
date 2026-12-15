@@ -296,7 +296,8 @@ try {
         $term = input($_GET, 'q', 200, true);
         $cursor = input($_GET, 'after', 64);
         db()->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
-        reply(transaction(static fn(): array => webSearch($scope, $term, $cursor)));
+        $quotesOnly = ($_GET['type'] ?? '') === 'quote';
+        reply(transaction(static fn(): array => webSearch($scope, $term, $cursor, $quotesOnly)));
     }
     if (preg_match('#\A/scenes/([a-z]+)\.webp\z#D', $route, $match) && in_array($match[1], LIBRARY_TOPICS, true)) {
         $asset = $root . '/assets/library-scenes/' . $match[1] . '.webp';

@@ -168,7 +168,15 @@ try {
     expectCard($get('anotherPro', '', 200)['cards'], [], 'Global list is account private');
     $post('pro', ['intent'=>'delete','id'=>$fontCard['id'],'version'=>1], 200);
 
-    $post('pro', array_replace($delete, ['version'=>3]), 200);
+    $replacement = array_replace($update, ['version'=>3, 'quoteId'=>'1']);
+    $post('pro', $replacement, 404);
+    $changed = $post('pro', array_replace($replacement, ['quoteId'=>'848']), 200)['card'];
+    expectCard($changed['id'], $id, 'Replacement updates the same card');
+    expectCard($changed['quoteId'], '848', 'Replacement quote persists');
+    expectCard($changed['design'], $missing['design'], 'Replacement retains design settings');
+    expectCard(array_column($get('pro', '&quote_id=779', 200)['cards'], 'id'), [$copy['id']], 'Original quote filter excludes changed card');
+    expectCard(array_column($get('pro', '&quote_id=848', 200)['cards'], 'id'), [$id], 'New quote filter includes changed card');
+    $post('pro', array_replace($delete, ['version'=>4]), 200);
     $post('pro', ['intent'=>'delete','id'=>$copy['id'],'version'=>1], 200);
     $get('pro', '&id=' . $id, 404);
     expectCard($get('pro', '&quote_id=779', 200)['cards'], [], 'Both test designs cleaned up');

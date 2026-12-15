@@ -68,6 +68,14 @@
     text-decoration: none;
 }
 .library-search-link:hover .library-search-title { text-decoration: underline; }
+button.library-search-link {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
 .library-search-text { display: grid; gap: 4px; overflow-wrap: anywhere; }
 .library-search-type { color: var(--ui-muted); font-size: .8125rem; font-weight: 700; }
 .library-search-title { white-space: pre-line; }

@@ -28,7 +28,7 @@ function webSearchSourceItems(array $records): array
     return $sources;
 }
 
-function webSearch(array $scope, string $query, string $cursor): array
+function webSearch(array $scope, string $query, string $cursor, bool $quotesOnly = false): array
 {
     $term = webSearchNormalize($query);
     if ($term === '') {
@@ -40,7 +40,7 @@ function webSearch(array $scope, string $query, string $cursor): array
         throw new InputError('The search continuation is invalid. Submit your search again.');
     }
 
-    $sources = webSourcesAvailable($scope)
+    $sources = !$quotesOnly && webSourcesAvailable($scope)
         ? webSearchSourceItems(webQuery($scope, webModernSourcesSql($scope) . ' ORDER BY listed.id', webListingsParams($scope))->fetchAll())
         : [];
     $sourceTitles = array_map(static fn(array $source): array => [$source['id'], $source['title']], array_values($sources));
@@ -50,19 +50,18 @@ function webSearch(array $scope, string $query, string $cursor): array
     $topics = implode(', ', array_fill(0, count(LIBRARY_TOPICS), '?'));
     $limit = WEB_SEARCH_BATCH + 1;
     $continuation = $after ? "AND (score < ? OR (score = ? AND (kind, result_id) > (?, ?)))" : '';
-    $params = [...webListingsParams($scope), ...LIBRARY_TOPICS, jsonValue($sourceTitles), $term, jsonValue(array_values(array_unique(explode(' ', $term))))];
+    $params = [...webListingsParams($scope)];
+    if (!$quotesOnly) {
+        array_push($params, ...[...LIBRARY_TOPICS, jsonValue($sourceTitles)]);
+    }
+    array_push($params, $term, jsonValue(array_values(array_unique(explode(' ', $term)))));
     if ($after) {
         array_push($params, (int) $position[1], (int) $position[1], $position[2], $position[3]);
     }
 
-    $rows = webQuery($scope, webListingsSql($scope) . ",
-        search_authors AS ($authors),
-        search_items AS (
-            SELECT 'quote' AS kind, CAST(q.id AS CHAR) AS result_id, q.exact_text AS title,
-                CONCAT_WS(' ', q.author, w.title, q.source_title) AS detail
-            FROM web_listed q JOIN works w ON w.id = q.work_id
+    $otherItems = $quotesOnly ? '' : "
             UNION ALL
-            SELECT 'author', CAST(author_id AS CHAR), name, '' FROM search_authors
+            SELECT 'author', CAST(author_id AS CHAR), name, '' FROM ($authors) AS search_authors
             UNION ALL
             SELECT 'topic', c.id, c.label, c.id FROM categories c
             WHERE c.id IN ($topics) AND EXISTS (
@@ -72,7 +71,13 @@ function webSearch(array $scope, string $query, string $cursor): array
             SELECT 'source', indexed.source_id, indexed.title, ''
             FROM JSON_TABLE(CAST(? AS JSON), '\$[*]' COLUMNS (
                 source_id VARCHAR(50) CHARACTER SET ascii COLLATE ascii_bin PATH '\$[0]', title TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci PATH '\$[1]'
-            )) AS indexed
+            )) AS indexed";
+    $rows = webQuery($scope, webListingsSql($scope) . ",
+        search_items AS (
+            SELECT 'quote' AS kind, CAST(q.id AS CHAR) AS result_id, q.exact_text AS title,
+                CONCAT_WS(' ', q.author, w.title, q.source_title) AS detail
+            FROM web_listed q JOIN works w ON w.id = q.work_id
+            $otherItems
         ), search_fields AS (
             SELECT kind, result_id, title,
                 TRIM(REGEXP_REPLACE(LOWER(title), '[^[:alnum:]]+', ' ')) COLLATE utf8mb4_0900_ai_ci AS normalized,

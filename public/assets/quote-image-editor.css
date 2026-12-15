@@ -39,6 +39,10 @@
 .quote-image-settings legend{font-weight:750;margin-bottom:8px;padding:0}
 .quote-image-section-heading{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 .quote-image-section-heading > span{font-weight:750}
+[data-change-quote]{margin-inline-start:auto}
+[data-current-quote]{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+[data-current-quote], [data-current-quote-author]{margin:0;overflow-wrap:anywhere}
+[data-current-quote-author]{color:var(--ui-muted);font-size:.875rem}
 .quote-image-section-heading .image-source-toolbar{margin-inline-start:auto;justify-content:flex-end;gap:3px}
 .quote-image-section-heading .image-source-button.ui-button{
   min-height:34px;padding:4px;gap:3px;font-size:.75rem

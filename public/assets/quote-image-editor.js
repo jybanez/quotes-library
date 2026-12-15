@@ -9,7 +9,8 @@ import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper346';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
-import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary, releaseVideo } from './customer-image-library.js?v=video-picker-duration-helper346';
+import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary, releaseVideo } from './customer-image-library.js?v=quote-picker';
+import { openQuoteSearch } from './public-search.js?v=quote-picker';
 import { imageSourceButtons, mountDriveImagePicker } from './drive-image-picker.js?v=video-section';
 import { accountMusicUrl, loadAccountMusic, uploadAccountTrack } from './fullscreen-music.js?v=card-media';
 import { audiographStyles } from './quote-card-audiograph.js?v=helper-styles';
@@ -73,6 +74,14 @@ function editorContent(createIcon, socialSizes) {
                 </label>
                 <p id="quote-card-duration-error" class="quote-image-error" role="status" hidden></p>
                 <p id="quote-card-auto-duration" role="status" hidden></p>
+            </fieldset>
+            <fieldset data-quote-selection aria-labelledby="quote-card-quote-heading">
+                <div class="quote-image-section-heading">
+                    <span id="quote-card-quote-heading">Quote</span>
+                    <button type="button" class="ui-button" data-change-quote>Change quote</button>
+                </div>
+                <p data-current-quote dir="auto"></p>
+                <p data-current-quote-author dir="auto"></p>
             </fieldset>
             <fieldset data-background-settings aria-labelledby="quote-image-background-heading">
                 <div class="quote-image-section-heading">
@@ -607,28 +616,36 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             selector.value = key;
         }
     }
-    const authorRequired = quote.authorRequired !== false;
-    form.elements.author.disabled = authorRequired;
-    if (authorRequired) form.elements.author.checked = true;
-    const authorNote = content.querySelector('#quote-image-author-note');
-    if (authorRequired) {
-        authorNote.textContent = 'Author attribution is required for this quote.';
-    } else if (quote.credits?.length) {
-        authorNote.textContent = 'Required source credits are included.';
-    } else {
-        authorNote.hidden = true;
-        form.elements.author.removeAttribute('aria-describedby');
-    }
+    const authorControl = form.elements.author;
     const translatorControl = form.elements.translator;
-    translatorControl.disabled = quote.translatorRequired !== false || !quote.translator;
-    if (translatorControl.disabled) translatorControl.checked = true;
-    content.querySelector('[data-translator-option]').hidden = !quote.translator;
-    if (quote.translator && translatorControl.disabled) {
-        content.querySelector('#quote-image-translator-note').hidden = false;
-        translatorControl.setAttribute('aria-describedby', 'quote-image-translator-note');
+    const authorNote = content.querySelector('#quote-image-author-note');
+    const translatorNote = content.querySelector('#quote-image-translator-note');
+    const attributionPreference = { author: authorControl.checked, translator: translatorControl.checked };
+    for (const control of [authorControl, translatorControl]) {
+        control.addEventListener('change', () => { attributionPreference[control.name] = control.checked; });
     }
-    content.querySelector('[data-source-option]').hidden = !quote.source;
-    content.querySelector('[data-details-option]').hidden = !quote.details;
+
+    function syncQuote() {
+        content.querySelector('[data-current-quote]').textContent = quote.text;
+        content.querySelector('[data-current-quote-author]').textContent = quote.author;
+        authorControl.disabled = quote.authorRequired !== false;
+        authorControl.checked = authorControl.disabled || attributionPreference.author;
+        authorNote.textContent = authorControl.disabled ? 'Author attribution is required for this quote.'
+            : quote.credits?.length ? 'Required source credits are included.' : '';
+        authorNote.hidden = !authorNote.textContent;
+        if (authorNote.hidden) authorControl.removeAttribute('aria-describedby');
+        else authorControl.setAttribute('aria-describedby', authorNote.id);
+
+        translatorControl.disabled = quote.translatorRequired !== false || !quote.translator;
+        translatorControl.checked = translatorControl.disabled || attributionPreference.translator;
+        translatorNote.hidden = !quote.translator || !translatorControl.disabled;
+        if (translatorNote.hidden) translatorControl.removeAttribute('aria-describedby');
+        else translatorControl.setAttribute('aria-describedby', translatorNote.id);
+        content.querySelector('[data-translator-option]').hidden = !quote.translator;
+        content.querySelector('[data-source-option]').hidden = !quote.source;
+        content.querySelector('[data-details-option]').hidden = !quote.details;
+    }
+    syncQuote();
 
     function createPng() {
         return quoteCardPng(canvas, quote.id);
@@ -830,6 +847,28 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             missing.delete('backgroundId');
             redraw();
         }, { selectedId: backgroundId, allowMissingSelection: true });
+
+    const changeQuote = form.querySelector('[data-change-quote]');
+    changeQuote.addEventListener('click', () => {
+        stopVideoPreview();
+        try {
+            openQuoteSearch(changeQuote, createModal, {
+                signal: outputLifetime.signal,
+                async select(id, signal) {
+                    if (id === String(quote.id)) return;
+                    const next = await savedQuoteCards.quote(id, signal);
+                    const nextScene = next.scene === quote.scene ? null : await loadImage(next.scene);
+                    if (signal.aborted) return;
+                    quote = next;
+                    syncQuote();
+                    if (nextScene && backgroundSource.imagePicker.setDefaultImage(next.scene, nextScene)) background = nextScene;
+                    redraw();
+                },
+            });
+        } catch (error) {
+            showStatus(error.message);
+        }
+    });
 
     const videoFields = form.querySelector('[data-video-clip]');
     const videoSource = imageSourceButtons(videoFields, createIcon, 'background videos', {
@@ -1313,7 +1352,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                     returnTo: saveButton,
                     async submit(name) {
                         const design = { ...currentDesign, showReserveGuide: form.elements.showReserveGuide.checked };
-                        const body = card ? { intent: 'update', id: card.id, version: card.version, name, design }
+                        const body = card ? { intent: 'update', id: card.id, version: card.version, quoteId: String(quote.id), name, design }
                             : { intent: 'create', quoteId: String(quote.id), name, design };
                         const result = await savedQuoteCards.write(body, library.signal);
                         card = result.card;

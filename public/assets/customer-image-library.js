@@ -302,7 +302,7 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
             thumbnail.setAttribute('aria-pressed', 'false');
             thumbnail.addEventListener('click', () => {
                 status.textContent = '';
-                void choose(thumbnail, full, ++selection, id, option, video);
+                void choose(thumbnail, id === undefined ? options[option][0] : full, ++selection, id, option, video);
             });
         }
         if (placeholder) placeholder.replaceWith(tile);
@@ -423,7 +423,16 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
         }
     }
 
-    return { uploadFiles };
+    return {
+        uploadFiles,
+        setDefaultImage(url, image) {
+            options[0][0] = url;
+            defaultImage = image;
+            const button = defaultButtons[0];
+            button.querySelector('img').src = url;
+            return selected === button;
+        },
+    };
 }
 
 export async function openSavedImages() {
