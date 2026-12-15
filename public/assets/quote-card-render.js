@@ -1,5 +1,5 @@
-import { quoteImageRegions, renderQuoteImage } from './quote-image-canvas.js?v=video-loop-transitions';
-import { drawAudiograph } from './quote-card-audiograph.js?v=1';
+import { quoteImageRegions, renderQuoteImage } from './quote-image-canvas.js?v=helper-audiograph-styles';
+import { drawAudiograph } from './quote-card-audiograph.js?v=helper-styles';
 
 const quoteDefault = 'Georgia, serif';
 const attributionDefault = '"Segoe UI", Arial, sans-serif';
@@ -62,18 +62,28 @@ export function drawQuoteCard(canvas, quote, design, background, icon, styles, v
     if (canvas.height !== height) canvas.height = height;
     const regions = quoteImageRegions(width, height, reserveSide, reservePercent);
     const graphHeight = design.showAudiograph ? Math.round(Math.min(regions.content.width, regions.content.height) * 0.09) : 0;
-    regions.content.height -= graphHeight;
+    const graphLocation = design.audiographLocation ?? 'bottom';
+    const graph = graphHeight ? {
+        x: regions.content.x, width: regions.content.width, height: graphHeight,
+        y: regions.content.y + ({ top: 0, middle: (regions.content.height - graphHeight) / 2,
+            bottom: regions.content.height - graphHeight }[graphLocation] ?? 0),
+    } : null;
+    if (graph && graphLocation !== 'middle') {
+        regions.content.height -= graphHeight;
+        if (graphLocation === 'top') regions.content.y += graphHeight;
+    }
     renderQuoteImage(canvas, quote, background, {
         ...design,
         ...styles,
         author: quote.authorRequired !== false || design.author,
         translator: quote.translatorRequired !== false || design.translator,
         branding: { icon, text: brand, position: brandPosition, logoScale: design.logoScale },
-    }, regions, video, layers, fade, incoming, mix);
-    if (graphHeight) drawAudiograph(canvas.getContext('2d'), {
-        x: regions.content.x, y: regions.content.y + regions.content.height,
-        width: regions.content.width, height: graphHeight,
-    }, audiograph);
+    }, regions, video, layers, fade, incoming, mix, graph && graphLocation === 'middle'
+        ? context => drawAudiograph(context, graph, design.audiographStyle, design.audiographPosition, audiograph)
+        : undefined);
+    if (graph && graphLocation !== 'middle') {
+        drawAudiograph(canvas.getContext('2d'), graph, design.audiographStyle, design.audiographPosition, audiograph);
+    }
     return regions;
 }
 

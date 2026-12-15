@@ -1,9 +1,9 @@
 import { bindCollectionOrdering } from './collection-ordering.js?v=audio-track-cards';
 import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgrade.js?v=saved-cards';
 import { prepareHelpers } from './helpers-ui.js?v=0.21.345-navbar';
-import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=video-audiograph';
+import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=helper-audiograph-styles';
 import { previewQuoteCardPdf, printPixelsPerInch, quoteCardPdf } from './quote-card-pdf.js?v=card-types';
-import { clipTime, exportQuoteCard, loadMediaDuration, loopFade, loopOverlap, overlapFrames, prepareQuoteCardPlayback } from './quote-card-video.js?v=video-audiograph';
+import { clipTime, exportQuoteCard, loadMediaDuration, loopFade, loopOverlap, overlapFrames, prepareQuoteCardPlayback } from './quote-card-video.js?v=helper-audiograph-styles';
 import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper345';
 import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper345';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
@@ -12,6 +12,7 @@ import { quotationIcon } from './quotation-brand.js?v=835.3';
 import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary, releaseVideo } from './customer-image-library.js?v=video-picker-duration';
 import { imageSourceButtons, mountDriveImagePicker } from './drive-image-picker.js?v=video-section';
 import { accountMusicUrl, loadAccountMusic, uploadAccountTrack } from './fullscreen-music.js?v=card-media';
+import { audiographStyles } from './quote-card-audiograph.js?v=helper-styles';
 
 let opening = false;
 const shareLabel = 'Share PNG';
@@ -101,7 +102,7 @@ function editorContent(createIcon, socialSizes) {
                             <option value="black">Dip to black</option>
                         </select>
                     </label>
-                    <label>Video volume <input type="range" name="clipVolume" min="0" max="100" value="0" aria-valuetext="Muted"></label>
+                    <label>Video volume <input type="range" name="clipVolume" min="0" max="100" value="50" aria-valuetext="50%"></label>
                 </fieldset>
             </fieldset>
             <fieldset data-video-music aria-labelledby="quote-card-music-heading" hidden>
@@ -116,6 +117,23 @@ function editorContent(createIcon, socialSizes) {
                     <button type="button" class="ui-button" data-add-track disabled>Add track</button>
                 </div>
                 <label><input type="checkbox" name="showAudiograph"> Show audiograph</label>
+                <fieldset data-audiograph-options aria-label="Audiograph options" hidden disabled>
+                    <label>Audiograph style
+                        <select name="audiographStyle" class="ui-input">
+                            ${audiographStyles.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}
+                        </select>
+                    </label>
+                    <label>Audiograph location
+                        <select name="audiographLocation" class="ui-input">
+                            <option value="top">Top</option><option value="middle">Middle</option><option value="bottom" selected>Bottom</option>
+                        </select>
+                    </label>
+                    <label>Audiograph position
+                        <select name="audiographPosition" class="ui-input">
+                            <option value="left">Left</option><option value="center" selected>Center</option><option value="right">Right</option>
+                        </select>
+                    </label>
+                </fieldset>
                 <input type="file" name="musicUpload" accept=".mp3,audio/mpeg" multiple hidden>
                 <button type="button" class="ui-button" data-add-images>Upload</button>
                 <p role="status" data-image-status></p>
@@ -660,6 +678,8 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         form.querySelector('[data-video-duration]').hidden = !video;
         videoFields.hidden = !video;
         musicFields.hidden = !video;
+        const graphFields = form.querySelector('[data-audiograph-options]');
+        graphFields.hidden = graphFields.disabled = !video || !form.elements.showAudiograph.checked;
         transport.hidden = !video;
         content.querySelector('.quote-image-preview').setAttribute('aria-label', video ? 'Video preview' : 'Image preview');
         syncDuration();
@@ -747,6 +767,9 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                     videoY: form.elements.videoY.valueAsNumber,
                     loopTransition: form.elements.loopTransition.value,
                     showAudiograph: form.elements.showAudiograph.checked,
+                    audiographStyle: form.elements.audiographStyle.value,
+                    audiographLocation: form.elements.audiographLocation.value,
+                    audiographPosition: form.elements.audiographPosition.value,
                 } : {};
                 const design = { ...settings, ...framing };
                 drawCurrent = (target, media = video ? clip : undefined, layers, fade = currentLoopFade(), incoming, mix, audiograph) =>
@@ -1148,7 +1171,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                 updateTimeline(next);
                 if (media.video || form.elements.showAudiograph.checked) {
                     const { video, incoming, mix } = media.frameAt(timelinePosition);
-                    drawCurrent(canvas, video, undefined, currentLoopFade(), incoming, mix, media.audiograph());
+                    drawCurrent(canvas, video, undefined, currentLoopFade(), incoming, mix, media.audiograph(timelinePosition));
                 }
                 run.frame = requestAnimationFrame(tick);
             }

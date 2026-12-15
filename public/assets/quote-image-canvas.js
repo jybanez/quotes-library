@@ -162,7 +162,8 @@ function drawTextLines(context, lines, x, y, step, size, effect) {
     return y;
 }
 
-export function renderQuoteImage(canvas, quote, background, settings, regions, video, layers, fade = 0, incoming, mix = 0) {
+export function renderQuoteImage(canvas, quote, background, settings, regions, video, layers, fade = 0, incoming, mix = 0,
+    drawBehindText) {
     const { width, height } = canvas;
     const context = canvas.getContext('2d');
     context.fillStyle = '#161a34';
@@ -193,6 +194,7 @@ export function renderQuoteImage(canvas, quote, background, settings, regions, v
         context.fillStyle = `rgba(0, 0, 0, ${fade})`;
         context.fillRect(0, 0, width, height);
     }
+    drawBehindText?.(context);
     if (!layers) {
         drawOverlay(context, quote, settings, regions, width, height);
         return;
@@ -214,7 +216,7 @@ function drawOverlay(context, quote, settings, regions, width, height) {
     const area = regions.content;
     context.save();
     try {
-        if (regions.reserved) {
+        if (regions.reserved || area.x || area.y) {
             context.translate(area.x, area.y);
             context.beginPath();
             context.rect(0, 0, area.width, area.height);

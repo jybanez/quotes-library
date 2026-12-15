@@ -2,8 +2,8 @@ import {
     ALL_FORMATS, AudioBufferSource, BlobSource, BufferTarget, CanvasSource, EncodedPacket,
     EncodedVideoPacketSource, Input, Mp4OutputFormat, Output, VideoSampleSink, canEncodeAudio,
 } from './vendor/mediabunny/mediabunny-1.66.7.min.js';
-import { decodeQuoteCardTracks, loopFade, loopOverlap } from './quote-card-video.js?v=video-audiograph';
-import { audiographBarCount, audiographWindow, readAudiograph } from './quote-card-audiograph.js?v=1';
+import { decodeQuoteCardTracks, loopFade, loopOverlap } from './quote-card-video.js?v=helper-audiograph-styles';
+import { audiographRate, audiographWindow, createAudiographAnalyzer } from './quote-card-audiograph.js?v=helper-styles';
 
 const sampleRate = 48000;
 const channels = 2;
@@ -12,7 +12,6 @@ const audioBitrate = 128000;
 const frameRate = 15;
 const loopFrames = 4 * frameRate;
 const maxMotionFrameRate = 30;
-const audiographRate = 30;
 
 async function encodeLoop(config, signal, writeFrames) {
     const packets = [];
@@ -156,24 +155,34 @@ async function addMixedAudio(source, decoded, duration, signal) {
 }
 
 async function buildAudiograph(decoded, duration, signal) {
-    const levels = new Uint8Array(Math.ceil(duration * audiographRate) * audiographBarCount);
+    const stride = audiographWindow + audiographWindow / 2;
+    const frameCount = Math.ceil(duration * audiographRate);
+    const levels = new Uint8Array(frameCount * stride);
     const samples = new Float32Array(audiographWindow);
     const samplesPerFrame = sampleRate / audiographRate;
+    const analyze = createAudiographAnalyzer();
     let frame = 0;
     for await (const buffer of mixAudio(decoded, duration, signal)) {
         const left = buffer.getChannelData(0);
         const right = buffer.getChannelData(1);
-        for (let offset = 0; offset < buffer.length && frame * audiographBarCount < levels.length; offset += samplesPerFrame) {
+        for (let offset = 0; offset < buffer.length && frame < frameCount; offset += samplesPerFrame) {
             for (let index = 0; index < samples.length; index++) {
                 samples[index] = ((left[offset + index] ?? 0) + (right[offset + index] ?? 0)) * 0.5;
             }
-            const start = frame++ * audiographBarCount;
-            readAudiograph(samples, levels.subarray(start, start + audiographBarCount));
+            const { frequency, timeDomain } = analyze(samples, frame / audiographRate);
+            const start = frame++ * stride;
+            levels.set(timeDomain, start);
+            levels.set(frequency, start + audiographWindow);
         }
     }
     return time => {
-        const start = Math.floor(time * audiographRate + 0.000001) * audiographBarCount;
-        return start < levels.length ? levels.subarray(start, start + audiographBarCount) : undefined;
+        const frame = Math.min(frameCount - 1, Math.floor(time * audiographRate + 0.000001));
+        const start = frame * stride;
+        return {
+            currentMs: frame * 1000 / audiographRate,
+            timeDomain: levels.subarray(start, start + audiographWindow),
+            frequency: levels.subarray(start + audiographWindow, start + stride),
+        };
     };
 }
 
@@ -295,7 +304,7 @@ async function renderQuoteCard(canvas, draw, {
     const animate = showAudiograph && (audible.length > 0 || Boolean(clipAudio));
     const packetRate = videoTrack && (await videoTrack.computePacketStats(60)).averagePacketRate;
     const fps = videoTrack
-        ? Math.max(15, Math.min(maxMotionFrameRate, Math.round(packetRate) || maxMotionFrameRate))
+        ? Math.max(15, Math.min(animate ? audiographRate : maxMotionFrameRate, Math.round(packetRate) || maxMotionFrameRate))
         : frameRate;
     const config = {
         codec: 'avc1.640028', width: canvas.width, height: canvas.height,

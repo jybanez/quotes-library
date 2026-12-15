@@ -7,6 +7,8 @@ Quotes vendors the Helpers standalone build at commit `6f19983a4c1bcd35ab8d5e340
 | `helpers.ui.bundle.min.js` | `67d0990b998031ee1a116d0a690a07643f09e9080235533d3b86cba991f0e5cd` |
 | `helpers.ui.bundle.min.css` | `b2e101a44d23dff094ff7d12e77b094f6f68464bbaa97c4a7125d07e5e7e0313` |
 
+Quote Cards use a separate canvas renderer from the same Helper revision for live preview and MP4 export. To rebuild `public/assets/helpers/helper-audiograph-frames.js`, apply [the manual-frame patch](helper-audiograph-frame-rendering.patch) to that Helper revision with `git apply --unidiff-zero`, then bundle an entry that re-exports `createAudioGraph` from `js/ui/ui.audio.audiograph.js` with esbuild 0.28.1 in ESM format. The patch adds a caller-controlled frame clock and audio samples while reusing the Helper drawing styles.
+
 ## Setup and cause
 
 The [standalone Helpers interface](https://github.com/jybanez/helpers.pbb.ph/blob/70a47854997fed0526a43e02bed8c416755621af/docs/ui-bundle-standalone.md) resolves embedded components directly. The source loader’s `setPreferBundles(true)` flag is for a different interface.
