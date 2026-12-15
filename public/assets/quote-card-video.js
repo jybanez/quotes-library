@@ -166,7 +166,7 @@ export async function exportQuoteCard(canvas, draw, options) {
     if (typeof VideoEncoder === 'function' && (!clip || typeof VideoDecoder === 'function') && (!needsAudio || canMixOffline)) {
         try {
             draw(clip);
-            const { renderOfflineQuoteCard } = await import('./quote-card-offline-video.js?v=5');
+            const { renderOfflineQuoteCard } = await import('./quote-card-offline-video.js?v=6');
             const file = await renderOfflineQuoteCard(canvas, draw, options);
             if (file) return await validateQuoteCardVideo(file, canvas, signal, options.duration);
         } catch (error) {

@@ -3,7 +3,7 @@ import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgr
 import { prepareHelpers } from './helpers-ui.js?v=0.21.345-navbar';
 import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=offline-background-video';
 import { previewQuoteCardPdf, printPixelsPerInch, quoteCardPdf } from './quote-card-pdf.js?v=card-types';
-import { clipTime, exportQuoteCard, loadMediaDuration, prepareQuoteCardPlayback } from './quote-card-video.js?v=offline-background-video';
+import { clipTime, exportQuoteCard, loadMediaDuration, prepareQuoteCardPlayback } from './quote-card-video.js?v=video-loop-progress';
 import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper345';
 import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper345';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
@@ -470,6 +470,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     let ready = false;
     let customSizeInitialized = Boolean(card);
     let downloadButton;
+    let setVideoBusy;
     let shareButton;
     let copyButton;
     let saveButton;
@@ -1202,11 +1203,12 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
 
     return {
         content: shell,
-        bindExportButtons(download, share, copy, save) {
+        bindExportButtons(download, share, copy, save, videoBusy) {
             downloadButton = download;
             shareButton = share;
             copyButton = copy;
             saveButton = save;
+            setVideoBusy = videoBusy;
             syncExportButtons();
         },
         async saveDesign() {
@@ -1231,11 +1233,13 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         },
         async download() {
             if (missing.size || (!ready && !pendingRender) || downloading || waitingForDuration()) return;
+            const isVideo = cardType() === 'video';
             downloading = true;
             form.inert = true;
             stopVideoPreview();
             syncExportButtons();
             try {
+                if (isVideo) setVideoBusy('Preparing video…');
                 while (pendingRender && !disposed) await pendingRender;
                 if (!ready || disposed) return;
                 showStatus();
@@ -1244,14 +1248,14 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                     if (!disposed) await previewQuoteCardPdf(createModal, pdf, () => downloadQuoteCard(pdf, card?.name), downloadButton);
                     return;
                 }
-                if (cardType() === 'video') {
-                    showStatus('Preparing video…');
+                if (isVideo) {
                     const output = document.createElement('canvas');
                     const draw = drawCurrent;
                     const layers = clip ? {} : undefined;
                     const file = await exportQuoteCard(output, media => draw(output, media, layers), {
                         ...playbackOptions(), duration: duration(),
-                        signal: outputLifetime.signal, quoteId: quote.id, onProgress: showStatus,
+                        signal: outputLifetime.signal, quoteId: quote.id,
+                        onProgress: message => { if (!disposed) setVideoBusy(message); },
                     });
                     if (!disposed) {
                         downloadQuoteCard(file, card?.name);
@@ -1267,7 +1271,10 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             } finally {
                 downloading = false;
                 form.inert = false;
-                if (!disposed) syncExportButtons();
+                if (!disposed) {
+                    if (isVideo) setVideoBusy();
+                    syncExportButtons();
+                }
             }
         },
         async share() {
@@ -1384,6 +1391,7 @@ export async function openQuoteImageEditor(trigger, { card, onSaved } = {}) {
             modal = createModal({
                 title: card ? 'Edit Quote Card' : 'Create Quote Card', content: editor.content, size: 'full', className: 'quote-image-editor-modal',
                 draggable: false, workspaceBridge: false, autoBusy: false,
+                closeWhileBusy: true, escapeCloseWhileBusy: true,
                 initialFocus: '.quote-card-type-options [aria-pressed="true"]',
                 headerActions: [
                     { id: 'save-design', label: 'Save design', className: 'quote-image-export quote-image-save-design',
@@ -1403,7 +1411,8 @@ export async function openQuoteImageEditor(trigger, { card, onSaved } = {}) {
             const { headerActions } = modal.refs;
             editor.bindExportButtons(headerActions.querySelector('.quote-image-save-png'),
                 headerActions.querySelector('.quote-image-share'), headerActions.querySelector('.quote-image-copy-png'),
-                headerActions.querySelector('.quote-image-save-design'));
+                headerActions.querySelector('.quote-image-save-design'),
+                message => modal.setBusy(Boolean(message), { message }));
         }
         if (!modal.open()) throw new Error('The image editor could not open.');
         for (const element of document.querySelectorAll('body > :is(header, main, footer, .skip)')) {
