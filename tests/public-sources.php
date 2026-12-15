@@ -46,6 +46,28 @@ assertSources(webLinkedPortraitCredit($creatorCredit + [
 ]) === null, 'A mismatched creator name must retain the fallback.');
 
 
+$elisCredit = 'Elicefa at Balai Wikimedia Malaysia - 13.jpg, photo by Ahmad Ali Karim for Wikimedia Malaysia, via Wikimedia Commons, CC0 1.0. Cropped, resized and converted to WebP.';
+$elisSource = 'https://commons.wikimedia.org/wiki/File:Elicefa_at_Balai_Wikimedia_Malaysia_-_13.jpg';
+$elisPhotographer = 'https://commons.wikimedia.org/wiki/User:EmpAhmadK';
+$elisLicense = 'https://creativecommons.org/publicdomain/zero/1.0/';
+$elisLinked = webLinkedPortraitCredit([
+    'portrait_credit' => $elisCredit,
+    'portrait_creator_name' => 'Ahmad Ali Karim',
+    'portrait_creator_url' => $elisPhotographer,
+    'portrait_source_url' => $elisSource,
+    'portrait_license_label' => 'CC0 1.0',
+    'portrait_license_url' => $elisLicense,
+]);
+assertSources($elisLinked !== null && strip_tags($elisLinked) === $elisCredit,
+    'Elis alternate credit must preserve its exact wording.');
+foreach ([$elisSource, $elisPhotographer, $elisLicense] as $destination) {
+    assertSources(substr_count($elisLinked, 'href="' . $destination . '"') === 1,
+        'Expected one Elis alternate link to ' . $destination);
+}
+assertSources(str_contains($elisLinked, '>Ahmad Ali Karim</a> for Wikimedia Malaysia'),
+    'Only the photographer name should be linked.');
+
+
 $portraitSummaries = [
     [
         'Official portrait of Bridget Phillipson by Chris McAndrew / UK Parliament. Official 3:2 crop, further site crop and WebP conversion.',
