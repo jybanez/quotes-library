@@ -1,7 +1,7 @@
-import { openQuoteImageEditor } from './quote-image-editor.js?v=helper-audiograph-styles';
+import { openQuoteImageEditor } from './quote-image-editor.js?v=helper-media-player';
 import { downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=card-types';
-import { cardNameLimit, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper345';
-import { cardNameDialog, deleteCardDialog } from './saved-quote-card-dialogs.js?v=1-helper345';
+import { cardNameLimit, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper346';
+import { cardNameDialog, deleteCardDialog } from './saved-quote-card-dialogs.js?v=1-helper346';
 
 function element(tag, text = '', className = '') {
     const node = document.createElement(tag);

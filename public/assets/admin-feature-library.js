@@ -1,4 +1,4 @@
-import { prepareHelpers } from './helpers-ui.js?v=0.21.345-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.346-navbar';
 
 const library = document.querySelector('[data-feature-library]');
 
