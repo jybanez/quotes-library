@@ -1,9 +1,9 @@
 import { bindCollectionOrdering } from './collection-ordering.js?v=audio-track-cards';
 import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgrade.js?v=saved-cards';
 import { prepareHelpers } from './helpers-ui.js?v=0.21.345-navbar';
-import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=video-loop-transitions';
+import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=video-audiograph';
 import { previewQuoteCardPdf, printPixelsPerInch, quoteCardPdf } from './quote-card-pdf.js?v=card-types';
-import { clipTime, exportQuoteCard, loadMediaDuration, loopFade, loopOverlap, overlapFrames, prepareQuoteCardPlayback } from './quote-card-video.js?v=video-picker-duration';
+import { clipTime, exportQuoteCard, loadMediaDuration, loopFade, loopOverlap, overlapFrames, prepareQuoteCardPlayback } from './quote-card-video.js?v=video-audiograph';
 import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper345';
 import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper345';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
@@ -115,6 +115,7 @@ function editorContent(createIcon, socialSizes) {
                     <select name="videoMusic" class="ui-input" aria-label="Choose track"><option value="">Choose track</option></select>
                     <button type="button" class="ui-button" data-add-track disabled>Add track</button>
                 </div>
+                <label><input type="checkbox" name="showAudiograph"> Show audiograph</label>
                 <input type="file" name="musicUpload" accept=".mp3,audio/mpeg" multiple hidden>
                 <button type="button" class="ui-button" data-add-images>Upload</button>
                 <p role="status" data-image-status></p>
@@ -745,10 +746,11 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                     videoX: form.elements.videoX.valueAsNumber,
                     videoY: form.elements.videoY.valueAsNumber,
                     loopTransition: form.elements.loopTransition.value,
+                    showAudiograph: form.elements.showAudiograph.checked,
                 } : {};
                 const design = { ...settings, ...framing };
-                drawCurrent = (target, media = video ? clip : undefined, layers, fade = currentLoopFade(), incoming, mix) =>
-                    drawQuoteCard(target, quote, design, background, brandIcon, styles, media, layers, fade, incoming, mix);
+                drawCurrent = (target, media = video ? clip : undefined, layers, fade = currentLoopFade(), incoming, mix, audiograph) =>
+                    drawQuoteCard(target, quote, design, background, brandIcon, styles, media, layers, fade, incoming, mix, audiograph);
                 const regions = video ? drawPausedVideo() : drawCurrent(canvas);
                 preview.setReservedArea(regions.reserved);
                 preview.update();
@@ -1041,6 +1043,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             clipDuration: clipDuration(),
             duration: length,
             loopTransition: form.elements.loopTransition.value,
+            showAudiograph: form.elements.showAudiograph.checked,
             clipVolume: clipVolume.valueAsNumber / 100,
             buffers: audioBuffers,
             tracks: audioTracks.map(track => ({
@@ -1143,9 +1146,9 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                     return;
                 }
                 updateTimeline(next);
-                if (media.video) {
+                if (media.video || form.elements.showAudiograph.checked) {
                     const { video, incoming, mix } = media.frameAt(timelinePosition);
-                    drawCurrent(canvas, video, undefined, currentLoopFade(), incoming, mix);
+                    drawCurrent(canvas, video, undefined, currentLoopFade(), incoming, mix, media.audiograph());
                 }
                 run.frame = requestAnimationFrame(tick);
             }
@@ -1299,8 +1302,8 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                     const output = document.createElement('canvas');
                     const draw = drawCurrent;
                     const layers = clip ? {} : undefined;
-                    const file = await exportQuoteCard(output, (media, fade = 0, incoming, mix) =>
-                        draw(output, media, layers, fade, incoming, mix), {
+                    const file = await exportQuoteCard(output, (media, fade = 0, incoming, mix, audiograph) =>
+                        draw(output, media, layers, fade, incoming, mix, audiograph), {
                         ...playbackOptions(),
                         signal: outputLifetime.signal, quoteId: quote.id,
                         onProgress: message => { if (!disposed) setVideoBusy(message); },

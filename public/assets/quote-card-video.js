@@ -1,4 +1,5 @@
 import { readMediaDuration, releaseVideo } from './customer-image-library.js?v=video-picker-duration';
+import { audiographBarCount, audiographWindow, readAudiograph } from './quote-card-audiograph.js?v=1';
 
 export function clipTime(clip, position, duration = clip.duration) {
     return Number.isFinite(duration) && duration > 0 ? position % duration : 0;
@@ -51,13 +52,20 @@ export function decodeQuoteCardTracks(context, tracks, buffers, signal) {
 }
 
 export async function prepareQuoteCardPlayback({
-    clip, clipDuration, clipVolume, tracks, buffers, signal, exportAudio = false, duration, loopTransition,
+    clip, clipDuration, clipVolume, tracks, buffers, signal, exportAudio = false, duration, loopTransition, showAudiograph,
 }) {
     const audible = tracks.filter(track => track.volume > 0);
     const clipAudio = Boolean(clip && clipVolume > 0);
     const context = clipAudio || audible.length ? new AudioContext() : null;
     const destination = context && exportAudio ? context.createMediaStreamDestination() : null;
-    const output = destination ?? context?.destination;
+    const analyser = showAudiograph && context ? context.createAnalyser() : null;
+    const output = analyser ?? destination ?? context?.destination;
+    const samples = analyser ? new Float32Array(audiographWindow) : null;
+    const levels = analyser ? new Uint8Array(audiographBarCount) : null;
+    if (analyser) {
+        analyser.fftSize = audiographWindow;
+        analyser.connect(destination ?? context.destination);
+    }
     const video = clip?.cloneNode();
     const overlap = clip ? loopOverlap(clipDuration, duration, loopTransition) : 0;
     const videos = overlap ? [video, clip.cloneNode()] : video ? [video] : [];
@@ -112,6 +120,11 @@ export async function prepareQuoteCardPlayback({
         return {
             video, audioStream: destination?.stream, elapsed: () => Math.max(0, now() - started), close,
             frameAt: position => overlap ? updateOverlap(position) : { video, mix: 0 },
+            audiograph() {
+                if (!analyser) return undefined;
+                analyser.getFloatTimeDomainData(samples);
+                return readAudiograph(samples, levels);
+            },
             async start(position, beforeStart) {
                 signal.throwIfAborted();
                 if (overlap) {
@@ -182,7 +195,7 @@ export async function exportQuoteCard(canvas, draw, options) {
     if (typeof VideoEncoder === 'function' && (!clip || typeof VideoDecoder === 'function') && (!needsAudio || canMixOffline)) {
         try {
             draw(clip);
-            const { renderOfflineQuoteCard } = await import('./quote-card-offline-video.js?v=8');
+            const { renderOfflineQuoteCard } = await import('./quote-card-offline-video.js?v=9');
             const file = await renderOfflineQuoteCard(canvas, draw, options);
             if (file) return await validateQuoteCardVideo(file, canvas, signal, options.duration);
         } catch (error) {
@@ -200,7 +213,7 @@ export async function recordQuoteCard(canvas, draw, { duration, quoteId, signal,
     const fadeAt = position => playback.video ? loopFade(position, options.clipDuration, duration, options.loopTransition) : 0;
     const drawAt = position => {
         const { video, incoming, mix } = playback.frameAt(position);
-        draw(video, fadeAt(position), incoming, mix);
+        draw(video, fadeAt(position), incoming, mix, playback.audiograph());
     };
     let stream;
     let recorder;
