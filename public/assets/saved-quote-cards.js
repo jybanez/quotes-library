@@ -1,4 +1,4 @@
-import { openQuoteImageEditor } from './quote-image-editor.js?v=custom-video-duration';
+import { openQuoteImageEditor } from './quote-image-editor.js?v=offline-background-video';
 import { downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=card-types';
 import { cardNameLimit, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper345';
 import { cardNameDialog, deleteCardDialog } from './saved-quote-card-dialogs.js?v=1-helper345';

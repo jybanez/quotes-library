@@ -1,9 +1,9 @@
 import { bindCollectionOrdering } from './collection-ordering.js?v=audio-track-cards';
 import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgrade.js?v=saved-cards';
 import { prepareHelpers } from './helpers-ui.js?v=0.21.345-navbar';
-import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=video-timeline';
+import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=offline-background-video';
 import { previewQuoteCardPdf, printPixelsPerInch, quoteCardPdf } from './quote-card-pdf.js?v=card-types';
-import { clipTime, exportQuoteCard, loadMediaDuration, prepareQuoteCardPlayback } from './quote-card-video.js?v=custom-video-duration';
+import { clipTime, exportQuoteCard, loadMediaDuration, prepareQuoteCardPlayback } from './quote-card-video.js?v=offline-background-video';
 import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper345';
 import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper345';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
@@ -736,8 +736,8 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                     videoY: form.elements.videoY.valueAsNumber,
                 } : {};
                 const design = { ...settings, ...framing };
-                drawCurrent = (target, media = video ? clip : undefined) =>
-                    drawQuoteCard(target, quote, design, background, brandIcon, styles, media);
+                drawCurrent = (target, media = video ? clip : undefined, layers) =>
+                    drawQuoteCard(target, quote, design, background, brandIcon, styles, media, layers);
                 const regions = drawCurrent(canvas);
                 preview.setReservedArea(regions.reserved);
                 preview.update();
@@ -1248,7 +1248,8 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                     showStatus('Preparing video…');
                     const output = document.createElement('canvas');
                     const draw = drawCurrent;
-                    const file = await exportQuoteCard(output, media => draw(output, media), {
+                    const layers = clip ? {} : undefined;
+                    const file = await exportQuoteCard(output, media => draw(output, media, layers), {
                         ...playbackOptions(), duration: duration(),
                         signal: outputLifetime.signal, quoteId: quote.id, onProgress: showStatus,
                     });
