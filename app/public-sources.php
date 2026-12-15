@@ -27,9 +27,11 @@ function webPortraitSourcePath(int $authorId): string
 function webPortraitCreditSummary(string $credit, ?string $linkedLicense = null): string
 {
     // The linked portrait source retains the complete, approved wording and disclosures.
+    $siteEdits = '(?:further )?site (?:solo crop|crop|resize)(?:, resize,?)? and WebP conversion';
     $summary = preg_replace([
-        '/(?:,\s*|\s+)via (?:Wikimedia Commons|Flickr(?: and Wikimedia Commons)?)(?=[.;,]|\s*$)/iu',
-        '/(?:^|(?<=\.)\s+)(?:Site (?:solo crop|crop|resize)(?:, resize,?)? and WebP conversion|(?:Cropped(?: again)?, )?resized and converted to WebP)\.(?=\s|$)/iu',
+        '/(?:,\s*|\s+)via (?:Wikimedia Commons(?: and Flickr)?|Flickr(?: and Wikimedia Commons)?|WikiPortraits and Wikimedia Commons)(?=[.;,]|\s*$)/iu',
+        '/(?:^|(?<=\.)\s+)(?:' . $siteEdits . '|(?:Cropped(?: again)?, )?resized and converted to WebP)\.(?=\s|$)/iu',
+        '/,\s+' . $siteEdits . '(?=\.(?:\s|$)|$)/iu',
     ], '', $credit);
     $summary ??= $credit;
 
