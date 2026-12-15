@@ -36,6 +36,24 @@ assertSources(webLinkedPortraitCredit(array_diff_key($portrait, ['portrait_creat
     && webLinkedPortraitCredit(array_replace($portrait, ['portrait_credit' => 'An existing credit line.'])) === null,
     'Missing or unsupported creator attribution must retain the existing credit path.');
 
+$archivePortrait = [
+    'portrait_credit' => 'Title — Photographer. Archive & Collection. No known copyright restrictions. Cropped.',
+    'portrait_source_title' => 'Title',
+    'portrait_source_url' => 'https://example.com/image.jpg',
+    'portrait_license_url' => 'https://example.com/rights',
+    'portrait_license_label' => 'No known copyright restrictions',
+];
+$archiveCredit = webLinkedPortraitCredit($archivePortrait);
+assertSources($archiveCredit !== null
+    && html_entity_decode(strip_tags($archiveCredit), ENT_QUOTES, 'UTF-8') === $archivePortrait['portrait_credit']
+    && str_contains($archiveCredit, 'href="https://example.com/image.jpg" rel="noreferrer">Title</a> — Photographer')
+    && str_contains($archiveCredit, 'href="https://example.com/rights" rel="license noreferrer">No known copyright restrictions</a>.'),
+    'Archive credit must preserve wording and link the title and rights statement in place.');
+assertSources(webLinkedPortraitCredit(array_diff_key($archivePortrait, ['portrait_source_title' => true])) === null
+    && webLinkedPortraitCredit(array_replace($archivePortrait, ['portrait_source_title' => 'Mismatched title'])) === null
+    && webLinkedPortraitCredit(array_replace($archivePortrait, ['portrait_license_url' => 'http://example.com/rights'])) === null,
+    'Archive credits with missing or mismatched attribution metadata must retain the existing credit path.');
+
 $talk = 'https://www.ted.com/talks/example';
 $book = 'https://example.com/edition-one';
 $secondBook = 'https://example.com/edition-two';

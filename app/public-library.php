@@ -98,20 +98,37 @@ function webLinkedPortraitCredit(array $profile): ?string
     $creatorUrl = webSourceLink($profile['portrait_creator_url'] ?? null);
     $sourceUrl = webSourceLink($profile['portrait_source_url'] ?? null);
     $licenseUrl = webSourceLink($profile['portrait_license_url'] ?? null);
-    if ($creator === '' || $license === '' || !$creatorUrl || !$sourceUrl || !$licenseUrl) {
+    if ($license === '' || !$sourceUrl || !$licenseUrl) {
+        return null;
+    }
+
+    $credit = $profile['portrait_credit'];
+    $sourceTitle = $profile['portrait_source_title'] ?? '';
+    $licenseAnchor = '<a id="portrait-license" class="text-link" href="' . webE($licenseUrl)
+        . '" rel="license noreferrer">' . webE($license) . '</a>';
+    if ($sourceTitle !== '') {
+        [$beforeRights, $afterRights] = array_pad(explode(". $license.", $credit, 2), 2, null);
+        if ($afterRights === null || !str_starts_with($beforeRights, "$sourceTitle — ")) {
+            return null;
+        }
+
+        return '<a class="text-link" href="' . webE($sourceUrl) . '" rel="noreferrer">' . webE($sourceTitle) . '</a>'
+            . webE(substr($beforeRights, strlen($sourceTitle))) . '. ' . $licenseAnchor . '.' . webE($afterRights);
+    }
+
+    if ($creator === '' || !$creatorUrl) {
         return null;
     }
 
     // Link the exact approved wording while leaving other credit formats on the existing path.
-    [$title, $tail] = array_pad(explode(" by $creator, ", $profile['portrait_credit'], 2), 2, '');
+    [$title, $tail] = array_pad(explode(" by $creator, ", $credit, 2), 2, '');
     if ($title === '' || !str_starts_with($tail, "$license.")) {
         return null;
     }
 
     return '<a class="text-link" href="' . webE($sourceUrl) . '" rel="noreferrer">' . webE($title) . '</a> by '
         . '<a class="text-link" href="' . webE($creatorUrl) . '" rel="noreferrer">' . webE($creator) . '</a>, '
-        . '<a id="portrait-license" class="text-link" href="' . webE($licenseUrl)
-        . '" rel="license noreferrer">' . webE($license) . '</a>' . webE(substr($tail, strlen($license)));
+        . $licenseAnchor . webE(substr($tail, strlen($license)));
 }
 
 function webQuoteSourceDetails(array $scope, array $quote): ?array
@@ -413,6 +430,7 @@ function webPublicAuthorProfiles(array $scope, array $ids): array
         NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.parent_reproduction_url')), 'null') AS portrait_parent_url,
         NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.creator_name')), 'null') AS portrait_creator_name,
         NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.creator_url')), 'null') AS portrait_creator_url,
+        NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.source_title')), 'null') AS portrait_source_title,
         JSON_EXTRACT(portrait_evidence, '$.posthumous_depiction') = CAST('true' AS JSON) AS portrait_posthumous,
         JSON_TYPE(JSON_EXTRACT(portrait_evidence, '$.suppress_social_portrait')) = 'BOOLEAN'
             AND JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.suppress_social_portrait')) = 'true'
