@@ -1,4 +1,4 @@
-import { quoteImageRegions, renderQuoteImage } from './quote-image-canvas.js?v=offline-background-video';
+import { quoteImageRegions, renderQuoteImage } from './quote-image-canvas.js?v=video-loop-transitions';
 
 const quoteDefault = 'Georgia, serif';
 const attributionDefault = '"Segoe UI", Arial, sans-serif';
@@ -55,7 +55,7 @@ export function quoteCardFonts(initial) {
     }
 }
 
-export function drawQuoteCard(canvas, quote, design, background, icon, styles, video, layers) {
+export function drawQuoteCard(canvas, quote, design, background, icon, styles, video, layers, fade, incoming, mix) {
     const { width, height, reserveSide, reservePercent, brand, brandPosition } = design;
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
@@ -66,7 +66,7 @@ export function drawQuoteCard(canvas, quote, design, background, icon, styles, v
         author: quote.authorRequired !== false || design.author,
         translator: quote.translatorRequired !== false || design.translator,
         branding: { icon, text: brand, position: brandPosition, logoScale: design.logoScale },
-    }, regions, video, layers);
+    }, regions, video, layers, fade, incoming, mix);
     return regions;
 }
 

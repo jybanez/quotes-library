@@ -2,7 +2,7 @@ import {
     ALL_FORMATS, AudioBufferSource, BlobSource, BufferTarget, EncodedPacket,
     EncodedVideoPacketSource, Input, Mp4OutputFormat, Output, VideoSampleSink, canEncodeAudio,
 } from './vendor/mediabunny/mediabunny-1.66.7.min.js';
-import { decodeQuoteCardTracks } from './quote-card-video.js?v=video-loop-progress';
+import { decodeQuoteCardTracks, loopFade, loopOverlap } from './quote-card-video.js?v=video-loop-transitions';
 
 const sampleRate = 48000;
 const channels = 2;
@@ -29,7 +29,7 @@ async function encodeLoop(config, signal, writeFrames) {
     try {
         signal.throwIfAborted();
         encoder.configure(config);
-        await writeFrames(async (image, timestamp, duration) => {
+        await writeFrames(async (image, timestamp, duration, keyFrame = timestamp === 0) => {
             const frame = new VideoFrame(image, { timestamp, duration });
             try {
                 while (encoder.encodeQueueSize >= 8) {
@@ -39,7 +39,7 @@ async function encodeLoop(config, signal, writeFrames) {
                 }
                 signal.throwIfAborted();
                 if (failure) throw failure;
-                encoder.encode(frame, { keyFrame: timestamp === 0 });
+                encoder.encode(frame, { keyFrame });
                 frameCount++;
             } finally {
                 frame.close();
@@ -75,10 +75,14 @@ function encodeStillLoop(canvas, config, signal) {
     });
 }
 
-async function addVideoLoops(source, { packets, metadata }, loopDuration, duration, signal) {
-    for (let index = 0; index * loopDuration < duration; index++) {
-        const start = index * loopDuration;
-        for (const [frame, packet] of packets.entries()) {
+async function addVideoLoops(source, { packets, metadata }, loopDuration, duration, signal, overlap = 0) {
+    const period = loopDuration - overlap;
+    const repeatFrom = overlap ? packets.findIndex(packet => packet.timestamp === overlap) : 0;
+    if (repeatFrom < 0 || packets[repeatFrom].type !== 'key') throw new Error('The video loop is missing a keyframe.');
+    for (let index = 0; index * period + (index ? overlap : 0) < duration; index++) {
+        const start = index * period;
+        for (let frame = index ? repeatFrom : 0; frame < packets.length; frame++) {
+            const packet = packets[frame];
             signal.throwIfAborted();
             const timestamp = start + packet.timestamp;
             if (timestamp >= duration) break;
@@ -99,14 +103,30 @@ async function addMixedAudio(source, decoded, duration, signal) {
         const context = new OfflineAudioContext(channels, length, sampleRate);
         const blockStart = frame / sampleRate;
         const blockEnd = (frame + length) / sampleRate;
-        function schedule({ volume, buffer }, startAt, stopAt = startAt + buffer.duration) {
+        function schedule({ volume, buffer, overlap = 0, clipDuration }, startAt,
+            stopAt = startAt + buffer.duration, loopStart = startAt) {
             if (startAt >= blockEnd || stopAt <= blockStart) return;
             const node = context.createBufferSource();
             node.buffer = buffer;
             const gain = context.createGain();
-            gain.gain.value = volume;
             node.connect(gain).connect(context.destination);
             const start = Math.max(startAt, blockStart);
+            gain.gain.value = volume;
+            if (overlap) {
+                const end = Math.min(stopAt, blockEnd);
+                const fadeInEnd = loopStart + (loopStart > 0 ? overlap : 0);
+                const fadeOutStart = loopStart + clipDuration - overlap;
+                const fadeOutEnd = loopStart + clipDuration;
+                const value = at => volume * Math.max(0, Math.min(1,
+                    loopStart > 0 ? (at - loopStart) / overlap : 1, (fadeOutEnd - at) / overlap));
+                gain.gain.setValueAtTime(value(start), start - blockStart);
+                for (const boundary of [fadeInEnd, fadeOutStart, fadeOutEnd]) {
+                    if (boundary > start && boundary < end) {
+                        gain.gain.linearRampToValueAtTime(value(boundary), boundary - blockStart);
+                    }
+                }
+                gain.gain.linearRampToValueAtTime(value(end), end - blockStart);
+            }
             node.start(start - blockStart, start - startAt, stopAt - start);
         }
         for (const track of decoded) {
@@ -114,10 +134,10 @@ async function addMixedAudio(source, decoded, duration, signal) {
                 schedule(track, track.startAt);
                 continue;
             }
-            const firstLoop = Math.floor(blockStart / track.loopDuration);
+            const firstLoop = Math.max(0, Math.floor((blockStart - (track.overlap ?? 0)) / track.loopDuration));
             for (let base = firstLoop * track.loopDuration; base < blockEnd; base += track.loopDuration) {
                 const startAt = base + track.startAt;
-                schedule(track, startAt, Math.min(base + track.loopDuration, startAt + track.buffer.duration));
+                schedule(track, startAt, Math.min(base + (track.clipDuration ?? track.loopDuration), startAt + track.buffer.duration), base);
             }
         }
         const buffer = await context.startRendering();
@@ -127,36 +147,49 @@ async function addMixedAudio(source, decoded, duration, signal) {
     source.close();
 }
 
-async function encodeMovingLoop(canvas, config, inputTrack, draw, duration, signal, onProgress) {
+async function encodeMovingLoop(canvas, config, inputTrack, draw, duration, fadeAt, signal, onProgress, overlap) {
     const sink = new VideoSampleSink(inputTrack);
+    const incomingSink = overlap ? new VideoSampleSink(inputTrack) : null;
     const firstTimestamp = await inputTrack.getFirstTimestamp();
     const fps = config.framerate;
-    const frameCount = Math.ceil(duration * fps);
-    function* times() {
-        // Some clips have no frame at zero. Hold their first video frame through the lead-in.
-        for (let frame = 0; frame < frameCount; frame++) yield Math.max(firstTimestamp, frame / fps);
-    }
+    const frames = [];
+    const period = duration - overlap;
+    for (let index = 0; index / fps < overlap; index++) frames.push(index / fps);
+    for (let index = 0; overlap + index / fps < duration; index++) frames.push(overlap + index / fps);
+    const incomingFrames = incomingSink?.samplesAtTimestamps(
+        frames.filter(time => time >= period).map(time => Math.max(firstTimestamp, time - period)),
+    );
     return encodeLoop(config, signal, async enqueue => {
         let index = 0;
-        for await (const frame of sink.samplesAtTimestamps(times())) {
-            try {
-                signal.throwIfAborted();
-                if (!frame) throw new Error('The video background is missing a frame.');
-                draw(frame);
-            } finally {
-                frame?.close();
+        try {
+            // Hold the first frame through any lead-in before its timestamp.
+            for await (const frame of sink.samplesAtTimestamps(frames.map(time => Math.max(firstTimestamp, time)))) {
+                const time = frames[index];
+                let incoming;
+                try {
+                    signal.throwIfAborted();
+                    if (!frame) throw new Error('The video background is missing a frame.');
+                    if (incomingFrames && time >= period) incoming = (await incomingFrames.next()).value;
+                    if (incomingFrames && time >= period && !incoming) throw new Error('The video crossfade is missing a frame.');
+                    draw(frame, fadeAt(time), incoming, incoming ? (time - period) / overlap : 0);
+                } finally {
+                    frame?.close();
+                    incoming?.close();
+                }
+                const timestamp = Math.round(time * 1e6);
+                const end = Math.round((frames[index + 1] ?? duration) * 1e6);
+                if (end > timestamp) await enqueue(canvas, timestamp, end - timestamp, time === 0 || time === overlap);
+                index++;
+                if (index % fps === 0) onProgress?.(`Encoding video… ${Math.floor(index / frames.length * 100)}%`);
             }
-            const timestamp = Math.round(index * 1e6 / fps);
-            const end = Math.round(Math.min((index + 1) / fps, duration) * 1e6);
-            if (end > timestamp) await enqueue(canvas, timestamp, end - timestamp);
-            index++;
-            if (index % fps === 0) onProgress?.(`Encoding video… ${Math.floor(index / frameCount * 100)}%`);
+        } finally {
+            await incomingFrames?.return();
         }
     });
 }
 
 export async function renderOfflineQuoteCard(canvas, draw, options) {
-    const { clip, clipDuration, clipVolume, signal } = options;
+    const { clip, clipDuration, clipVolume, duration, loopTransition, signal } = options;
     if (!clip) return renderQuoteCard(canvas, draw, options);
     if (!Number.isFinite(clipDuration) || clipDuration <= 0) return null;
     options.onProgress?.('Loading background video…');
@@ -171,18 +204,20 @@ export async function renderOfflineQuoteCard(canvas, draw, options) {
         const videoTrack = await input.getPrimaryVideoTrack();
         if (!videoTrack || !await videoTrack.canDecode()) return null;
         const audioTrack = clipVolume > 0 ? await input.getPrimaryAudioTrack() : null;
+        const overlap = loopOverlap(clipDuration, duration, loopTransition);
         const clipAudio = audioTrack && {
-            blob, startAt: Math.max(0, await audioTrack.getFirstTimestamp()), volume: clipVolume, loopDuration: clipDuration,
+            blob, startAt: Math.max(0, await audioTrack.getFirstTimestamp()), volume: clipVolume,
+            clipDuration, loopDuration: clipDuration - overlap, overlap,
         };
-        return await renderQuoteCard(canvas, draw, options, videoTrack, clipAudio);
+        return await renderQuoteCard(canvas, draw, options, videoTrack, clipAudio, overlap);
     } finally {
         signal.removeEventListener('abort', dispose);
         dispose();
     }
 }
 
-async function renderQuoteCard(canvas, draw, { duration, quoteId, tracks, buffers, signal, onProgress, clipDuration },
-    videoTrack, clipAudio) {
+async function renderQuoteCard(canvas, draw, { duration, quoteId, tracks, buffers, signal, onProgress, clipDuration, loopTransition },
+    videoTrack, clipAudio, overlap = 0) {
     const hasAudio = tracks.length > 0 || Boolean(clipAudio);
     const packetRate = videoTrack && (await videoTrack.computePacketStats(60)).averagePacketRate;
     const fps = videoTrack
@@ -224,11 +259,12 @@ async function renderQuoteCard(canvas, draw, { duration, quoteId, tracks, buffer
         };
         const addVideo = async () => {
             const loopDuration = videoTrack ? Math.min(duration, clipDuration) : loopFrames / frameRate;
+            const fadeAt = time => loopFade(time, clipDuration, duration, loopTransition);
             const loop = videoTrack
-                ? await encodeMovingLoop(canvas, config, videoTrack, draw, loopDuration, signal, onProgress)
+                ? await encodeMovingLoop(canvas, config, videoTrack, draw, loopDuration, fadeAt, signal, onProgress, overlap)
                 : await encodeStillLoop(canvas, config, signal);
             if (videoTrack) onProgress?.('Assembling MP4…');
-            await addVideoLoops(video, loop, loopDuration, duration, signal);
+            await addVideoLoops(video, loop, loopDuration, duration, signal, overlap);
         };
         signal.throwIfAborted();
         await output.start();

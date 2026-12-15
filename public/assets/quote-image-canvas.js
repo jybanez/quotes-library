@@ -162,7 +162,7 @@ function drawTextLines(context, lines, x, y, step, size, effect) {
     return y;
 }
 
-export function renderQuoteImage(canvas, quote, background, settings, regions, video, layers) {
+export function renderQuoteImage(canvas, quote, background, settings, regions, video, layers, fade = 0, incoming, mix = 0) {
     const { width, height } = canvas;
     const context = canvas.getContext('2d');
     context.fillStyle = '#161a34';
@@ -180,8 +180,18 @@ export function renderQuoteImage(canvas, quote, background, settings, regions, v
         else context.drawImage(media, left, top, mediaWidth, mediaHeight);
     }
     drawMedia(background, Math.max, settings.cropX, settings.cropY);
-    if (video && (video.readyState === undefined || video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA)) {
-        drawMedia(video, settings.videoFit === 'fit' ? Math.min : Math.max, settings.videoX, settings.videoY);
+    const fitVideo = settings.videoFit === 'fit' ? Math.min : Math.max;
+    function drawVideo(media, opacity) {
+        if (!media || (media.readyState !== undefined && media.readyState < HTMLMediaElement.HAVE_CURRENT_DATA)) return;
+        context.globalAlpha = opacity;
+        drawMedia(media, fitVideo, settings.videoX, settings.videoY);
+        context.globalAlpha = 1;
+    }
+    drawVideo(video, settings.loopTransition === 'background' ? 1 - fade : 1);
+    if (mix) drawVideo(incoming, mix);
+    if (video && fade && settings.loopTransition === 'black') {
+        context.fillStyle = `rgba(0, 0, 0, ${fade})`;
+        context.fillRect(0, 0, width, height);
     }
     if (!layers) {
         drawOverlay(context, quote, settings, regions, width, height);

@@ -4,6 +4,28 @@ export function clipTime(clip, position, duration = clip.duration) {
     return Number.isFinite(duration) && duration > 0 ? position % duration : 0;
 }
 
+export function loopFade(position, clipDuration, duration, transition) {
+    if ((transition !== 'background' && transition !== 'black') || !(clipDuration > 0 && duration > clipDuration)) return 0;
+    const span = Math.min(0.35, clipDuration / 4);
+    const time = position % clipDuration;
+    return Math.max(0, 1 - Math.min(time, clipDuration - time) / span);
+}
+
+export function loopOverlap(clipDuration, duration, transition) {
+    return transition === 'crossfade' && clipDuration > 0 && duration > clipDuration
+        ? Math.floor(Math.min(0.35, clipDuration / 4) * 1e6) / 1e6 : 0;
+}
+
+export function overlapFrames(position, clipDuration, overlap) {
+    const period = clipDuration - overlap;
+    const loop = Math.floor(position / period);
+    const phase = position - loop * period;
+    const incoming = loop % 2;
+    return loop > 0 && phase < overlap
+        ? { primary: 1 - incoming, time: period + phase, incoming, incomingTime: phase, mix: phase / overlap }
+        : { primary: incoming, time: phase, mix: 0 };
+}
+
 export async function loadMediaDuration(url, signal, video) {
     const media = document.createElement(video ? 'video' : 'audio');
     media.preload = 'metadata';
@@ -60,14 +82,18 @@ export function decodeQuoteCardTracks(context, tracks, buffers, signal) {
     }));
 }
 
-export async function prepareQuoteCardPlayback({ clip, clipDuration, clipVolume, tracks, buffers, signal, exportAudio = false }) {
+export async function prepareQuoteCardPlayback({
+    clip, clipDuration, clipVolume, tracks, buffers, signal, exportAudio = false, duration, loopTransition,
+}) {
     const audible = tracks.filter(track => track.volume > 0);
     const clipAudio = Boolean(clip && clipVolume > 0);
     const context = clipAudio || audible.length ? new AudioContext() : null;
     const destination = context && exportAudio ? context.createMediaStreamDestination() : null;
     const output = destination ?? context?.destination;
     const video = clip?.cloneNode();
-    const clipGain = clipAudio ? context.createGain() : null;
+    const overlap = clip ? loopOverlap(clipDuration, duration, loopTransition) : 0;
+    const videos = overlap ? [video, clip.cloneNode()] : video ? [video] : [];
+    const gains = clipAudio ? videos.map(() => context.createGain()) : [];
     let started = 0;
     let closed = false;
 
@@ -75,32 +101,54 @@ export async function prepareQuoteCardPlayback({ clip, clipDuration, clipVolume,
         if (closed) return;
         closed = true;
         signal.removeEventListener('abort', close);
-        if (video) releaseVideo(video);
+        videos.forEach(releaseVideo);
         destination?.stream.getTracks().forEach(track => track.stop());
         if (context && context.state !== 'closed') void context.close();
     }
 
     const now = () => context ? context.currentTime : performance.now() / 1000;
+    function updateOverlap(position, start = false) {
+        const { primary, time, incoming, incomingTime, mix } = overlapFrames(position, clipDuration, overlap);
+        const playing = [];
+        videos.forEach((player, index) => {
+            const target = index === primary ? time : incoming === index ? incomingTime : 0;
+            const active = index === primary || index === incoming;
+            const drift = Math.abs(player.currentTime - target);
+            if ((start && drift > 0.001) || (!player.seeking && drift > 0.09)) {
+                player.currentTime = target;
+            }
+            if (gains[index]) gains[index].gain.value = clipVolume * (index === primary ? 1 - mix : incoming === index ? mix : 0);
+            if (active && player.paused) playing.push(player.play());
+            else if (!active && !player.paused) player.pause();
+        });
+        const playersStarted = Promise.all(playing);
+        if (!start) void playersStarted.catch(() => {});
+        return { video: videos[primary], incoming: videos[incoming], mix, playersStarted };
+    }
     try {
         signal.throwIfAborted();
         signal.addEventListener('abort', close, { once: true });
         await context?.resume();
-        if (video) {
-            video.loop = video.playsInline = true;
-            video.volume = 1;
-            video.muted = !clipAudio;
-            if (clipGain) {
-                clipGain.gain.value = 0;
-                context.createMediaElementSource(video).connect(clipGain).connect(output);
+        videos.forEach((player, index) => {
+            player.loop = !overlap;
+            player.playsInline = true;
+            player.volume = 1;
+            player.muted = !clipAudio;
+            if (gains[index]) {
+                gains[index].gain.value = 0;
+                context.createMediaElementSource(player).connect(gains[index]).connect(output);
             }
-        }
+        });
         const decoded = await decodeQuoteCardTracks(context, audible, buffers, signal);
         signal.throwIfAborted();
         return {
             video, audioStream: destination?.stream, elapsed: () => Math.max(0, now() - started), close,
+            frameAt: position => overlap ? updateOverlap(position) : { video, mix: 0 },
             async start(position, beforeStart) {
                 signal.throwIfAborted();
-                if (video) {
+                if (overlap) {
+                    await updateOverlap(position, true).playersStarted;
+                } else if (video) {
                     video.currentTime = clipTime(clip, position, clipDuration);
                     await video.play();
                 }
@@ -113,7 +161,7 @@ export async function prepareQuoteCardPlayback({ clip, clipDuration, clipVolume,
                     silence.connect(destination);
                     silence.start(started);
                 }
-                if (clipGain) clipGain.gain.setValueAtTime(clipVolume, started);
+                if (!overlap && gains[0]) gains[0].gain.setValueAtTime(clipVolume, started);
                 for (const { volume, startAt, buffer } of decoded) {
                     const offset = Math.max(0, position - startAt);
                     if (offset >= buffer.duration) continue;
@@ -166,7 +214,7 @@ export async function exportQuoteCard(canvas, draw, options) {
     if (typeof VideoEncoder === 'function' && (!clip || typeof VideoDecoder === 'function') && (!needsAudio || canMixOffline)) {
         try {
             draw(clip);
-            const { renderOfflineQuoteCard } = await import('./quote-card-offline-video.js?v=6');
+            const { renderOfflineQuoteCard } = await import('./quote-card-offline-video.js?v=7');
             const file = await renderOfflineQuoteCard(canvas, draw, options);
             if (file) return await validateQuoteCardVideo(file, canvas, signal, options.duration);
         } catch (error) {
@@ -180,7 +228,12 @@ export async function exportQuoteCard(canvas, draw, options) {
 }
 
 export async function recordQuoteCard(canvas, draw, { duration, quoteId, signal, ...options }) {
-    const playback = await prepareQuoteCardPlayback({ ...options, signal, exportAudio: true });
+    const playback = await prepareQuoteCardPlayback({ ...options, duration, signal, exportAudio: true });
+    const fadeAt = position => playback.video ? loopFade(position, options.clipDuration, duration, options.loopTransition) : 0;
+    const drawAt = position => {
+        const { video, incoming, mix } = playback.frameAt(position);
+        draw(video, fadeAt(position), incoming, mix);
+    };
     let stream;
     let recorder;
     let frame;
@@ -196,7 +249,7 @@ export async function recordQuoteCard(canvas, draw, { duration, quoteId, signal,
 
         let recording;
         await playback.start(0, () => {
-            draw(playback.video);
+            drawAt(0);
             stream = canvas.captureStream(30);
             for (const track of playback.audioStream?.getAudioTracks() ?? []) stream.addTrack(track);
             recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 5_000_000 });
@@ -215,12 +268,13 @@ export async function recordQuoteCard(canvas, draw, { duration, quoteId, signal,
                 recorder.start();
                 frame = setInterval(() => {
                     try {
-                        if (playback.elapsed() >= duration) {
+                        const elapsed = playback.elapsed();
+                        if (elapsed >= duration) {
                             clearInterval(frame);
                             recorder.stop();
                             return;
                         }
-                        draw(playback.video);
+                        drawAt(elapsed);
                         stream.getVideoTracks()[0].requestFrame?.();
                     } catch (error) {
                         reject(error);
