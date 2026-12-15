@@ -18,6 +18,41 @@ function assertSources(bool $condition, string $label): void
 
 $portraitSummaries = [
     [
+        'Official portrait of Bridget Phillipson by Chris McAndrew / UK Parliament. Official 3:2 crop, further site crop and WebP conversion.',
+        'CC BY 3.0',
+        'Official portrait of Bridget Phillipson by Chris McAndrew / UK Parliament. Official 3:2 crop.',
+    ],
+    [
+        'Kakenya Ntaiya at the United State of Women Summit, Washington, DC, 14 June 2016. Photo by U.S. Department of Labor, via Wikimedia Commons. Prior extraction from the group photograph, site crop and WebP conversion.',
+        'CC BY 2.0',
+        'Kakenya Ntaiya at the United State of Women Summit, Washington, DC, 14 June 2016. Photo by U.S. Department of Labor. Prior extraction from the group photograph.',
+    ],
+    [
+        'Jessica Hagedorn at the 2008 Tribeca Film Festival by David Shankbone. Prior Commons crop by Mayröcker, site crop and WebP conversion.',
+        'CC BY 3.0',
+        'Jessica Hagedorn at the 2008 Tribeca Film Festival by David Shankbone. Prior Commons crop by Mayröcker.',
+    ],
+    [
+        'Coco Jones in the Sidewalks Entertainment interview “Interview: Cassandra Freeman and Coco Jones (Bel-Air)”. Prior Commons frame crop, site crop and WebP conversion.',
+        'CC BY-SA 3.0',
+        'Coco Jones in the Sidewalks Entertainment interview “Interview: Cassandra Freeman and Coco Jones (Bel-Air)”. Prior Commons frame crop.',
+    ],
+    [
+        'Pico Iyer at the Los Angeles Times Festival of Books, 26 April 2025, by Bea Phi, via WikiPortraits and Wikimedia Commons. Previous Commons crop, site crop and WebP conversion.',
+        'CC BY-SA 4.0',
+        'Pico Iyer at the Los Angeles Times Festival of Books, 26 April 2025, by Bea Phi. Previous Commons crop.',
+    ],
+    [
+        'Gregory Alan Isakov at the Fillmore in San Francisco, 14 February 2019, by Trevor Bolliger. Prior Commons crop, site crop and WebP conversion.',
+        'CC BY-SA 4.0',
+        'Gregory Alan Isakov at the Fillmore in San Francisco, 14 February 2019, by Trevor Bolliger. Prior Commons crop.',
+    ],
+    [
+        'Julie Taymor by jbach, via Wikimedia Commons and Flickr. Site crop and WebP conversion.',
+        'CC BY-SA 2.0',
+        'Julie Taymor by jbach.',
+    ],
+    [
         'Maor and Affandy at Wikimania 2025, 9 August 2025. Maor X, via Wikimedia Commons, CC BY 4.0 International. Cropped, resized and converted to WebP.',
         'CC BY 4.0 International',
         'Maor and Affandy at Wikimania 2025, 9 August 2025. Maor X.',
