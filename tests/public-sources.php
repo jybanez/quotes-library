@@ -16,6 +16,36 @@ function assertSources(bool $condition, string $label): void
     }
 }
 
+$creatorCredit = [
+    'portrait_creator_name' => 'Sandro Halank',
+    'portrait_creator_url' => 'https://commons.wikimedia.org/wiki/User:Sandro_Halank',
+    'portrait_source_url' => 'https://commons.wikimedia.org/wiki/File:Emily_Sweeney_(USA)_2019.jpg',
+    'portrait_license_label' => 'CC BY-SA 4.0',
+    'portrait_license_url' => 'https://creativecommons.org/licenses/by-sa/4.0/',
+];
+foreach ([
+    'Emily Sweeney (USA) 2019. Sandro Halank, Wikimedia Commons, CC BY-SA 4.0. Previously cropped by Leonprimer. Cropped to square, resized and converted to WebP.',
+    'A & B by Sandro Halank, CC BY-SA 4.0. Cropped and resized.',
+    'A & B by Sandro Halank, Wikimedia Commons, CC BY-SA 4.0. Cropped and resized.',
+] as $approvedCredit) {
+    $rendered = webLinkedPortraitCredit($creatorCredit + ['portrait_credit' => $approvedCredit]);
+    assertSources($rendered !== null && html_entity_decode(strip_tags($rendered), ENT_QUOTES, 'UTF-8') === $approvedCredit,
+        'Portrait credit must preserve the exact approved text.');
+    foreach (['portrait_source_url', 'portrait_creator_url', 'portrait_license_url'] as $destination) {
+        assertSources(substr_count($rendered, 'href="' . $creatorCredit[$destination] . '"') === 1,
+            'Expected one link to ' . $destination);
+    }
+    assertSources(str_contains($rendered, '>Sandro Halank</a>'), 'Expected the creator name to be linked.');
+}
+assertSources(webLinkedPortraitCredit(array_replace($creatorCredit, [
+    'portrait_creator_url' => 'http://example.test/creator',
+    'portrait_credit' => 'A & B by Sandro Halank, CC BY-SA 4.0. Cropped.',
+])) === null, 'Unapproved creator URLs must retain the fallback.');
+assertSources(webLinkedPortraitCredit($creatorCredit + [
+    'portrait_credit' => 'A & B by Another Creator, CC BY-SA 4.0. Cropped.',
+]) === null, 'A mismatched creator name must retain the fallback.');
+
+
 $portraitSummaries = [
     [
         'Official portrait of Bridget Phillipson by Chris McAndrew / UK Parliament. Official 3:2 crop, further site crop and WebP conversion.',

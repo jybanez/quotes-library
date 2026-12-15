@@ -102,17 +102,23 @@ function webLinkedPortraitCredit(array $profile): ?string
         return null;
     }
 
-    // Link the exact approved wording while leaving other credit formats on the existing path.
-    [$title, $tail] = array_pad(explode(" by $creator, ", $profile['portrait_credit'], 2), 2, '');
-    if ($title === '' || !str_starts_with($tail, "$license.")) {
+    // Use only the supported credit formats, preserving every separator in the approved text.
+    $creatorPattern = preg_quote($creator, '~');
+    $licensePattern = preg_quote($license, '~');
+    $pattern = '~\A(?<title>.+?)(?<beforeCreator> by |\. )' . $creatorPattern
+        . '(?<beforeLicense>, (?:Wikimedia Commons, )?)' . $licensePattern . '(?<tail>\..*)\z~s';
+    if (!preg_match($pattern, $profile['portrait_credit'], $parts)) {
         return null;
     }
 
-    return '<a class="text-link" href="' . webE($sourceUrl) . '" rel="noreferrer">' . webE($title) . '</a> by '
-        . '<a class="text-link" href="' . webE($creatorUrl) . '" rel="noreferrer">' . webE($creator) . '</a>, '
+    return '<a class="text-link" href="' . webE($sourceUrl) . '" rel="noreferrer">' . webE($parts['title']) . '</a>'
+        . webE($parts['beforeCreator'])
+        . '<a class="text-link" href="' . webE($creatorUrl) . '" rel="noreferrer">' . webE($creator) . '</a>'
+        . webE($parts['beforeLicense'])
         . '<a id="portrait-license" class="text-link" href="' . webE($licenseUrl)
-        . '" rel="license noreferrer">' . webE($license) . '</a>' . webE(substr($tail, strlen($license)));
+        . '" rel="license noreferrer">' . webE($license) . '</a>' . webE($parts['tail']);
 }
+
 
 function webQuoteSourceDetails(array $scope, array $quote): ?array
 {
