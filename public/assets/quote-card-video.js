@@ -1,4 +1,4 @@
-import { releaseVideo } from './customer-image-library.js?v=video-section';
+import { readMediaDuration, releaseVideo } from './customer-image-library.js?v=video-picker-duration';
 
 export function clipTime(clip, position, duration = clip.duration) {
     return Number.isFinite(duration) && duration > 0 ? position % duration : 0;
@@ -29,42 +29,10 @@ export function overlapFrames(position, clipDuration, overlap) {
 export async function loadMediaDuration(url, signal, video) {
     const media = document.createElement(video ? 'video' : 'audio');
     media.preload = 'metadata';
-    const done = new AbortController();
-    const wait = AbortSignal.any([signal, done.signal, AbortSignal.timeout(20000)]);
-    const valid = value => Number.isFinite(value) && value > 0;
     try {
-        return await new Promise((resolve, reject) => {
-            wait.throwIfAborted();
-            const checkDuration = () => {
-                if (valid(media.duration)) resolve(media.duration);
-            };
-            media.addEventListener('durationchange', checkDuration, { signal: wait });
-            media.addEventListener('loadedmetadata', () => {
-                if (valid(media.duration)) {
-                    resolve(media.duration);
-                    return;
-                }
-                // Some WebM files omit duration. Seeking past the last frame lets the browser find it.
-                const endProbe = Number.MAX_SAFE_INTEGER;
-                media.addEventListener('seeked', () => {
-                    if (valid(media.duration)) resolve(media.duration);
-                    else if (valid(media.currentTime) && media.currentTime < endProbe) resolve(media.currentTime);
-                    else reject(new Error('The media duration is unavailable.'));
-                }, { once: true, signal: wait });
-                try {
-                    media.currentTime = endProbe;
-                } catch (error) {
-                    reject(error);
-                }
-            }, { once: true, signal: wait });
-            media.addEventListener('error', reject, { once: true, signal: wait });
-            wait.addEventListener('abort', () => reject(wait.reason), { once: true });
-            media.src = url;
-        });
+        return await readMediaDuration(media, signal, url);
     } finally {
-        done.abort();
-        media.removeAttribute('src');
-        media.load();
+        releaseVideo(media);
     }
 }
 
@@ -214,7 +182,7 @@ export async function exportQuoteCard(canvas, draw, options) {
     if (typeof VideoEncoder === 'function' && (!clip || typeof VideoDecoder === 'function') && (!needsAudio || canMixOffline)) {
         try {
             draw(clip);
-            const { renderOfflineQuoteCard } = await import('./quote-card-offline-video.js?v=7');
+            const { renderOfflineQuoteCard } = await import('./quote-card-offline-video.js?v=8');
             const file = await renderOfflineQuoteCard(canvas, draw, options);
             if (file) return await validateQuoteCardVideo(file, canvas, signal, options.duration);
         } catch (error) {

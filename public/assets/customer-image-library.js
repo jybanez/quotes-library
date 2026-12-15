@@ -43,6 +43,53 @@ export function releaseVideo(video) {
     video.load();
 }
 
+export async function readMediaDuration(media, signal, url) {
+    const done = new AbortController();
+    const wait = AbortSignal.any([signal, done.signal, AbortSignal.timeout(20000)]);
+    const valid = value => Number.isFinite(value) && value > 0;
+    try {
+        return await new Promise((resolve, reject) => {
+            wait.throwIfAborted();
+            const onMetadata = () => {
+                if (valid(media.duration)) {
+                    resolve(media.duration);
+                    return;
+                }
+                // Some WebM files omit duration. Seeking past the last frame lets the browser find it.
+                const endProbe = Number.MAX_SAFE_INTEGER;
+                media.addEventListener('seeked', () => {
+                    if (valid(media.duration)) resolve(media.duration);
+                    else if (valid(media.currentTime) && media.currentTime < endProbe) resolve(media.currentTime);
+                    else reject(new Error('The media duration is unavailable.'));
+                }, { once: true, signal: wait });
+                try {
+                    media.currentTime = endProbe;
+                } catch (error) {
+                    reject(error);
+                }
+            };
+            media.addEventListener('durationchange', () => {
+                if (valid(media.duration)) resolve(media.duration);
+            }, { signal: wait });
+            media.addEventListener('error', reject, { once: true, signal: wait });
+            wait.addEventListener('abort', () => reject(wait.reason), { once: true });
+            if (media.readyState >= HTMLMediaElement.HAVE_METADATA) onMetadata();
+            else media.addEventListener('loadedmetadata', onMetadata, { once: true, signal: wait });
+            if (url) media.src = url;
+        });
+    } finally {
+        done.abort();
+    }
+}
+
+function formatVideoDuration(duration) {
+    const seconds = Math.round(duration);
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor(seconds / 60) % 60;
+    const time = minutes + ':' + String(seconds % 60).padStart(2, '0');
+    return hours ? hours + ':' + time.padStart(5, '0') : time;
+}
+
 async function loadVideo(url, signal) {
     const video = document.createElement('video');
     video.muted = video.loop = video.playsInline = true;
@@ -81,8 +128,16 @@ async function showVideoThumbnail(button, url, signal) {
         context.drawImage(video, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
         button.prepend(canvas);
         button.classList.add('quote-image-video-preview');
+        const duration = await readMediaDuration(video, signal);
+        if (signal.aborted || !button.isConnected) return;
+        const label = document.createElement('span');
+        label.className = 'quote-image-video-label';
+        label.textContent = formatVideoDuration(duration);
+        label.setAttribute('aria-hidden', 'true');
+        button.setAttribute('aria-description', 'Duration ' + label.textContent);
+        button.append(label);
     } catch {
-        // Keep the labelled tile when a clip cannot be decoded in this browser.
+        // Keep the thumbnail or filename available when preview data cannot be loaded.
     } finally {
         if (video) releaseVideo(video);
     }
@@ -232,10 +287,6 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
             image.alt = onSelect ? '' : title;
             thumbnail.append(image);
         } else if (video) {
-            const label = document.createElement('span');
-            label.className = 'quote-image-video-label';
-            label.textContent = 'Video';
-            thumbnail.append(label);
             const filename = document.createElement('span');
             filename.className = 'quote-image-video-filename';
             filename.textContent = title;

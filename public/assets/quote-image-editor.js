@@ -3,13 +3,13 @@ import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgr
 import { prepareHelpers } from './helpers-ui.js?v=0.21.345-navbar';
 import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=video-loop-transitions';
 import { previewQuoteCardPdf, printPixelsPerInch, quoteCardPdf } from './quote-card-pdf.js?v=card-types';
-import { clipTime, exportQuoteCard, loadMediaDuration, loopFade, loopOverlap, overlapFrames, prepareQuoteCardPlayback } from './quote-card-video.js?v=video-loop-transitions';
+import { clipTime, exportQuoteCard, loadMediaDuration, loopFade, loopOverlap, overlapFrames, prepareQuoteCardPlayback } from './quote-card-video.js?v=video-picker-duration';
 import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper345';
 import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper345';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
-import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary, releaseVideo } from './customer-image-library.js?v=video-section';
+import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary, releaseVideo } from './customer-image-library.js?v=video-picker-duration';
 import { imageSourceButtons, mountDriveImagePicker } from './drive-image-picker.js?v=video-section';
 import { accountMusicUrl, loadAccountMusic, uploadAccountTrack } from './fullscreen-music.js?v=card-media';
 

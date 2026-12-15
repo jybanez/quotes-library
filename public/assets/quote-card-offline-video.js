@@ -2,7 +2,7 @@ import {
     ALL_FORMATS, AudioBufferSource, BlobSource, BufferTarget, EncodedPacket,
     EncodedVideoPacketSource, Input, Mp4OutputFormat, Output, VideoSampleSink, canEncodeAudio,
 } from './vendor/mediabunny/mediabunny-1.66.7.min.js';
-import { decodeQuoteCardTracks, loopFade, loopOverlap } from './quote-card-video.js?v=video-loop-transitions';
+import { decodeQuoteCardTracks, loopFade, loopOverlap } from './quote-card-video.js?v=video-picker-duration';
 
 const sampleRate = 48000;
 const channels = 2;
