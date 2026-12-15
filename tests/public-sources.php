@@ -16,6 +16,52 @@ function assertSources(bool $condition, string $label): void
     }
 }
 
+$portraitSummaries = [
+    [
+        'Maor and Affandy at Wikimania 2025, 9 August 2025. Maor X, via Wikimedia Commons, CC BY 4.0 International. Cropped, resized and converted to WebP.',
+        'CC BY 4.0 International',
+        'Maor and Affandy at Wikimania 2025, 9 August 2025. Maor X.',
+    ],
+    [
+        '“Aimee Mullins portrait 2009” by David Shankbone, via Wikimedia Commons. Site crop and WebP conversion.',
+        'CC BY 3.0',
+        '“Aimee Mullins portrait 2009” by David Shankbone.',
+    ],
+    [
+        'Awo-Ndubuisi.jpg. Awo-Ndubuisi Esther, via Wikimedia Commons, CC BY-SA 4.0 International. Cropped, resized and converted to WebP.',
+        'CC BY-SA 4.0 International',
+        'Awo-Ndubuisi.jpg. Awo-Ndubuisi Esther.',
+    ],
+    [
+        'Portrait of Baluku Brian 02.jpg, 2 March 2026. B722N, via Wikimedia Commons, CC BY-SA 4.0 International. Cropped, resized and converted to WebP.',
+        'CC BY-SA 4.0 International',
+        'Portrait of Baluku Brian 02.jpg, 2 March 2026. B722N.',
+    ],
+    [
+        'U.S. Army photo by Robert Shields. Courtesy War.gov via DVIDS. Cropped, resized and converted to WebP. U.S. public domain. The appearance of U.S. Department of War (DoW) visual information does not imply or constitute DoW endorsement.',
+        null,
+        'U.S. Army photo by Robert Shields. Courtesy War.gov via DVIDS. U.S. public domain. The appearance of U.S. Department of War (DoW) visual information does not imply or constitute DoW endorsement.',
+    ],
+    [
+        'Photo by Geraldo Magela / Agência Senado, via Flickr and Wikimedia Commons. © Senado Federal do Brasil. CC BY 2.0 Generic. Cropped, resized and converted to WebP.',
+        'CC BY 2.0 Generic',
+        'Photo by Geraldo Magela / Agência Senado. © Senado Federal do Brasil.',
+    ],
+    [
+        'Official portrait. Photographer, CC BY 4.0. Editorial use only.',
+        null,
+        'Official portrait. Photographer, CC BY 4.0. Editorial use only.',
+    ],
+    [
+        'Official portrait. Photographer. CC BY-SA 4.0 International applies to both adaptations. Source previously cropped by the uploader. Cropped again, resized and converted to WebP.',
+        'CC BY-SA 4.0 International',
+        'Official portrait. Photographer. Source previously cropped by the uploader.',
+    ],
+];
+foreach ($portraitSummaries as [$credit, $license, $expected]) {
+    assertSources(webPortraitCreditSummary($credit, $license) === $expected, 'Unexpected author summary: ' . $credit);
+}
+
 $portrait = [
     'portrait_credit' => 'Portrait.jpg by Creator, CC BY-SA 4.0. Cropped & resized.',
     'portrait_creator_name' => 'Creator',

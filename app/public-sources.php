@@ -24,14 +24,34 @@ function webPortraitSourcePath(int $authorId): string
     return webSourcesPath('portrait', (string) $authorId);
 }
 
-function webPortraitCreditSummary(string $credit): string
+function webPortraitCreditSummary(string $credit, ?string $linkedLicense = null): string
 {
     // The linked portrait source retains the complete, approved wording and disclosures.
     $summary = preg_replace([
-        '/(?:,\s*|\s+)via (?:Flickr and )?Wikimedia Commons(?=[.;,]|\s*$)/iu',
-        '/(?:^|(?<=\.)\s+)(?:Site (?:solo crop|crop|resize) and WebP conversion|Resized and converted to WebP)\.(?=\s|$)/iu',
+        '/(?:,\s*|\s+)via (?:Wikimedia Commons|Flickr(?: and Wikimedia Commons)?)(?=[.;,]|\s*$)/iu',
+        '/(?:^|(?<=\.)\s+)(?:Site (?:solo crop|crop|resize)(?:, resize,?)? and WebP conversion|(?:Cropped(?: again)?, )?resized and converted to WebP)\.(?=\s|$)/iu',
     ], '', $credit);
-    return trim($summary ?? $credit);
+    $summary ??= $credit;
+
+    if ($linkedLicense !== null && preg_match('/\ACC(?: BY(?:-SA)? [0-9]+\.[0-9]+|0(?: 1\.0)?)(?: [\p{L}]+)*\z/u', $linkedLicense)) {
+        $short = preg_replace('/ (International|Generic|Unported|Universal)\z/', '', $linkedLicense);
+        $license = preg_quote($linkedLicense, '/');
+        if ($short !== $linkedLicense) {
+            $license .= '|' . preg_quote($short, '/');
+        }
+        if ($short === 'CC0 1.0') {
+            $license .= '|CC0';
+        }
+        $license = '(?:' . $license . ')';
+        $summary = preg_replace([
+            '/(?:^|(?<=\.)\s+)(?:Both WebP adaptations distributed under )?' . $license . '(?: applies to both adaptations)?\.(?=\s|$)/iu',
+            '/(?:[,;]\s*|\s+·\s+)(?:licensed under )?' . $license . '(?=\s*(?:[.,;·]|$))/iu',
+            '/\s*\(' . $license . '\)(?=[.;,]|\s*$)/iu',
+        ], '', $summary) ?? $summary;
+    }
+
+    $summary = trim($summary);
+    return $summary === '' ? $credit : $summary;
 }
 
 function webSourceCategories(): array
