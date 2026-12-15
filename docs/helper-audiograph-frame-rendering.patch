@@ -1,0 +1,52 @@
+diff --git a/js/ui/ui.audio.audiograph.js b/js/ui/ui.audio.audiograph.js
+index 83c5461..430d2bc 100644
+--- a/js/ui/ui.audio.audiograph.js
++++ b/js/ui/ui.audio.audiograph.js
+@@ -60,0 +61 @@ export function createAudioGraph(container, data = {}, options = {}) {
++  let manualFrame = null;
+@@ -140 +141 @@ export function createAudioGraph(container, data = {}, options = {}) {
+-    if (!canvas || !ctx) {
++    if (!canvas || !ctx || options.frameCanvas) {
+@@ -171,2 +172,2 @@ export function createAudioGraph(container, data = {}, options = {}) {
+-    const width = Math.floor(canvas.clientWidth || 280);
+-    const height = Math.floor(canvas.clientHeight || 58);
++    const width = options.frameCanvas ? canvas.width : Math.floor(canvas.clientWidth || 280);
++    const height = options.frameCanvas ? canvas.height : Math.floor(canvas.clientHeight || 58);
+@@ -766,2 +767,2 @@ export function createAudioGraph(container, data = {}, options = {}) {
+-    if (analyser && analyserData) {
+-      analyser.getByteFrequencyData(analyserData);
++    if ((analyser || manualFrame) && analyserData) {
++      analyser?.getByteFrequencyData(analyserData);
+@@ -774 +775 @@ export function createAudioGraph(container, data = {}, options = {}) {
+-        analyser.getByteTimeDomainData(analyserTimeData);
++        analyser?.getByteTimeDomainData(analyserTimeData);
+@@ -799 +800 @@ export function createAudioGraph(container, data = {}, options = {}) {
+-    const now = performance.now();
++    const now = manualFrame?.currentMs ?? performance.now();
+@@ -1062 +1063 @@ export function createAudioGraph(container, data = {}, options = {}) {
+-    return Boolean(analyserTimeData && analyser && analyserTimeData.length > 0);
++    return Boolean(analyserTimeData && (analyser || manualFrame) && analyserTimeData.length > 0);
+@@ -1078,0 +1080,23 @@ export function createAudioGraph(container, data = {}, options = {}) {
++  if (options.frameCanvas) {
++    canvas = options.frameCanvas;
++    ctx = canvas.getContext("2d");
++    lastPaintAt = 0;
++    return {
++      renderFrame(frame) {
++        if (!manualFrame || frame.currentMs < manualFrame.currentMs) {
++          envelopeLevel = 0;
++          peakHoldLevel = 0;
++          particleState = [];
++          burstLevels = [];
++          lastPaintAt = Math.max(0, frame.currentMs - 1000 / 15);
++        }
++        manualFrame = frame;
++        currentData.currentMs = frame.currentMs;
++        currentData.isPlaying = true;
++        analyserData = frame.frequency;
++        analyserTimeData = frame.timeDomain;
++        drawGraph();
++      },
++    };
++  }
++

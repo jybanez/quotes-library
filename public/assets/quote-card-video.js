@@ -1,5 +1,5 @@
 import { readMediaDuration, releaseVideo } from './customer-image-library.js?v=video-picker-duration';
-import { audiographBarCount, audiographWindow, readAudiograph } from './quote-card-audiograph.js?v=1';
+import { audiographWindow, createAudiographAnalyzer } from './quote-card-audiograph.js?v=helper-styles';
 
 export function clipTime(clip, position, duration = clip.duration) {
     return Number.isFinite(duration) && duration > 0 ? position % duration : 0;
@@ -61,7 +61,7 @@ export async function prepareQuoteCardPlayback({
     const analyser = showAudiograph && context ? context.createAnalyser() : null;
     const output = analyser ?? destination ?? context?.destination;
     const samples = analyser ? new Float32Array(audiographWindow) : null;
-    const levels = analyser ? new Uint8Array(audiographBarCount) : null;
+    const analyze = analyser ? createAudiographAnalyzer() : null;
     if (analyser) {
         analyser.fftSize = audiographWindow;
         analyser.connect(destination ?? context.destination);
@@ -120,10 +120,10 @@ export async function prepareQuoteCardPlayback({
         return {
             video, audioStream: destination?.stream, elapsed: () => Math.max(0, now() - started), close,
             frameAt: position => overlap ? updateOverlap(position) : { video, mix: 0 },
-            audiograph() {
+            audiograph(time) {
                 if (!analyser) return undefined;
                 analyser.getFloatTimeDomainData(samples);
-                return readAudiograph(samples, levels);
+                return analyze(samples, time);
             },
             async start(position, beforeStart) {
                 signal.throwIfAborted();
@@ -195,7 +195,7 @@ export async function exportQuoteCard(canvas, draw, options) {
     if (typeof VideoEncoder === 'function' && (!clip || typeof VideoDecoder === 'function') && (!needsAudio || canMixOffline)) {
         try {
             draw(clip);
-            const { renderOfflineQuoteCard } = await import('./quote-card-offline-video.js?v=9');
+            const { renderOfflineQuoteCard } = await import('./quote-card-offline-video.js?v=10');
             const file = await renderOfflineQuoteCard(canvas, draw, options);
             if (file) return await validateQuoteCardVideo(file, canvas, signal, options.duration);
         } catch (error) {
