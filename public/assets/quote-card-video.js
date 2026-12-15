@@ -160,13 +160,14 @@ async function validateQuoteCardVideo(file, canvas, signal, duration) {
 }
 
 export async function exportQuoteCard(canvas, draw, options) {
-    const { clip, tracks, signal, onProgress } = options;
+    const { clip, clipVolume, tracks, signal, onProgress } = options;
     const canMixOffline = typeof OfflineAudioContext === 'function' && typeof AudioEncoder === 'function';
-    if (!clip && typeof VideoEncoder === 'function' && (!tracks.length || canMixOffline)) {
+    const needsAudio = tracks.length > 0 || (clip && clipVolume > 0);
+    if (typeof VideoEncoder === 'function' && (!clip || typeof VideoDecoder === 'function') && (!needsAudio || canMixOffline)) {
         try {
-            draw();
-            const { renderStillQuoteCard } = await import('./quote-card-offline-video.js?v=4');
-            const file = await renderStillQuoteCard(canvas, options);
+            draw(clip);
+            const { renderOfflineQuoteCard } = await import('./quote-card-offline-video.js?v=5');
+            const file = await renderOfflineQuoteCard(canvas, draw, options);
             if (file) return await validateQuoteCardVideo(file, canvas, signal, options.duration);
         } catch (error) {
             signal.throwIfAborted();

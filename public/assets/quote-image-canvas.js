@@ -162,25 +162,42 @@ function drawTextLines(context, lines, x, y, step, size, effect) {
     return y;
 }
 
-export function renderQuoteImage(canvas, quote, background, settings, regions, video) {
+export function renderQuoteImage(canvas, quote, background, settings, regions, video, layers) {
     const { width, height } = canvas;
     const context = canvas.getContext('2d');
     context.fillStyle = '#161a34';
     context.fillRect(0, 0, width, height);
     function drawMedia(media, scaleTo, x, y) {
-        const sourceWidth = media.videoWidth ?? media.naturalWidth;
-        const sourceHeight = media.videoHeight ?? media.naturalHeight;
+        const sourceWidth = media.videoWidth ?? media.naturalWidth ?? media.displayWidth;
+        const sourceHeight = media.videoHeight ?? media.naturalHeight ?? media.displayHeight;
         if (!sourceWidth || !sourceHeight) return;
         const scale = scaleTo(width / sourceWidth, height / sourceHeight);
         const mediaWidth = sourceWidth * scale;
         const mediaHeight = sourceHeight * scale;
-        context.drawImage(media, (width - mediaWidth) * x / 100,
-            (height - mediaHeight) * y / 100, mediaWidth, mediaHeight);
+        const left = (width - mediaWidth) * x / 100;
+        const top = (height - mediaHeight) * y / 100;
+        if (media.draw) media.draw(context, left, top, mediaWidth, mediaHeight);
+        else context.drawImage(media, left, top, mediaWidth, mediaHeight);
     }
     drawMedia(background, Math.max, settings.cropX, settings.cropY);
-    if (video?.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+    if (video && (video.readyState === undefined || video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA)) {
         drawMedia(video, settings.videoFit === 'fit' ? Math.min : Math.max, settings.videoX, settings.videoY);
     }
+    if (!layers) {
+        drawOverlay(context, quote, settings, regions, width, height);
+        return;
+    }
+    if (!layers.overlay) {
+        const overlay = document.createElement('canvas');
+        overlay.width = width;
+        overlay.height = height;
+        drawOverlay(overlay.getContext('2d'), quote, settings, regions, width, height);
+        layers.overlay = overlay;
+    }
+    context.drawImage(layers.overlay, 0, 0);
+}
+
+function drawOverlay(context, quote, settings, regions, width, height) {
     context.fillStyle = `rgba(13, 17, 36, ${settings.shade / 100})`;
     context.fillRect(0, 0, width, height);
 
