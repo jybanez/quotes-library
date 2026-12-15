@@ -230,7 +230,11 @@ function webPortraitCredit(array $profile, bool $research, ?string $sourcePath =
     if (empty($profile['has_portrait'])) {
         return;
     }
-    $linkedCredit = $research || $sourcePath !== null ? null : webLinkedPortraitCredit($profile);
+    $article = $research ? null : webSourceLink($profile['portrait_source_article_url'] ?? null);
+    if ($article !== null) {
+        $sourcePath = null;
+    }
+    $linkedCredit = $research || $sourcePath !== null || $article !== null ? null : webLinkedPortraitCredit($profile);
     $credit = $sourcePath === null ? $profile['portrait_credit'] : webPortraitCreditSummary($profile['portrait_credit']);
     ?>
     <p class="author-credit" id="portrait-credit">
@@ -249,7 +253,10 @@ function webPortraitCredit(array $profile, bool $research, ?string $sourcePath =
             <?php else: ?><?= webE($profile['portrait_rights']) ?><?php endif ?>
         <?php elseif (!$research && ($source = webSourceLink($profile['portrait_source_url'] ?? null))): ?>
             <?php if ($linkedCredit === null): ?>
-                <br><a class="text-link" href="<?= webE($source) ?>" rel="noreferrer">Portrait source</a>
+                <br><a class="text-link" href="<?= webE($source) ?>" rel="noreferrer"><?= webE($profile['portrait_source_link_label'] ?? 'Portrait source') ?></a>
+            <?php endif ?>
+            <?php if ($article !== null): ?>
+                · <a class="text-link" href="<?= webE($article) ?>" rel="noreferrer">Source article</a>
             <?php endif ?>
             <?php if ($parent = webSourceLink($profile['portrait_parent_url'] ?? null)): ?>
                 · <a class="text-link" href="<?= webE($parent) ?>" rel="noreferrer">Parent reproduction</a>
