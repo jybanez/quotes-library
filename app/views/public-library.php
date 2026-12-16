@@ -38,22 +38,26 @@ function webQuoteText(array $quote): string
     return $html . webE(substr($text, $cursor));
 }
 
-function webWorkByline(array $attribution): void
+function webWorkByline(array $attribution, string $separator = ', '): void
 {
     $links = [];
     foreach ($attribution['contributors'] as $contributor) {
         $links[] = '<a href="' . webE($contributor['path']) . '">' . webE($contributor['name']) . '</a>';
     }
-    echo implode(', ', $links);
+    echo implode(webE($separator), $links);
 }
 
 function webAttribution(array $quote, bool $dash = false, bool $showContext = true): void
 {
+    $workAttribution = $quote['work_attribution'] ?? null;
+    $names = array_column($workAttribution['contributors'] ?? [], 'name');
+    $linkedPairCredit = !empty($quote['retired_work_author']) && count($names) === 2
+        && implode(' and ', $names) === $quote['author'];
     ?>
     <p class="attribution">
         <?php if ($dash): ?>— <?php endif ?>
-        <?php if (!empty($quote['retired_work_author']) && isset($quote['work_attribution'])): ?>
-            Work by <?php webWorkByline($quote['work_attribution']); ?>
+        <?php if ($linkedPairCredit): ?>
+            Work by <?php webWorkByline($workAttribution, ' and '); ?>
         <?php elseif (!empty($quote['coauthor_id'])): ?>
             <a href="<?= webE(webAuthorPath($quote['author_id'], $quote['canonical_author_name'] ?? null)) ?>" aria-label="View author profile for <?= webE($quote['primary_credit']) ?>"><?= webE($quote['primary_credit']) ?></a> and <a href="<?= webE(webAuthorPath($quote['coauthor_id'], $quote['canonical_coauthor_name'] ?? null)) ?>" aria-label="View author profile for <?= webE($quote['coauthor_credit']) ?>"><?= webE($quote['coauthor_credit']) ?></a>
         <?php elseif ($quote['author_id'] !== null): ?>
@@ -62,8 +66,8 @@ function webAttribution(array $quote, bool $dash = false, bool $showContext = tr
         <?php if ($showContext && $quote['work'] !== null): ?><span aria-hidden="true"> · </span><cite><?= webE($quote['work']) ?></cite><?php endif ?>
         <?php if ($showContext && !empty($quote['research'])): ?><small> · Attribution pending review</small><?php endif ?>
     </p>
-    <?php if (empty($quote['retired_work_author']) && isset($quote['work_attribution'])): ?>
-        <p class="attribution">Work by <?php webWorkByline($quote['work_attribution']); ?></p>
+    <?php if (!$linkedPairCredit && $workAttribution !== null): ?>
+        <p class="attribution">Work by <?php webWorkByline($workAttribution); ?></p>
     <?php endif ?>
     <?php
 }
