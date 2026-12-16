@@ -52,6 +52,9 @@ $renderSourcesBreadcrumb = static function () use ($sourceCategory, $sourceWork,
             data-source-category="<?= webE($sourceCategory['slug']) ?>">
             <div>
                 <h1 class="page-title"><?= webE($sourcePageTitle) ?></h1>
+                <?php if (isset($sourceWork['attribution'])): ?>
+                    <p class="attribution">Work by <?php webWorkByline($sourceWork['attribution']); ?></p>
+                <?php endif ?>
                 <p><?= webE($sourceQuoteCount($sourceWork['quote_count'])) ?></p>
             </div>
             <?php if ($workArtwork): ?>
@@ -114,7 +117,7 @@ $renderSourcesBreadcrumb = static function () use ($sourceCategory, $sourceWork,
                 <?php foreach ($sourcesPage['quotes'] as $index => $item): ?>
                     <article class="result quote-card <?= webQuoteStanzaClass($item['text']) ?>">
                         <blockquote><a href="<?= webE($item['path']) ?>"><?= webE(webQuoteDisplayText($item['text'])) ?></a></blockquote>
-                        <?php if ($showExcerptAttribution): ?>
+                        <?php if ($showExcerptAttribution && $item['attribution'] !== ''): ?>
                             <p class="attribution"><?= webE($item['attribution']) ?></p>
                         <?php endif ?>
                         <?php webQuoteSource($excerptCredits[$index], (int) $item['id'], allowDetailsOnly: true); ?>

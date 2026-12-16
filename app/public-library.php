@@ -250,16 +250,30 @@ function webListingsSql(array $scope): string
         $owner = ', owner_listed AS (' . websiteOwnerListingsSql($at, '(SELECT language FROM release_scope)', true) . ')';
         $legacyExclusion = " AND NOT EXISTS (SELECT 1 FROM website_owner_publication_events e
             WHERE e.quote_id = q.id AND e.occurred_at <= $at) UNION ALL SELECT * FROM owner_listed";
-        $authorListings = ', web_author_listed AS (
+        $authorListings = ', web_work_listed AS (
+            SELECT listed.id, listed.work_id, listed.author_id
+            FROM web_listed listed
+            JOIN website_work_attribution credit ON credit.work_id = listed.work_id
+                AND BINARY credit.source_url = BINARY listed.source_url
+            WHERE EXISTS (SELECT 1 FROM website_work_contributors contributor WHERE contributor.work_id = listed.work_id)
+        ), web_author_listed AS (
             SELECT credits.quote_id, credits.author_id
             FROM (
                 SELECT id AS quote_id, author_id FROM web_listed
                 UNION DISTINCT
                 SELECT listed.id, coauthor.author_id FROM web_listed listed
                 JOIN website_owner_approval_coauthor coauthor ON coauthor.approval_id = listed.owner_approval_id
+                UNION DISTINCT
+                SELECT listed.id, contributor.author_id FROM web_work_listed listed
+                JOIN website_work_contributors contributor ON contributor.work_id = listed.work_id
             ) credits
             JOIN authors profile ON profile.id = credits.author_id
             WHERE profile.name <> \'Anonymous\'
+              AND NOT EXISTS (
+                SELECT 1 FROM web_work_listed listed
+                JOIN website_work_author_aliases alias ON alias.work_id = listed.work_id
+                WHERE listed.id = credits.quote_id AND alias.author_id = credits.author_id
+              )
         )';
     }
 
@@ -285,6 +299,43 @@ function webListingsParams(array $scope): array
 function webQuery(array $scope, string $sql, array $params = []): PDOStatement
 {
     return query($sql, $params, $scope['connection'] ?? null);
+}
+
+function webWorkAttributions(array $scope, array $workIds): array
+{
+    $workIds = array_values(array_unique(array_filter($workIds)));
+    if (!$workIds || empty($scope['website']) || !empty($scope['preview']) || !empty($scope['research'])) {
+        return [];
+    }
+    $placeholders = implode(',', array_fill(0, count($workIds), '?'));
+    $rows = webQuery($scope, "
+        SELECT attribution.work_id, attribution.source_url, attribution.source_byline, contributor.author_id, author.name
+        FROM website_work_attribution attribution
+        JOIN website_work_contributors contributor ON contributor.work_id = attribution.work_id
+        JOIN authors author ON author.id = contributor.author_id
+        WHERE attribution.work_id IN ($placeholders)
+        ORDER BY attribution.work_id, contributor.position", $workIds);
+    $attributions = [];
+    foreach ($rows as $row) {
+        $id = $row['work_id'];
+        $attributions[$id]['source_url'] = $row['source_url'];
+        $attributions[$id]['source_byline'] = $row['source_byline'];
+        $attributions[$id]['contributors'][] = ['name' => $row['name'], 'path' => webAuthorPath($row['author_id'], $row['name'])];
+    }
+    return $attributions;
+}
+
+function webLegacyWorkAttributionQuote(array $scope, int $authorId): ?int
+{
+    if (empty($scope['website']) || !empty($scope['preview']) || !empty($scope['research'])) {
+        return null;
+    }
+    $quote = webQuery($scope, webListingsSql($scope) . '
+        SELECT listed.id FROM web_work_listed listed
+        JOIN website_work_author_aliases alias ON alias.work_id = listed.work_id
+        WHERE alias.author_id = ?
+        ORDER BY listed.id LIMIT 1', [...webListingsParams($scope), $authorId])->fetchColumn();
+    return $quote === false ? null : (int) $quote;
 }
 
 function webLibraryCredit(array $scope, int $id, string $section): ?string
@@ -422,7 +473,10 @@ function webPublicQuotes(array $scope, string $selection, int|string|array|null 
         NULLIF(JSON_UNQUOTE(JSON_EXTRACT(owner_snapshot.evidence, '$.independent_record.source.credit')), 'null') AS source_credit,
         JSON_UNQUOTE(JSON_EXTRACT(owner_snapshot.evidence, '$.independent_record.source.author_attribution')) AS source_author_attribution,
         JSON_EXTRACT(owner_snapshot.evidence, '$.independent_record.public_citation') AS public_citation,
-        JSON_EXTRACT(owner_snapshot.evidence, '$.independent_record.public_emphasis') AS public_emphasis," : '';
+        JSON_EXTRACT(owner_snapshot.evidence, '$.independent_record.public_emphasis') AS public_emphasis,
+        EXISTS (SELECT 1 FROM web_work_listed attributed
+            JOIN website_work_author_aliases alias ON alias.work_id = attributed.work_id
+            WHERE attributed.id = listed.id AND alias.author_id = listed.author_id) AS retired_work_author," : '';
     $ownerJoins = $website ? 'LEFT JOIN website_owner_approval_coauthor coauthor ON coauthor.approval_id = listed.owner_approval_id
         LEFT JOIN website_owner_approvals owner_snapshot ON owner_snapshot.id = listed.owner_approval_id
         LEFT JOIN authors primary_author ON primary_author.id = listed.author_id
@@ -449,7 +503,18 @@ function webPublicQuotes(array $scope, string $selection, int|string|array|null 
         WHERE $where
         ORDER BY $order LIMIT $limit OFFSET $offset", [...$params, ...$orderParams])->fetchAll();
     if ($website) {
+        $attributions = webWorkAttributions($scope, array_column($quotes, 'work_id'));
         foreach ($quotes as &$quote) {
+            $attribution = $attributions[$quote['work_id']] ?? null;
+            if ($attribution !== null && $attribution['source_url'] === $quote['source_url']) {
+                $quote['work_attribution'] = $attribution;
+                if ($quote['retired_work_author']) {
+                    // This legacy profile represented the work's source byline.
+                    $quote['author'] = $attribution['source_byline'];
+                    $quote['author_id'] = $quote['coauthor_id'] = null;
+                    continue;
+                }
+            }
             if ($quote['coauthor_id'] !== null ||
                 ($quote['author_id'] !== null && $quote['canonical_author_name'] !== 'Anonymous')) {
                 continue;
