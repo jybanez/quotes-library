@@ -94,6 +94,20 @@ function webSourceLink(?string $url): ?string
 /** Placement requirements tied to the reviewed portrait bytes, outside editable evidence. */
 function webPinnedPortraitCreditApproval(array $profile): ?array
 {
+    if ((int) ($profile['author_id'] ?? 0) === 1507
+        && ($profile['portrait_version'] ?? null) === '71c3ea0e28702e2a2ae38728e68cf68c3f6725bcd5e20fb81db69c83f29cbd3f') {
+        return [
+            'credit' => 'Photo by Zahirulnukman, via Wikimedia Commons, CC BY-SA 4.0. Cropped, resized and converted to WebP.',
+            'links' => [
+                ['role' => 'source', 'text' => 'Wikimedia Commons',
+                    'url' => 'https://commons.wikimedia.org/w/index.php?title=File:ESEAPKK24_Day_2_-_Banjar_Wikimedian_presents_about_WikiBanua.jpg&oldid=1131822273'],
+                ['role' => 'license', 'text' => 'CC BY-SA 4.0',
+                    'url' => 'https://creativecommons.org/licenses/by-sa/4.0/'],
+            ],
+        ];
+    }
+
+
     if ((int) ($profile['author_id'] ?? 0) !== 1367
         || ($profile['portrait_version'] ?? null) !== 'e6ff80998e7968725fb64abe75d1bda7329769489f4dc371e9a2d2a27ba334bb') {
         return null;
@@ -131,8 +145,9 @@ function webVerifiedPortraitCredit(array $profile): ?string
     }
 
     $count = count($spans);
-    if ($count !== 3 && ($count !== 2 || $pinned !== null
-        || ($spans[0]->role ?? null) !== 'source' || ($spans[1]->role ?? null) !== 'license')) {
+    if (($pinned !== null && $count !== count($pinned['links']))
+        || ($count !== 3 && ($count !== 2
+            || ($spans[0]->role ?? null) !== 'source' || ($spans[1]->role ?? null) !== 'license'))) {
         return null;
     }
 

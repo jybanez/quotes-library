@@ -205,6 +205,41 @@ foreach ([
 }
 
 
+$pinnedIlham = $ilham + [
+    'author_id' => 1507,
+    'portrait_version' => '71c3ea0e28702e2a2ae38728e68cf68c3f6725bcd5e20fb81db69c83f29cbd3f',
+];
+assertSources(webPublicPortraitCreditEligible($pinnedIlham)
+    && webLinkedPortraitCredit($pinnedIlham) === $ilhamLinked,
+    'Pinned Ilham portrait must retain the approved two-link credit.');
+foreach ([
+    'missing full credit' => ['portrait_credit' => null],
+    'missing edit disclosure' => ['portrait_credit' => 'Photo by Zahirulnukman, via Wikimedia Commons, CC BY-SA 4.0.'],
+    'missing photographer attribution' => ['portrait_credit' => 'Wikimedia Commons, CC BY-SA 4.0. Cropped, resized and converted to WebP.'],
+    'altered photographer' => ['portrait_credit' => str_replace('Zahirulnukman', 'Another photographer', $ilhamCredit)],
+    'missing marker and lists' => ['portrait_credit_links_required' => null,
+        'portrait_credit_links' => null, 'portrait_approved_credit_links' => null],
+    'changed revision and approval' => [
+        'portrait_source_url' => str_replace('1131822273', '1131822274', $ilhamSource),
+        'portrait_approved_credit_links' => json_encode([
+            $ilhamSpans[0] + ['url' => str_replace('1131822273', '1131822274', $ilhamSource)], $ilhamApproved[1],
+        ]),
+    ],
+    'substituted three-role evidence' => [
+        'portrait_creator_url' => 'https://commons.wikimedia.org/wiki/User:Zahirulnukman',
+        'portrait_credit_links' => json_encode([['role' => 'creator', 'text' => 'Zahirulnukman'], ...$ilhamSpans]),
+        'portrait_approved_credit_links' => json_encode([
+            ['role' => 'creator', 'text' => 'Zahirulnukman', 'url' => 'https://commons.wikimedia.org/wiki/User:Zahirulnukman'],
+            ...$ilhamApproved,
+        ]),
+    ],
+] as $case => $invalid) {
+    $profile = array_replace($pinnedIlham, $invalid);
+    assertSources(!webPublicPortraitCreditEligible($profile) && webLinkedPortraitCredit($profile) === null,
+        'Pinned Ilham portrait must fail placement for ' . $case);
+}
+
+
 $portraitSummaries = [
     [
         'Official portrait of Bridget Phillipson by Chris McAndrew / UK Parliament. Official 3:2 crop, further site crop and WebP conversion.',
