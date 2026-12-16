@@ -94,9 +94,9 @@ function webSourceLink(?string $url): ?string
 /** Placement requirements tied to the reviewed portrait bytes, outside editable evidence. */
 function webPinnedPortraitCreditApproval(array $profile): ?array
 {
-    if ((int) ($profile['author_id'] ?? 0) === 1334
-        && ($profile['portrait_version'] ?? null) === '9fff68974ebf35d65a32e7ffb1fab47a4c2a9c311eff86c084d149992b94ded8') {
+    if ((int) ($profile['author_id'] ?? 0) === 1334) {
         return [
+            'profile_sha256' => '9fff68974ebf35d65a32e7ffb1fab47a4c2a9c311eff86c084d149992b94ded8',
             'credit' => 'Photo by Valerio Bozzolan, via Wikimedia Commons, CC BY-SA 4.0. Cropped, resized and converted to WebP.',
             'links' => [
                 ['role' => 'source', 'text' => 'Wikimedia Commons',
@@ -152,7 +152,8 @@ function webVerifiedPortraitCredit(array $profile): ?string
     $approved = json_decode($profile['portrait_approved_credit_links'] ?? 'null');
     $credit = $profile['portrait_credit'] ?? '';
     $pinned = webPinnedPortraitCreditApproval($profile);
-    if (($pinned !== null && $credit !== $pinned['credit'])
+    if ((isset($pinned['profile_sha256']) && ($profile['portrait_version'] ?? null) !== $pinned['profile_sha256'])
+        || ($pinned !== null && $credit !== $pinned['credit'])
         || !is_array($spans) || !is_array($approved) || count($spans) !== count($approved) || $credit === '') {
         return null;
     }

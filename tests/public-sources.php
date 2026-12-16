@@ -263,6 +263,12 @@ assertSources(array_map('html_entity_decode', $hisyamDestinations[1]) === [$hisy
 $differentSource = str_replace('1116724267', '1116724268', $hisyamSource);
 $differentLicense = 'https://creativecommons.org/licenses/by/4.0/';
 foreach ([
+    'missing rendition digest' => ['portrait_version' => null],
+    'changed rendition digest' => ['portrait_version' => str_repeat('a', 64)],
+    'changed digest with no editable credit evidence' => [
+        'portrait_version' => str_repeat('a', 64),
+        'portrait_credit_links' => null, 'portrait_approved_credit_links' => null,
+    ],
     'missing credit' => ['portrait_credit' => null],
     'changed photographer' => ['portrait_credit' => str_replace('Valerio Bozzolan', 'Other photographer', $hisyamCredit)],
     'missing edit disclosure' => ['portrait_credit' => 'Photo by Valerio Bozzolan, via Wikimedia Commons, CC BY-SA 4.0.'],
