@@ -227,7 +227,7 @@ function webPortrait(array $profile, ?int $authorId, string $name, string $class
 
 function webPortraitCredit(array $profile, bool $research, ?string $sourcePath = null): void
 {
-    if (empty($profile['has_portrait'])) {
+    if (empty($profile['has_portrait']) || (!$research && !webPublicPortraitCreditEligible($profile))) {
         return;
     }
     $linkedCredit = $research || $sourcePath !== null ? null : webLinkedPortraitCredit($profile);

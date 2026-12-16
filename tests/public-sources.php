@@ -68,6 +68,95 @@ assertSources(str_contains($elisLinked, '>Ahmad Ali Karim</a> for Wikimedia Mala
     'Only the photographer name should be linked.');
 
 
+$elizabethCredit = 'USDA photo by Bob Nichols, 20161006-OSEC-RBN-7327. Public domain. Cropped, resized and converted to WebP.';
+$elizabethSpans = [
+    ['role' => 'creator', 'text' => 'USDA photo by Bob Nichols'],
+    ['role' => 'source', 'text' => '20161006-OSEC-RBN-7327'],
+    ['role' => 'license', 'text' => 'Public domain'],
+];
+$elizabeth = [
+    'portrait_credit' => $elizabethCredit,
+    'portrait_creator_url' => 'https://www.flickr.com/photos/usdagov/29594476534/',
+    'portrait_source_url' => 'https://commons.wikimedia.org/wiki/File:20161006-OSEC-RBN-7327_%2829594476534%29.jpg',
+    'portrait_license_url' => 'https://creativecommons.org/publicdomain/mark/1.0/',
+    'portrait_license_label' => 'Public domain',
+    'portrait_credit_links_required' => true,
+    'portrait_credit_links' => json_encode($elizabethSpans),
+    'portrait_approved_credit_links' => json_encode([
+        $elizabethSpans[0] + ['url' => 'https://www.flickr.com/photos/usdagov/29594476534/'],
+        $elizabethSpans[1] + ['url' => 'https://commons.wikimedia.org/wiki/File:20161006-OSEC-RBN-7327_%2829594476534%29.jpg'],
+        $elizabethSpans[2] + ['url' => 'https://creativecommons.org/publicdomain/mark/1.0/'],
+    ]),
+];
+$html = webLinkedPortraitCredit($elizabeth);
+assertSources($html !== null && strip_tags($html) === $elizabethCredit, 'Verified spans must preserve the approved credit.');
+preg_match_all('/href="([^"]+)"/', $html, $destinations);
+assertSources($destinations[1] === [$elizabeth['portrait_creator_url'], $elizabeth['portrait_source_url'],
+    $elizabeth['portrait_license_url']], 'Verified destinations must appear in approved order.');
+assertSources(substr_count($html, 'id="portrait-license"') === 1, 'Rights status must have one internal fragment.');
+assertSources(webPublicPortraitCreditEligible($elizabeth), 'Approved explicit credit must be eligible for placement.');
+foreach ([
+    'missing spans' => ['portrait_credit_links' => null],
+    'missing approved pairs' => ['portrait_approved_credit_links' => null],
+    'malformed JSON' => ['portrait_credit_links' => '[{'],
+    'numeric-key JSON object' => ['portrait_credit_links' => json_encode((object) $elizabethSpans)],
+    'duplicate roles' => ['portrait_credit_links' => json_encode([$elizabethSpans[0], $elizabethSpans[0], $elizabethSpans[2]])],
+    'reversed order' => ['portrait_credit_links' => json_encode(array_reverse($elizabethSpans))],
+    'swapped roles' => ['portrait_credit_links' => json_encode([
+        ['role' => 'source', 'text' => $elizabethSpans[0]['text']],
+        ['role' => 'creator', 'text' => $elizabethSpans[1]['text']],
+        $elizabethSpans[2],
+    ])],
+    'swapped destinations' => [
+        'portrait_creator_url' => $elizabeth['portrait_source_url'],
+        'portrait_source_url' => $elizabeth['portrait_creator_url'],
+    ],
+    'partial label' => ['portrait_credit_links' => json_encode([
+        ['role' => 'creator', 'text' => 'Bob Nichols'], $elizabethSpans[1], $elizabethSpans[2],
+    ])],
+    'ambiguous label' => ['portrait_credit' => $elizabethCredit . ' Public domain.'],
+    'non-HTTPS destination' => ['portrait_creator_url' => 'http://example.test/creator'],
+] as $case => $invalid) {
+    $record = array_replace($elizabeth, $invalid);
+    assertSources(!webPublicPortraitCreditEligible($record) && webLinkedPortraitCredit($record) === null,
+        'Required explicit credit must fail placement for ' . $case);
+}
+$pinnedElizabeth = $elizabeth + [
+    'author_id' => 1367,
+    'portrait_version' => 'e6ff80998e7968725fb64abe75d1bda7329769489f4dc371e9a2d2a27ba334bb',
+];
+foreach ([
+    'missing marker' => [],
+    'false marker' => ['portrait_credit_links_required' => false],
+    'non-Boolean marker' => ['portrait_credit_links_required' => 'false'],
+] as $case => $marker) {
+    $record = $pinnedElizabeth;
+    unset($record['portrait_credit_links_required']);
+    $record += $marker;
+    assertSources(webPublicPortraitCreditEligible($record) && webLinkedPortraitCredit($record) === $html,
+        'Pinned portrait must use the exact approved links with a ' . $case);
+    unset($record['portrait_credit_links']);
+    assertSources(!webPublicPortraitCreditEligible($record) && webLinkedPortraitCredit($record) === null,
+        'Pinned portrait must fail placement for missing spans with a ' . $case);
+}
+$record = $pinnedElizabeth;
+unset($record['portrait_credit_links_required'], $record['portrait_credit_links'], $record['portrait_approved_credit_links']);
+assertSources(!webPublicPortraitCreditEligible($record) && webLinkedPortraitCredit($record) === null,
+    'Pinned portrait must fail placement when all credit evidence fields are absent.');
+$substituted = json_decode($pinnedElizabeth['portrait_approved_credit_links'], true, flags: JSON_THROW_ON_ERROR);
+$substituted[0]['url'] = 'https://example.test/replacement';
+assertSources(!webPublicPortraitCreditEligible(array_replace($pinnedElizabeth, [
+    'portrait_creator_url' => $substituted[0]['url'],
+    'portrait_approved_credit_links' => json_encode($substituted),
+])), 'Pinned portrait must reject replacement approved-pair evidence.');
+
+
+$legacy = $creatorCredit + ['portrait_credit' => 'A & B by Sandro Halank, CC BY-SA 4.0. Cropped.'];
+assertSources(webPublicPortraitCreditEligible($legacy)
+    && webLinkedPortraitCredit($legacy + ['portrait_credit_links' => 'invalid']) === webLinkedPortraitCredit($legacy),
+    'Legacy profiles must retain the existing renderer.');
+
+
 $portraitSummaries = [
     [
         'Official portrait of Bridget Phillipson by Chris McAndrew / UK Parliament. Official 3:2 crop, further site crop and WebP conversion.',

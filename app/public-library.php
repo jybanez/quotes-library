@@ -91,8 +91,98 @@ function webSourceLink(?string $url): ?string
         ? $url : null;
 }
 
+/** Placement requirements tied to the reviewed portrait bytes, outside editable evidence. */
+function webPinnedPortraitCreditApproval(array $profile): ?array
+{
+    if ((int) ($profile['author_id'] ?? 0) !== 1367
+        || ($profile['portrait_version'] ?? null) !== 'e6ff80998e7968725fb64abe75d1bda7329769489f4dc371e9a2d2a27ba334bb') {
+        return null;
+    }
+
+    return [
+        'credit' => 'USDA photo by Bob Nichols, 20161006-OSEC-RBN-7327. Public domain. Cropped, resized and converted to WebP.',
+        'links' => [
+            ['role' => 'creator', 'text' => 'USDA photo by Bob Nichols',
+                'url' => 'https://www.flickr.com/photos/usdagov/29594476534/'],
+            ['role' => 'source', 'text' => '20161006-OSEC-RBN-7327',
+                'url' => 'https://commons.wikimedia.org/wiki/File:20161006-OSEC-RBN-7327_%2829594476534%29.jpg'],
+            ['role' => 'license', 'text' => 'Public domain',
+                'url' => 'https://creativecommons.org/publicdomain/mark/1.0/'],
+        ],
+    ];
+}
+
+function webPortraitRequiresVerifiedCredit(array $profile): bool
+{
+    return !empty($profile['portrait_credit_links_required']) || webPinnedPortraitCreditApproval($profile) !== null;
+}
+
+
+/** Render the approved labels in order, only with the approved destination for each role. */
+function webVerifiedPortraitCredit(array $profile): ?string
+{
+    $spans = json_decode($profile['portrait_credit_links'] ?? 'null');
+    $approved = json_decode($profile['portrait_approved_credit_links'] ?? 'null');
+    $credit = $profile['portrait_credit'] ?? '';
+    $pinned = webPinnedPortraitCreditApproval($profile);
+    if (($pinned !== null && $credit !== $pinned['credit'])
+        || !is_array($spans) || !is_array($approved) || count($spans) !== 3 || count($approved) !== 3 || $credit === '') {
+        return null;
+    }
+
+    $destinations = [
+        'creator' => $profile['portrait_creator_url'] ?? null,
+        'source' => $profile['portrait_source_url'] ?? null,
+        'license' => $profile['portrait_license_url'] ?? null,
+    ];
+    $cursor = 0;
+    $rendered = '';
+    foreach ($spans as $index => $span) {
+        $pair = $approved[$index];
+        $pinnedPair = $pinned['links'][$index] ?? null;
+        if ($pinnedPair !== null && (
+            ($pair->role ?? null) !== $pinnedPair['role']
+            || ($pair->text ?? null) !== $pinnedPair['text']
+            || ($pair->url ?? null) !== $pinnedPair['url']
+        )) {
+            return null;
+        }
+        $role = $span->role ?? null;
+        $text = $span->text ?? null;
+        if (!is_string($role) || !is_string($text) || trim($text) === ''
+            || $role !== ($pair->role ?? null) || $text !== ($pair->text ?? null)
+            || ($role === 'license' && $text !== ($profile['portrait_license_label'] ?? null))) {
+            return null;
+        }
+
+        $url = webSourceLink($destinations[$role] ?? null);
+        $offset = strpos($credit, $text, $cursor);
+        if ($url === null || $url !== ($pair->url ?? null) || $offset === false || substr_count($credit, $text) !== 1) {
+            return null;
+        }
+
+        $attributes = $role === 'license' ? ' id="portrait-license" rel="license noreferrer"' : ' rel="noreferrer"';
+        $rendered .= webE(substr($credit, $cursor, $offset - $cursor))
+            . '<a class="text-link" href="' . webE($url) . '"' . $attributes . '>' . webE($text) . '</a>';
+        $cursor = $offset + strlen($text);
+        unset($destinations[$role]);
+    }
+
+    return $rendered . webE(substr($credit, $cursor));
+}
+
+function webPublicPortraitCreditEligible(array $profile): bool
+{
+    return !webPortraitRequiresVerifiedCredit($profile) || webVerifiedPortraitCredit($profile) !== null;
+}
+
 function webLinkedPortraitCredit(array $profile): ?string
 {
+    if (webPortraitRequiresVerifiedCredit($profile)) {
+        return webVerifiedPortraitCredit($profile);
+    }
+
+
     $creator = $profile['portrait_creator_name'] ?? '';
     $license = $profile['portrait_license_label'] ?? '';
     $creatorUrl = webSourceLink($profile['portrait_creator_url'] ?? null);
@@ -419,6 +509,11 @@ function webPublicAuthorProfiles(array $scope, array $ids): array
         NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.parent_reproduction_url')), 'null') AS portrait_parent_url,
         NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.creator_name')), 'null') AS portrait_creator_name,
         NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.creator_url')), 'null') AS portrait_creator_url,
+        NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.credit_links')), 'null') AS portrait_credit_links,
+        NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.approved_credit_links')), 'null') AS portrait_approved_credit_links,
+        JSON_TYPE(JSON_EXTRACT(portrait_evidence, '$.credit_links_required')) = 'BOOLEAN'
+            AND JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.credit_links_required')) = 'true'
+            AS portrait_credit_links_required,
         JSON_EXTRACT(portrait_evidence, '$.posthumous_depiction') = CAST('true' AS JSON) AS portrait_posthumous,
         JSON_TYPE(JSON_EXTRACT(portrait_evidence, '$.suppress_social_portrait')) = 'BOOLEAN'
             AND JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.suppress_social_portrait')) = 'true'
@@ -427,6 +522,13 @@ function webPublicAuthorProfiles(array $scope, array $ids): array
             AND portrait_cleared_at <= ? AND (portrait_expires_on IS NULL OR portrait_expires_on >= DATE(?)) AS has_portrait
         FROM public_author_profiles WHERE country_code = ? AND author_id IN ($placeholders)",
         [$scope['now'], $scope['now'], $scope['now'], $scope['country'], ...$ids])->fetchAll();
+    foreach ($profiles as &$profile) {
+        if (!empty($profile['has_portrait']) && !webPublicPortraitCreditEligible($profile)) {
+            error_log('Required portrait credit evidence is invalid for author ' . (int) $profile['author_id']);
+            $profile['has_portrait'] = false;
+        }
+    }
+    unset($profile);
     return array_column($profiles, null, 'author_id');
 }
 
