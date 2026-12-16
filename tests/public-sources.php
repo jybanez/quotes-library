@@ -301,6 +301,51 @@ foreach ([
         'Pinned Jaden portrait must fail placement for ' . $case);
 }
 
+$hisyamCredit = 'Photo by Valerio Bozzolan, via Wikimedia Commons, CC BY-SA 4.0. Cropped, resized and converted to WebP.';
+$hisyamSource = 'https://commons.wikimedia.org/w/index.php?title=File:Speaker_-_2_-_GLAM_Wiki_2025,_Lisbon,_Portugal.jpg&oldid=1116724267';
+$hisyamApproved = [$ilhamSpans[0] + ['url' => $hisyamSource], $ilhamSpans[1] + ['url' => $ilhamLicense]];
+$hisyam = array_replace($ilham, [
+    'author_id' => 1334,
+    'portrait_version' => '9fff68974ebf35d65a32e7ffb1fab47a4c2a9c311eff86c084d149992b94ded8',
+    'portrait_credit' => $hisyamCredit,
+    'portrait_source_url' => $hisyamSource,
+    'portrait_approved_credit_links' => json_encode($hisyamApproved),
+]);
+unset($hisyam['portrait_credit_links_required']);
+$hisyamLinked = webLinkedPortraitCredit($hisyam);
+assertSources(webPublicPortraitCreditEligible($hisyam) && $hisyamLinked !== null
+    && html_entity_decode(strip_tags($hisyamLinked), ENT_QUOTES, 'UTF-8') === $hisyamCredit
+    && str_contains($hisyamLinked, 'Photo by Valerio Bozzolan, via <a'),
+    'Pinned Hisyam must render the approved full credit and plain photographer without the editable marker.');
+preg_match_all('/href="([^"]+)"/', $hisyamLinked, $hisyamDestinations);
+assertSources(array_map('html_entity_decode', $hisyamDestinations[1]) === [$hisyamSource, $ilhamLicense],
+    'Pinned Hisyam must link the approved Commons revision, then the exact license.');
+
+$differentSource = str_replace('1116724267', '1116724268', $hisyamSource);
+$differentLicense = 'https://creativecommons.org/licenses/by/4.0/';
+foreach ([
+    'missing rendition digest' => ['portrait_version' => null],
+    'changed rendition digest' => ['portrait_version' => str_repeat('a', 64)],
+    'changed digest with no editable credit evidence' => [
+        'portrait_version' => str_repeat('a', 64),
+        'portrait_credit_links' => null, 'portrait_approved_credit_links' => null,
+    ],
+    'missing credit' => ['portrait_credit' => null],
+    'changed photographer' => ['portrait_credit' => str_replace('Valerio Bozzolan', 'Other photographer', $hisyamCredit)],
+    'missing edit disclosure' => ['portrait_credit' => 'Photo by Valerio Bozzolan, via Wikimedia Commons, CC BY-SA 4.0.'],
+    'missing link evidence' => ['portrait_credit_links' => null, 'portrait_approved_credit_links' => null],
+    'substituted Commons approval' => ['portrait_source_url' => $differentSource,
+        'portrait_approved_credit_links' => json_encode([$ilhamSpans[0] + ['url' => $differentSource], $hisyamApproved[1]])],
+    'substituted license approval' => ['portrait_license_url' => $differentLicense,
+        'portrait_approved_credit_links' => json_encode([$hisyamApproved[0], $ilhamSpans[1] + ['url' => $differentLicense]])],
+    'reordered pairs' => ['portrait_credit_links' => json_encode(array_reverse($ilhamSpans)),
+        'portrait_approved_credit_links' => json_encode(array_reverse($hisyamApproved))],
+] as $case => $change) {
+    $profile = array_replace($hisyam, $change);
+    assertSources(!webPublicPortraitCreditEligible($profile) && webLinkedPortraitCredit($profile) === null,
+        'Pinned Hisyam portrait must fail placement for ' . $case);
+}
+
 $portraitSummaries = [
     [
         'Official portrait of Bridget Phillipson by Chris McAndrew / UK Parliament. Official 3:2 crop, further site crop and WebP conversion.',
