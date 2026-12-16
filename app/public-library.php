@@ -94,6 +94,21 @@ function webSourceLink(?string $url): ?string
 /** Placement requirements tied to the reviewed portrait bytes, outside editable evidence. */
 function webPinnedPortraitCreditApproval(array $profile): ?array
 {
+    if ((int) ($profile['author_id'] ?? 0) === 1512
+        && ($profile['portrait_version'] ?? null) === 'd855cf0e31f91febbc319870808c20107c79a40eb0ae044b3c621c4ac447fcd7') {
+        return [
+            'credit' => 'Photo by Mark Knopp / NASA Langley Research Center. Cropped, resized and converted to WebP.',
+            'links' => [
+                ['role' => 'creator', 'text' => 'Mark Knopp / NASA Langley Research Center',
+                    'url' => 'https://www.nasa.gov/general/from-the-corps-to-the-cosmos-featuring-jaden-caradine/#:~:text=NASA%20Pathways%20intern%20Jaden%20Caradine'],
+                ['role' => 'source', 'text' => 'Original NASA JPEG',
+                    'url' => 'https://www.nasa.gov/wp-content/uploads/2026/02/caradine-jaden.jpg', 'supporting' => true],
+                ['role' => 'license', 'text' => 'NASA media-use guidelines',
+                    'url' => 'https://www.nasa.gov/nasa-brand-center/images-and-media/', 'supporting' => true],
+            ],
+        ];
+    }
+
     if ((int) ($profile['author_id'] ?? 0) === 1507
         && ($profile['portrait_version'] ?? null) === '71c3ea0e28702e2a2ae38728e68cf68c3f6725bcd5e20fb81db69c83f29cbd3f') {
         return [
@@ -159,6 +174,7 @@ function webVerifiedPortraitCredit(array $profile): ?string
     ];
     $cursor = 0;
     $rendered = '';
+    $supportingLinks = [];
     foreach ($spans as $index => $span) {
         $pair = $approved[$index];
         $pinnedPair = $pinned['links'][$index] ?? null;
@@ -178,19 +194,32 @@ function webVerifiedPortraitCredit(array $profile): ?string
         }
 
         $url = webSourceLink($destinations[$role] ?? null);
-        $offset = strpos($credit, $text, $cursor);
-        if ($url === null || $url !== ($pair->url ?? null) || $offset === false || substr_count($credit, $text) !== 1) {
+        if ($url === null || $url !== ($pair->url ?? null)) {
             return null;
         }
 
-        $attributes = $role === 'license' ? ' id="portrait-license" rel="license noreferrer"' : ' rel="noreferrer"';
-        $rendered .= webE(substr($credit, $cursor, $offset - $cursor))
-            . '<a class="text-link" href="' . webE($url) . '"' . $attributes . '>' . webE($text) . '</a>';
-        $cursor = $offset + strlen($text);
+        $supporting = $pinnedPair['supporting'] ?? false;
+        $attributes = $role === 'license'
+            ? ($supporting ? ' id="portrait-license" rel="noreferrer"' : ' id="portrait-license" rel="license noreferrer"')
+            : ' rel="noreferrer"';
+        $link = '<a class="text-link" href="' . webE($url) . '"' . $attributes . '>' . webE($text) . '</a>';
         unset($destinations[$role]);
+        if ($supporting) {
+            $supportingLinks[] = $link;
+            continue;
+        }
+
+        $offset = strpos($credit, $text, $cursor);
+        if ($offset === false || substr_count($credit, $text) !== 1) {
+            return null;
+        }
+
+        $rendered .= webE(substr($credit, $cursor, $offset - $cursor)) . $link;
+        $cursor = $offset + strlen($text);
     }
 
-    return $rendered . webE(substr($credit, $cursor));
+    return $rendered . webE(substr($credit, $cursor))
+        . ($supportingLinks === [] ? '' : '<br>' . implode(' · ', $supportingLinks));
 }
 
 function webPublicPortraitCreditEligible(array $profile): bool
