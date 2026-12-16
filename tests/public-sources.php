@@ -240,6 +240,67 @@ foreach ([
 }
 
 
+$jadenCaption = 'Mark Knopp / NASA Langley Research Center';
+$jadenCredit = 'Photo by ' . $jadenCaption . '. Cropped, resized and converted to WebP.';
+$jadenApproved = [
+    ['role' => 'creator', 'text' => $jadenCaption,
+        'url' => 'https://www.nasa.gov/general/from-the-corps-to-the-cosmos-featuring-jaden-caradine/#:~:text=NASA%20Pathways%20intern%20Jaden%20Caradine'],
+    ['role' => 'source', 'text' => 'Original NASA JPEG',
+        'url' => 'https://www.nasa.gov/wp-content/uploads/2026/02/caradine-jaden.jpg'],
+    ['role' => 'license', 'text' => 'NASA media-use guidelines',
+        'url' => 'https://www.nasa.gov/nasa-brand-center/images-and-media/'],
+];
+$jadenSpans = array_map(static fn(array $link): array => ['role' => $link['role'], 'text' => $link['text']], $jadenApproved);
+$jaden = [
+    'author_id' => 1512,
+    'portrait_version' => 'd855cf0e31f91febbc319870808c20107c79a40eb0ae044b3c621c4ac447fcd7',
+    'portrait_profile_sha256' => 'd855cf0e31f91febbc319870808c20107c79a40eb0ae044b3c621c4ac447fcd7',
+    'portrait_thumbnail_sha256' => '1d3759be848ba8ae0d6ea015d82655fee4069ae0ecdc1ad1bb5ae80355f31f04',
+    'promotion_excluded_portrait_sha256' => 'd855cf0e31f91febbc319870808c20107c79a40eb0ae044b3c621c4ac447fcd7',
+    'suppress_social_portrait' => true,
+    'portrait_credit' => $jadenCredit,
+    'portrait_creator_url' => $jadenApproved[0]['url'],
+    'portrait_source_url' => $jadenApproved[1]['url'],
+    'portrait_license_url' => $jadenApproved[2]['url'],
+    'portrait_license_label' => $jadenApproved[2]['text'],
+    'portrait_credit_links' => json_encode($jadenSpans),
+    'portrait_approved_credit_links' => json_encode($jadenApproved),
+];
+$jadenLinked = webLinkedPortraitCredit($jaden);
+assertSources(webPublicPortraitCreditEligible($jaden) && $jadenLinked !== null,
+    'Pinned Jaden credit must render even without the editable requirement marker.');
+preg_match_all('/href="([^"]+)"/', $jadenLinked, $jadenDestinations);
+assertSources(array_map('html_entity_decode', $jadenDestinations[1]) === array_column($jadenApproved, 'url')
+    && str_contains($jadenLinked, '>' . $jadenCaption . '</a>. Cropped, resized and converted to WebP.<br>')
+    && str_contains($jadenLinked, '>Original NASA JPEG</a> · ')
+    && str_contains($jadenLinked, 'id="portrait-license" rel="noreferrer">NASA media-use guidelines</a>'),
+    'Jaden credit must keep the caption inline and have the exact separately labeled NASA links.');
+
+$jadenSubstituted = $jadenApproved;
+$jadenSubstituted[0]['url'] = 'https://www.nasa.gov/people/jaden-caradine/';
+foreach ([
+    'missing credit' => ['portrait_credit' => null],
+    'changed byline' => ['portrait_credit' => str_replace('Mark Knopp', 'NASA', $jadenCredit)],
+    'missing edits' => ['portrait_credit' => 'Photo by ' . $jadenCaption . '.'],
+    'missing lists' => ['portrait_credit_links' => null, 'portrait_approved_credit_links' => null],
+    'missing policy evidence' => ['portrait_license_url' => null],
+    'missing rendition evidence' => ['portrait_profile_sha256' => null, 'portrait_thumbnail_sha256' => null],
+    'changed thumbnail evidence' => ['portrait_thumbnail_sha256' => $jaden['portrait_version']],
+    'changed profile digest' => ['portrait_version' => $jaden['portrait_thumbnail_sha256']],
+    'missing share exclusion' => ['suppress_social_portrait' => null],
+    'missing promotion exclusion' => ['promotion_excluded_portrait_sha256' => null],
+    'changed promotion exclusion' => ['promotion_excluded_portrait_sha256' => $jaden['portrait_thumbnail_sha256']],
+    'changed JPEG' => ['portrait_source_url' => 'https://www.nasa.gov/people/jaden-caradine/'],
+    'changed caption and evidence' => ['portrait_creator_url' => $jadenSubstituted[0]['url'],
+        'portrait_approved_credit_links' => json_encode($jadenSubstituted)],
+    'reordered evidence' => ['portrait_credit_links' => json_encode(array_reverse($jadenSpans)),
+        'portrait_approved_credit_links' => json_encode(array_reverse($jadenApproved))],
+] as $case => $invalid) {
+    $profile = array_replace($jaden, $invalid);
+    assertSources(!webPublicPortraitCreditEligible($profile) && webLinkedPortraitCredit($profile) === null,
+        'Pinned Jaden portrait must fail placement for ' . $case);
+}
+
 $portraitSummaries = [
     [
         'Official portrait of Bridget Phillipson by Chris McAndrew / UK Parliament. Official 3:2 crop, further site crop and WebP conversion.',
