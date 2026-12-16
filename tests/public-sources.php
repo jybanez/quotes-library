@@ -157,6 +157,89 @@ assertSources(webPublicPortraitCreditEligible($legacy)
     'Legacy profiles must retain the existing renderer.');
 
 
+$ilhamCredit = 'Photo by Zahirulnukman, via Wikimedia Commons, CC BY-SA 4.0. Cropped, resized and converted to WebP.';
+$ilhamSource = 'https://commons.wikimedia.org/w/index.php?title=File:ESEAPKK24_Day_2_-_Banjar_Wikimedian_presents_about_WikiBanua.jpg&oldid=1131822273';
+$ilhamLicense = 'https://creativecommons.org/licenses/by-sa/4.0/';
+$ilhamSpans = [
+    ['role' => 'source', 'text' => 'Wikimedia Commons'],
+    ['role' => 'license', 'text' => 'CC BY-SA 4.0'],
+];
+$ilhamApproved = [$ilhamSpans[0] + ['url' => $ilhamSource], $ilhamSpans[1] + ['url' => $ilhamLicense]];
+$ilham = [
+    'portrait_credit' => $ilhamCredit,
+    'portrait_creator_name' => 'Zahirulnukman',
+    'portrait_source_url' => $ilhamSource,
+    'portrait_license_url' => $ilhamLicense,
+    'portrait_license_label' => 'CC BY-SA 4.0',
+    'portrait_credit_links_required' => true,
+    'portrait_credit_links' => json_encode($ilhamSpans),
+    'portrait_approved_credit_links' => json_encode($ilhamApproved),
+];
+$ilhamLinked = webLinkedPortraitCredit($ilham);
+assertSources(webPublicPortraitCreditEligible($ilham) && $ilhamLinked !== null
+    && html_entity_decode(strip_tags($ilhamLinked), ENT_QUOTES, 'UTF-8') === $ilhamCredit,
+    'Two approved linked spans must preserve plain photographer attribution and the complete credit.');
+preg_match_all('/href="([^"]+)"/', $ilhamLinked, $ilhamDestinations);
+assertSources(array_map('html_entity_decode', $ilhamDestinations[1]) === [$ilhamSource, $ilhamLicense]
+    && str_contains($ilhamLinked, '>Wikimedia Commons</a>')
+    && str_contains($ilhamLinked, 'id="portrait-license"'),
+    'The pinned Commons source and inline license must link in approved order.');
+foreach ([
+    'missing approval' => ['portrait_approved_credit_links' => null],
+    'malformed JSON' => ['portrait_credit_links' => '[{'],
+    'numeric-key JSON object' => ['portrait_credit_links' => json_encode((object) $ilhamSpans)],
+    'missing license' => ['portrait_credit_links' => json_encode([$ilhamSpans[0]]),
+        'portrait_approved_credit_links' => json_encode([$ilhamApproved[0]])],
+    'duplicate source' => ['portrait_credit_links' => json_encode([$ilhamSpans[0], $ilhamSpans[0]]),
+        'portrait_approved_credit_links' => json_encode([$ilhamApproved[0], $ilhamApproved[0]])],
+    'reversed pairs' => ['portrait_credit_links' => json_encode(array_reverse($ilhamSpans)),
+        'portrait_approved_credit_links' => json_encode(array_reverse($ilhamApproved))],
+    'shortened span' => ['portrait_credit_links' => json_encode([
+        ['role' => 'source', 'text' => 'Commons'], $ilhamSpans[1],
+    ])],
+    'changed revision' => ['portrait_source_url' => str_replace('1131822273', '1131822274', $ilhamSource)],
+] as $case => $invalid) {
+    $profile = array_replace($ilham, $invalid);
+    assertSources(!webPublicPortraitCreditEligible($profile) && webLinkedPortraitCredit($profile) === null,
+        'Two-link placement must fail closed for ' . $case);
+}
+
+
+$pinnedIlham = $ilham + [
+    'author_id' => 1507,
+    'portrait_version' => '71c3ea0e28702e2a2ae38728e68cf68c3f6725bcd5e20fb81db69c83f29cbd3f',
+];
+assertSources(webPublicPortraitCreditEligible($pinnedIlham)
+    && webLinkedPortraitCredit($pinnedIlham) === $ilhamLinked,
+    'Pinned Ilham portrait must retain the approved two-link credit.');
+foreach ([
+    'missing full credit' => ['portrait_credit' => null],
+    'missing edit disclosure' => ['portrait_credit' => 'Photo by Zahirulnukman, via Wikimedia Commons, CC BY-SA 4.0.'],
+    'missing photographer attribution' => ['portrait_credit' => 'Wikimedia Commons, CC BY-SA 4.0. Cropped, resized and converted to WebP.'],
+    'altered photographer' => ['portrait_credit' => str_replace('Zahirulnukman', 'Another photographer', $ilhamCredit)],
+    'missing marker and lists' => ['portrait_credit_links_required' => null,
+        'portrait_credit_links' => null, 'portrait_approved_credit_links' => null],
+    'changed revision and approval' => [
+        'portrait_source_url' => str_replace('1131822273', '1131822274', $ilhamSource),
+        'portrait_approved_credit_links' => json_encode([
+            $ilhamSpans[0] + ['url' => str_replace('1131822273', '1131822274', $ilhamSource)], $ilhamApproved[1],
+        ]),
+    ],
+    'substituted three-role evidence' => [
+        'portrait_creator_url' => 'https://commons.wikimedia.org/wiki/User:Zahirulnukman',
+        'portrait_credit_links' => json_encode([['role' => 'creator', 'text' => 'Zahirulnukman'], ...$ilhamSpans]),
+        'portrait_approved_credit_links' => json_encode([
+            ['role' => 'creator', 'text' => 'Zahirulnukman', 'url' => 'https://commons.wikimedia.org/wiki/User:Zahirulnukman'],
+            ...$ilhamApproved,
+        ]),
+    ],
+] as $case => $invalid) {
+    $profile = array_replace($pinnedIlham, $invalid);
+    assertSources(!webPublicPortraitCreditEligible($profile) && webLinkedPortraitCredit($profile) === null,
+        'Pinned Ilham portrait must fail placement for ' . $case);
+}
+
+
 $portraitSummaries = [
     [
         'Official portrait of Bridget Phillipson by Chris McAndrew / UK Parliament. Official 3:2 crop, further site crop and WebP conversion.',
