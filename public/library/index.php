@@ -604,6 +604,12 @@ try {
             $credit = webLibraryCredit($scope, $authorId, 'author');
         }
         if ($credit === null) {
+            if (!isset($match[2]) && ($aliasQuote = webLegacyWorkAttributionQuote($scope, $authorId)) !== null) {
+                $destination = webQuoteSourceWorkPath($scope, $aliasQuote) ?? webQuotePath($aliasQuote);
+                $libraryDb->commit();
+                header('Location: ' . $destination, true, 302);
+                exit;
+            }
             throw new InputError('Author not found.', 404);
         }
         $title = $credit;

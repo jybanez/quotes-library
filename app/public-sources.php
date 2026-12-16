@@ -168,7 +168,10 @@ function webModernSourcesSql(array $scope, bool $includeQuotes = false): string
 {
     $details = $includeQuotes ? ",
         listed.exact_text, listed.author, listed.source_date, listed.date_label, listed.translator,
-        listed.owner_policy, q.edition,
+        listed.owner_policy, q.edition, listed.work_id,
+        EXISTS (SELECT 1 FROM web_work_listed attributed
+            JOIN website_work_author_aliases alias ON alias.work_id = attributed.work_id
+            WHERE attributed.id = listed.id AND alias.author_id = listed.author_id) AS retired_work_author,
         JSON_UNQUOTE(JSON_EXTRACT(approval.evidence, '$.independent_record.source_subtype')) AS source_subtype,
         JSON_UNQUOTE(JSON_EXTRACT(approval.evidence, '$.independent_record.source_date')) AS original_source_date,
         JSON_UNQUOTE(JSON_EXTRACT(approval.evidence, '$.independent_record.publication_date')) AS published_date,
@@ -203,14 +206,20 @@ function webSourcesPage(array $scope, ?string $categorySlug, ?string $workId): a
         $ids = $quoteIds[$categorySlug][$workId];
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
         $detail = webQuery($scope, webModernSourcesSql($scope, includeQuotes: true) . " AND listed.id IN ($placeholders) ORDER BY listed.id",
-            [...$params, ...$ids]);
+            [...$params, ...$ids])->fetchAll();
+        $attributions = webWorkAttributions($scope, array_column($detail, 'work_id'));
         foreach ($detail as $row) {
+            $attribution = $attributions[$row['work_id']] ?? null;
+            if ($attribution !== null && $attribution['source_url'] === $row['source_url']) {
+                $work['attribution'] ??= $attribution;
+            }
             $source = webQuoteSourceDetails($scope, $row);
             if ($source !== null) {
                 $source += ['edition' => $row['edition'] ?: null, 'type_detail' => $row['source_subtype'] ?: null,
                     'original_source_date' => $row['original_source_date'] ?: null, 'published_date' => $row['published_date'] ?: null];
             }
-            $quotes[] = ['id' => (int)$row['id'], 'text' => $row['exact_text'], 'attribution' => $row['author'],
+            $quotes[] = ['id' => (int)$row['id'], 'text' => $row['exact_text'],
+                'attribution' => $row['retired_work_author'] ? '' : $row['author'],
                 'path' => webQuotePath($row['id']), 'source' => $source];
         }
     }
