@@ -95,6 +95,19 @@ function webSourceLink(?string $url): ?string
 /** Placement requirements tied to the reviewed portrait bytes, outside editable evidence. */
 function webPinnedPortraitCreditApproval(array $profile): ?array
 {
+    if ((int) ($profile['author_id'] ?? 0) === 1334) {
+        return [
+            'profile_sha256' => '9fff68974ebf35d65a32e7ffb1fab47a4c2a9c311eff86c084d149992b94ded8',
+            'credit' => 'Photo by Valerio Bozzolan, via Wikimedia Commons, CC BY-SA 4.0. Cropped, resized and converted to WebP.',
+            'links' => [
+                ['role' => 'source', 'text' => 'Wikimedia Commons',
+                    'url' => 'https://commons.wikimedia.org/w/index.php?title=File:Speaker_-_2_-_GLAM_Wiki_2025,_Lisbon,_Portugal.jpg&oldid=1116724267'],
+                ['role' => 'license', 'text' => 'CC BY-SA 4.0',
+                    'url' => 'https://creativecommons.org/licenses/by-sa/4.0/'],
+            ],
+        ];
+    }
+
     if ((int) ($profile['author_id'] ?? 0) === 1512) {
         return [
             'credit' => 'Photo by Mark Knopp / NASA Langley Research Center. Cropped, resized and converted to WebP.',
@@ -170,7 +183,8 @@ function webVerifiedPortraitCredit(array $profile): ?string
         return null;
     }
 
-    if (($pinned !== null && $credit !== $pinned['credit'])
+    if ((isset($pinned['profile_sha256']) && ($profile['portrait_version'] ?? null) !== $pinned['profile_sha256'])
+        || ($pinned !== null && $credit !== $pinned['credit'])
         || !is_array($spans) || !is_array($approved) || count($spans) !== count($approved) || $credit === '') {
         return null;
     }
