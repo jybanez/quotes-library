@@ -50,6 +50,11 @@ function webSearch(array $scope, string $query, string $cursor, bool $quotesOnly
     $topics = implode(', ', array_fill(0, count(LIBRARY_TOPICS), '?'));
     $limit = WEB_SEARCH_BATCH + 1;
     $continuation = $after ? "AND (score < ? OR (score = ? AND (kind, result_id) > (?, ?)))" : '';
+    $aliasRank = !$quotesOnly && !empty($scope['website']) ? "
+                WHEN kind = 'author' AND EXISTS (
+                    SELECT 1 FROM website_author_lookup_aliases lookup
+                    WHERE lookup.author_id = CAST(result_id AS UNSIGNED) AND lookup.normalized_alias = needle
+                ) THEN 99" : '';
     $params = [...webListingsParams($scope)];
     if (!$quotesOnly) {
         array_push($params, ...[...LIBRARY_TOPICS, jsonValue($sourceTitles)]);
@@ -87,7 +92,7 @@ function webSearch(array $scope, string $query, string $cursor, bool $quotesOnly
             SELECT CAST(? AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_0900_ai_ci AS needle, CAST(? AS JSON) AS terms
         ), search_rank AS (
             SELECT kind, result_id, title, CASE
-                WHEN kind = 'author' AND normalized = needle THEN 100
+                WHEN kind = 'author' AND normalized = needle THEN 100$aliasRank
                 WHEN kind = 'quote' AND normalized = needle THEN 98
                 WHEN kind = 'source' AND normalized = needle THEN 97
                 WHEN kind = 'topic' AND (normalized = needle OR extra = needle) THEN 96
