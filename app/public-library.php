@@ -126,9 +126,16 @@ function webVerifiedPortraitCredit(array $profile): ?string
     $credit = $profile['portrait_credit'] ?? '';
     $pinned = webPinnedPortraitCreditApproval($profile);
     if (($pinned !== null && $credit !== $pinned['credit'])
-        || !is_array($spans) || !is_array($approved) || count($spans) !== 3 || count($approved) !== 3 || $credit === '') {
+        || !is_array($spans) || !is_array($approved) || count($spans) !== count($approved) || $credit === '') {
         return null;
     }
+
+    $count = count($spans);
+    if ($count !== 3 && ($count !== 2 || $pinned !== null
+        || ($spans[0]->role ?? null) !== 'source' || ($spans[1]->role ?? null) !== 'license')) {
+        return null;
+    }
+
 
     $destinations = [
         'creator' => $profile['portrait_creator_url'] ?? null,
