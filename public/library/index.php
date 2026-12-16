@@ -21,7 +21,6 @@ require $root . '/app/http.php';
 require $root . '/app/team-library.php';
 require $root . '/app/research-library.php';
 require $root . '/app/research-portraits.php';
-require $root . '/app/public-portraits.php';
 require $root . '/app/website-publication.php';
 require $root . '/app/quote-source-clicks.php';
 require $root . '/app/quote-engagement.php';
@@ -638,6 +637,21 @@ try {
                 exit;
             }
             $thumbnail = ($_GET['size'] ?? null) === 'thumb';
+            $editorial = webPinnedPortraitCreditApproval($profile)['editorial_renditions'] ?? null;
+            if ($editorial !== null) {
+                $bytes = publicVerifiedEditorialPortrait($editorial, $thumbnail && ($_GET['format'] ?? null) !== 'original');
+                if ($bytes === null) {
+                    throw new InputError('Portrait not available.', 404);
+                }
+                $libraryDb->commit();
+                header('Content-Type: image/webp');
+                header('Content-Length: ' . strlen($bytes));
+                if ($method === 'GET') {
+                    echo $bytes;
+                }
+                exit;
+            }
+
             $version = ($_GET['format'] ?? null) === 'original' ? null : ($profile['portrait_version'] ?? null);
             $variantPath = $version === null ? null : publicPortraitVariantPath($version, $thumbnail);
             $variant = $variantPath !== null && is_file($variantPath) ? @file_get_contents($variantPath) : false;

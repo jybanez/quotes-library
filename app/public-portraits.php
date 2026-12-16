@@ -25,6 +25,16 @@ function publicPortraitVariantPath(string $version, bool $thumbnail): string
         . PUBLIC_PORTRAIT_VARIANT_VERSION . '-' . $version . ($thumbnail ? '-thumb' : '') . '.webp';
 }
 
+/** Read only the reviewed rendition and verify the same bytes that will be served. */
+function publicVerifiedEditorialPortrait(array $renditions, bool $thumbnail): ?string
+{
+    $approved = $renditions[$thumbnail ? 'thumbnail' : 'portrait'];
+    $path = publicPortraitVariantPath($renditions['portrait']['sha256'], $thumbnail);
+    $bytes = @file_get_contents($path, false, null, 0, $approved['size'] + 1);
+    return is_string($bytes) && strlen($bytes) === $approved['size']
+        && hash('sha256', $bytes) === $approved['sha256'] ? $bytes : null;
+}
+
 function generatePublicPortraitVariant(string $path, string $original, bool $thumbnail): ?string
 {
     $bytes = encodePublicPortrait($original, $thumbnail ? 384 : 768);

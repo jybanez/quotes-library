@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/profile-images.php';
+require_once __DIR__ . '/public-portraits.php';
 
 const LIBRARY_PATH = '/library';
 const LIBRARY_TOPICS = ['hope', 'kindness', 'growth', 'gratitude', 'creativity', 'peace', 'resilience', 'wisdom'];
@@ -94,10 +95,13 @@ function webSourceLink(?string $url): ?string
 /** Placement requirements tied to the reviewed portrait bytes, outside editable evidence. */
 function webPinnedPortraitCreditApproval(array $profile): ?array
 {
-    if ((int) ($profile['author_id'] ?? 0) === 1512
-        && ($profile['portrait_version'] ?? null) === 'd855cf0e31f91febbc319870808c20107c79a40eb0ae044b3c621c4ac447fcd7') {
+    if ((int) ($profile['author_id'] ?? 0) === 1512) {
         return [
             'credit' => 'Photo by Mark Knopp / NASA Langley Research Center. Cropped, resized and converted to WebP.',
+            'editorial_renditions' => [
+                'portrait' => ['sha256' => 'd855cf0e31f91febbc319870808c20107c79a40eb0ae044b3c621c4ac447fcd7', 'size' => 36956],
+                'thumbnail' => ['sha256' => '1d3759be848ba8ae0d6ea015d82655fee4069ae0ecdc1ad1bb5ae80355f31f04', 'size' => 6532],
+            ],
             'links' => [
                 ['role' => 'creator', 'text' => 'Mark Knopp / NASA Langley Research Center',
                     'url' => 'https://www.nasa.gov/general/from-the-corps-to-the-cosmos-featuring-jaden-caradine/#:~:text=NASA%20Pathways%20intern%20Jaden%20Caradine'],
@@ -154,6 +158,18 @@ function webVerifiedPortraitCredit(array $profile): ?string
     $approved = json_decode($profile['portrait_approved_credit_links'] ?? 'null');
     $credit = $profile['portrait_credit'] ?? '';
     $pinned = webPinnedPortraitCreditApproval($profile);
+    $editorial = $pinned['editorial_renditions'] ?? null;
+    if ($editorial !== null && (
+        ($profile['portrait_version'] ?? null) !== $editorial['portrait']['sha256']
+        || ($profile['portrait_profile_sha256'] ?? null) !== $editorial['portrait']['sha256']
+        || ($profile['portrait_thumbnail_sha256'] ?? null) !== $editorial['thumbnail']['sha256']
+        || ($profile['promotion_excluded_portrait_sha256'] ?? null) !== $editorial['portrait']['sha256']
+        || !in_array($profile['suppress_social_portrait'] ?? null, [true, 1, '1'], true)
+        || !empty($profile['portrait_parent_url'])
+    )) {
+        return null;
+    }
+
     if (($pinned !== null && $credit !== $pinned['credit'])
         || !is_array($spans) || !is_array($approved) || count($spans) !== count($approved) || $credit === '') {
         return null;
@@ -555,6 +571,8 @@ function webPublicAuthorProfiles(array $scope, array $ids): array
     $profiles = webQuery($scope, "SELECT author_id, IF(biography_approved_at <= ?, biography, NULL) AS biography,
         portrait_credit, portrait_alt, portrait_type, portrait_source_url, portrait_license_url, portrait_license_label,
         $portraitVersion AS portrait_version,
+        JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.provenance.renditions.portrait.sha256')) AS portrait_profile_sha256,
+        JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.provenance.renditions.thumbnail.sha256')) AS portrait_thumbnail_sha256,
         JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.promotion_excluded_portrait_sha256'))
             AS promotion_excluded_portrait_sha256,
         NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.parent_reproduction_url')), 'null') AS portrait_parent_url,
@@ -574,8 +592,15 @@ function webPublicAuthorProfiles(array $scope, array $ids): array
         FROM public_author_profiles WHERE country_code = ? AND author_id IN ($placeholders)",
         [$scope['now'], $scope['now'], $scope['now'], $scope['country'], ...$ids])->fetchAll();
     foreach ($profiles as &$profile) {
-        if (!empty($profile['has_portrait']) && !webPublicPortraitCreditEligible($profile)) {
-            error_log('Required portrait credit evidence is invalid for author ' . (int) $profile['author_id']);
+        if (empty($profile['has_portrait'])) {
+            continue;
+        }
+        $editorial = webPinnedPortraitCreditApproval($profile)['editorial_renditions'] ?? null;
+        if (!webPublicPortraitCreditEligible($profile) || ($editorial !== null && (
+            publicVerifiedEditorialPortrait($editorial, false) === null
+            || publicVerifiedEditorialPortrait($editorial, true) === null
+        ))) {
+            error_log('Required portrait evidence or rendition is invalid for author ' . (int) $profile['author_id']);
             $profile['has_portrait'] = false;
         }
     }
