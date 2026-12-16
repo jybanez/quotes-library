@@ -94,6 +94,19 @@ function webSourceLink(?string $url): ?string
 /** Placement requirements tied to the reviewed portrait bytes, outside editable evidence. */
 function webPinnedPortraitCreditApproval(array $profile): ?array
 {
+    if ((int) ($profile['author_id'] ?? 0) === 1334
+        && ($profile['portrait_version'] ?? null) === '9fff68974ebf35d65a32e7ffb1fab47a4c2a9c311eff86c084d149992b94ded8') {
+        return [
+            'credit' => 'Photo by Valerio Bozzolan, via Wikimedia Commons, CC BY-SA 4.0. Cropped, resized and converted to WebP.',
+            'links' => [
+                ['role' => 'source', 'text' => 'Wikimedia Commons',
+                    'url' => 'https://commons.wikimedia.org/w/index.php?title=File:Speaker_-_2_-_GLAM_Wiki_2025,_Lisbon,_Portugal.jpg&oldid=1116724267'],
+                ['role' => 'license', 'text' => 'CC BY-SA 4.0',
+                    'url' => 'https://creativecommons.org/licenses/by-sa/4.0/'],
+            ],
+        ];
+    }
+
     if ((int) ($profile['author_id'] ?? 0) === 1507
         && ($profile['portrait_version'] ?? null) === '71c3ea0e28702e2a2ae38728e68cf68c3f6725bcd5e20fb81db69c83f29cbd3f') {
         return [
