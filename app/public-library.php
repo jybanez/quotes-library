@@ -577,7 +577,6 @@ function webPublicQuotes(array $scope, string $selection, int|string|array|null 
                 $quote['work_attribution'] = $attribution;
                 if ($quote['retired_work_author']) {
                     // This legacy profile represented the work's source byline.
-                    $quote['author'] = $attribution['source_byline'];
                     $quote['author_id'] = $quote['coauthor_id'] = null;
                     continue;
                 }
