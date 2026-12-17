@@ -213,6 +213,13 @@
   .quote-google-font-sample{padding:8px}
 }
 .quote-card-transport{min-width:0}
+.quote-card-transport .ui-media-player.is-compact :is(.ui-audio-player-toggle,.ui-audio-player-restart){
+  display:inline-grid;place-items:center;inline-size:32px;min-inline-size:32px;
+  block-size:32px;min-block-size:32px;padding:0;border:0;background:transparent;box-shadow:none
+}
+.quote-card-transport .ui-media-player.is-compact :is(.ui-audio-player-toggle,.ui-audio-player-restart):hover:not(:disabled){
+  background:var(--ui-bg-soft,#e4dfed)
+}
 [data-video-music] .quote-image-section-heading{flex-wrap:nowrap}
 [data-video-music] .image-source-toolbar{flex-wrap:nowrap}
 .quote-card-audio-add{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
