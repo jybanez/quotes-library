@@ -1,33 +1,87 @@
 # Wizaya Quotes Library
 
-Wizaya Quotes Library is a public quotation library maintained by Wizaya Technologies Inc. Browse quotations by topic or author, follow their sources, and share links to individual quotes. [Visit Quotes Library](https://quotes.wizaya.com/)
+*Be kinder to yourself.*
+
+Wizaya Quotes Library is a platform for discovering meaningful quotations, reflecting on life, connecting through shared perspectives, and expressing inspiration through creative tools.
+
+Developed and maintained by Wizaya Technologies Inc.
+
+**[Visit Quotes Library](https://quotes.wizaya.com/)**
+
+## Features
+
+### Discover
+- Explore curated quotations by topic, author, and source.
+- Discover original works and context behind quotations.
+- Enjoy quote slideshows with background music and picture-in-picture playback on supported devices.
+
+### Reflect
+- React to quotations that resonate with you.
+- Write and share personal reflections.
+- Revisit meaningful quotations and your published reflections.
+
+### Connect
+- Discover reflections shared by other members.
+- Interact through likes, replies, and collection comments.
+- Explore, bookmark, and share published collections.
+- Create an optional public member profile.
+
+Unpublished collections are private. A published collection can still appear in the collections directory when its owner's public profile is disabled.
+
+### Create
+- Organize quotations into personalized collections.
+- Play and share collection slideshows.
+- Design personalized and branded quote cards.
+- Use supported creative media and export tools.
+
+Feature availability depends on account permissions, subscription plans, deployment configuration, and device capabilities. See [plans and pricing](https://quotes.wizaya.com/pricing/).
+
+## Editorial integrity
+
+The library maintains an editorial workflow for reviewing quotations, attribution, original sources, translations, and applicable reuse rights. Public display, attributed copying, API delivery, and offline distribution each have their own eligibility rules. Check the applicable rights before commercial reuse or redistribution.
 
 ## The Lyken Initiative
 
-Quotes Library is a standalone, nonclinical product within the Lyken Initiative. It gives readers a place to discover and reflect on quotations with traceable attribution. Its role in the initiative is to provide editorially reviewed content. Clinical research, assessment, and safeguarding are outside the library’s scope.
+Quotes Library is an independent product within the Lyken Initiative, encouraging kindness, personal reflection, emotional well-being, and meaningful human connection. It is a nonclinical resource, not a substitute for professional mental health care.
 
-The library is the planned upstream content source for Diary’s Daily Quotes feature. The library manages canonical quote IDs, source and translation evidence, rights decisions, and catalog releases. Diary will manage category preferences and fixed date-to-quote assignments locally. The planned integration uses versioned, signed content packs so a calendar can work offline, keeps existing assignments stable across catalog updates, and leaves journal entries within Diary. Category selection is based on readers’ explicit choices.
+## Technology
 
-A public website release and readiness for a full Diary calendar are distinct milestones. The Diary target is at least 366 distinct eligible quotations per category so a reader can use a single category for an entire leap year.
+PHP, a MySQL-compatible database, JavaScript, HTML, CSS, Helpers UI, and Paddle billing integration.
 
-## Ways to use Quotes Library
+## Repository structure
 
-- **Free · Keep a little inspiration playing.** Put on a random quote slideshow with background music while you study, do chores, or work. Use picture-in-picture where supported, or share a quote with someone who could use a little encouragement.
-- **Plus · Make a collection worth coming back to.** Gather quotes around hope, gratitude, or a theme of your own. Add a description, play the collection as a slideshow with music, or publish it so friends can find and play it.
-- **Pro · Make something with a quote.** Design and download a branded quote card for a newsletter, a community, or a personal printed gift. Use the API to bring eligible quotations into an app or website with their source details. Commercial reuse depends on the rights to the quote and artwork. [API manual](https://quotes.wizaya.com/api-manual/)
+| Directory | Purpose |
+|---|---|
+| `app/` | Application logic, services, and views |
+| `public/` | Web entry points and public-facing assets |
+| `database/` | Database migrations and maintenance |
+| `config/` | Application configuration resources |
+| `assets/` | Supporting media and visual assets |
+| `bin/` | Command-line and maintenance utilities |
+| `docs/` | Technical and operational documentation |
+| `tests/` | Application tests and fixtures |
 
-[Compare plans](https://quotes.wizaya.com/pricing/)
+## Documentation
 
-## Collections and member profiles
+- [Documentation index](docs/README.md)
+- [Product scope](docs/PRODUCT_SCOPE.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Editorial and website publication](docs/WEBSITE_PUBLICATION.md)
+- [Catalog releases](docs/CATALOG_RELEASES.md)
+- [Customer API](docs/CUSTOMER_API.md)
+- [Planned Diary integration](docs/integrations/DIARY.md)
 
-Browse published collections by topic, recent publication, or likes from the past seven days. Open a collection to read the quotes or play its slideshow. [Browse Collections](https://quotes.wizaya.com/collections/)
+## Useful links
 
-Members can open My Page in their avatar menu to enable a public profile, claim a personal `/@handle` URL, and add a bio. A public profile shows the member’s published collections, with an option to pin one. Unpublished collections are private. A published collection can appear in the directory while its owner’s profile is disabled.
+- [About](https://quotes.wizaya.com/about/)
+- [Community collections](https://quotes.wizaya.com/collections/)
+- [Plans and pricing](https://quotes.wizaya.com/pricing/)
+- [API manual](https://quotes.wizaya.com/api-manual/)
 
-## Editorial and publication workflow
+## Contact
 
-- Record the exact wording, attribution, work, edition, source locator, and translator where applicable.
-- Review the quotation and its reuse rights for the intended purpose and territory before release. Public display, attributed copying, API delivery, and offline packs have their own eligibility rules.
-- Preserve review history and quote IDs so corrections and withdrawals can be tracked. Public pages publish approved attribution and source details. Internal research and reviewer records stay in the editorial workflow.
+For inquiries, quotation corrections, and content concerns, contact [info@wizaya.com](mailto:info@wizaya.com). Include the quotation link when reporting a correction.
 
-Read the [website publication workflow](docs/WEBSITE_PUBLICATION.md), [catalog release documentation](docs/CATALOG_RELEASES.md), and [public API manual](https://quotes.wizaya.com/api-manual/). Send source corrections and content concerns to [info@wizaya.com](mailto:info@wizaya.com). Include the quote’s link so the team can find it.
+---
+
+Developed and maintained by **Wizaya Technologies Inc.**
