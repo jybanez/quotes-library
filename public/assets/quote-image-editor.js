@@ -461,7 +461,7 @@ function bindPreview(content, canvas) {
     };
 }
 
-function createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal, createToggleGroup, createMediaPlayer,
+function createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal, createToggleGroup, createMediaPlayer, createBusyOverlay,
     { card, restored, onSaved }) {
     const content = editorContent(createIcon, quote.socialSizes);
     const canvas = content.querySelector('canvas');
@@ -525,6 +525,9 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     let drawCurrent;
     const outputLifetime = new AbortController();
     const transport = content.querySelector('.quote-card-transport');
+    const previewBusy = createBusyOverlay(transport.closest('.quote-image-preview'), {
+        visible: false, text: 'Loading preview…',
+    });
     const durationField = form.elements.videoDuration;
     const customDurationField = form.elements.customVideoDuration;
     const customDurationLabel = form.querySelector('[data-custom-video-duration]');
@@ -1170,9 +1173,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             currentMs: timelinePosition * 1000,
             durationMs: video && !waitingForDuration() ? duration() * 1000 : 0,
             isPlaying: Boolean(playback?.media),
-            loading: video && ((durationField.value === 'auto' && autoDurationState === 'loading')
-                || Boolean(playback && !playback.media)),
-            disabled: !video || !ready || downloading,
+            disabled: !video || !ready || downloading || Boolean(playback && !playback.media),
         });
     }
 
@@ -1199,6 +1200,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         const pausedAt = run.media ? run.position + run.media.elapsed() : timelinePosition;
         cancelAnimationFrame(run.frame);
         run.controller.abort();
+        if (!run.media) previewBusy.hide();
         seekPreview(pausedAt);
         syncPlayer();
     }
@@ -1217,11 +1219,13 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         const run = playback = { controller: new AbortController(), position: timelinePosition };
         player.clearError();
         syncPlayer();
+        previewBusy.show();
         try {
             const media = await prepareQuoteCardPlayback({ ...playbackOptions(), signal: run.controller.signal });
             await media.start(run.position);
             if (run !== playback) return;
             run.media = media;
+            previewBusy.hide();
             syncPlayer();
             let lastPlayerUpdate = -Infinity;
             function tick(now) {
@@ -1453,6 +1457,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             cardTypes.destroy();
             outputLifetime.abort();
             stopVideoPreview();
+            previewBusy.destroy();
             player.destroy();
             releaseClip();
             cancelAudioReorder();
@@ -1500,15 +1505,16 @@ export async function openQuoteImageEditor(trigger, { card, onSaved } = {}) {
                 onClose: close,
             });
         } else {
-            const [categoryImage, appIcon, library, { createIcon }, alert, createToggleGroup, createMediaPlayer] = await Promise.all([
+            const [categoryImage, appIcon, library, { createIcon }, alert, createToggleGroup, createMediaPlayer, createBusyOverlay] = await Promise.all([
                 loadImage(quote.scene), loadImage(quotationIcon), openImageLibrary(controller.signal),
                 loader.get('ui.icons'), loader.get('ui.dialog.alert'), loader.get('ui.toggle.group'), loader.get('ui.media.player'),
+                loader.get('ui.busy.overlay'),
             ]);
             const restored = card
                 ? await resolveCardImages(quote, card.design, card.unavailableAssets ?? [], { background: categoryImage, icon: appIcon })
                 : null;
             editor = createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal, createToggleGroup,
-                createMediaPlayer, { card, restored, onSaved });
+                createMediaPlayer, createBusyOverlay, { card, restored, onSaved });
             modal = createModal({
                 title: card ? 'Edit Quote Card' : 'Create Quote Card', content: editor.content, size: 'full', className: 'quote-image-editor-modal',
                 draggable: false, workspaceBridge: false, autoBusy: false,
