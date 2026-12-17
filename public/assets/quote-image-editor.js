@@ -570,6 +570,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             }
         },
     });
+    player.refs.restartButton.replaceChildren(createIcon('actions.refresh', { size: 16, decorative: true }));
     const cardTypes = createToggleGroup(form.querySelector('.quote-card-type-options'), {
         name: 'Card Type',
         variant: 'segmented',
