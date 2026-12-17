@@ -15,10 +15,12 @@ A reproducible installation sequence and minimum supported runtime versions stil
 
 ## Example test with a disposable database
 
-The [customer API entitlement test](../tests/customer-api-entitlement.php) creates and removes a temporary schema and starts a loopback PHP HTTP server. Use a PHP CLI with PDO MySQL, cURL, OpenSSL, and OPcache. The PHP process must be able to write to the system temporary directory and start the fixture server. If OpenSSL cannot find its configuration on WampServer, set OPENSSL_CONF to the openssl.cnf shipped with the selected PHP installation.
+The [ordered-contributor rollback test](../tests/ordered-work-contributors-fixture.php) verifies that removing a work's contributor mapping restores its prior attribution during a transaction. The test rolls the transaction back to preserve the active fixture.
 
-In the same shell, set `QUOTES_TEST_DSN` to a dedicated MySQL test server, for example `mysql:host=127.0.0.1;port=3307;charset=utf8mb4` if your test instance listens on port 3307. Set `QUOTES_TEST_DB_USER` and `QUOTES_TEST_DB_PASSWORD` for a test account that can create, populate, and drop the fixture schema. Run from the repository root.
+Use a PHP CLI with PDO MySQL and a disposable MySQL schema named `rc1658` on loopback port `18536`. Apply all migrations and point the isolated checkout's `config/local.php` to that schema using a test account with permission to read and write fixture rows. Seed the empty schema once as described in the [ordered-work fixture setup](ordered-work-contributors.md#fixtures).
+
+Run from the repository root. This CLI check requires no web server or browser.
 
 ```sh
-php tests/customer-api-entitlement.php
+php tests/ordered-work-contributors-fixture.php --verify-rollback
 ```
