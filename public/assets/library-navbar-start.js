@@ -1,8 +1,8 @@
-import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=password-reset-helper346';
-import { mountQuoteEngagement } from './quote-engagement.js?v=0.21.346-navbar';
+import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=password-reset-helper347';
+import { mountQuoteEngagement } from './quote-engagement.js?v=0.21.347-navbar';
 import { updateQuotationLockup } from './quotation-brand.js?v=835.3';
-import { openQuoteCollectionPicker } from './quote-collections.js?v=saved-cards-helper346';
-import { mountQuoteImageIcon, openQuoteImageEditor } from './quote-image-editor.js?v=preview-busy-overlay';
+import { openQuoteCollectionPicker } from './quote-collections.js?v=saved-cards-helper347';
+import { mountQuoteImageIcon, openQuoteImageEditor } from './quote-image-editor.js?v=settings-accordion';
 
 const navbar = document.querySelector('[data-library-navbar]');
 const feedback = document.querySelector('#auth-feedback');
@@ -23,7 +23,7 @@ main.addEventListener('click', async event => {
     edit.disabled = true;
     reportError('');
     try {
-        const { openMemberProfileSettings } = await import('./member-profile-settings.js?v=0.21.346-navbar');
+        const { openMemberProfileSettings } = await import('./member-profile-settings.js?v=0.21.347-navbar');
         await openMemberProfileSettings({ fromPublicPage: true });
     } catch (error) {
         reportError(error.message);
@@ -89,7 +89,7 @@ try {
             }
             if (currentComments) {
                 currentComments.replaceWith(comments);
-                const { mountCollectionCommentMenus } = await import('./public-collection-comments.js?v=2-helper346');
+                const { mountCollectionCommentMenus } = await import('./public-collection-comments.js?v=2-helper347');
                 await mountCollectionCommentMenus(comments);
             }
             if (trigger?.matches('[data-collection-comment-sign-in]')) {

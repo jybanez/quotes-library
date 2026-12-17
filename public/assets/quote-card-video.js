@@ -1,4 +1,4 @@
-import { readMediaDuration, releaseVideo } from './customer-image-library.js?v=video-picker-duration-helper346';
+import { readMediaDuration, releaseVideo } from './customer-image-library.js?v=video-picker-duration-helper347';
 import { audiographWindow, createAudiographAnalyzer } from './quote-card-audiograph.js?v=helper-styles';
 
 export function clipTime(clip, position, duration = clip.duration) {

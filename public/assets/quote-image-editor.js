@@ -1,11 +1,11 @@
 import { bindCollectionOrdering } from './collection-ordering.js?v=audio-track-cards';
 import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgrade.js?v=saved-cards';
-import { prepareHelpers } from './helpers-ui.js?v=0.21.346-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.347-navbar';
 import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=helper-audiograph-styles';
 import { previewQuoteCardPdf, printPixelsPerInch, quoteCardPdf } from './quote-card-pdf.js?v=card-types';
 import { clipTime, exportQuoteCard, loadMediaDuration, loopFade, loopOverlap, overlapFrames, prepareQuoteCardPlayback } from './quote-card-video.js?v=compact-preview-player';
-import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper346';
-import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper346';
+import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper347';
+import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper347';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
@@ -50,7 +50,7 @@ function editorContent(createIcon, socialSizes) {
     content.innerHTML = `
         <form class="quote-image-settings" aria-label="Image settings">
             <p class="quote-image-error quote-card-missing-media" role="status" data-card-missing-media hidden></p>
-            <fieldset data-quote-selection aria-labelledby="quote-card-quote-heading">
+            <fieldset data-settings-section="quote" data-quote-selection aria-labelledby="quote-card-quote-heading">
                 <div class="quote-image-section-heading">
                     <span id="quote-card-quote-heading">Quote</span>
                     <button type="button" class="ui-button" data-change-quote>Change quote</button>
@@ -58,7 +58,7 @@ function editorContent(createIcon, socialSizes) {
                 <p data-current-quote dir="auto"></p>
                 <p data-current-quote-author dir="auto"></p>
             </fieldset>
-            <fieldset aria-labelledby="quote-card-type-heading">
+            <fieldset data-settings-section="type" aria-labelledby="quote-card-type-heading">
                 <div class="quote-image-section-heading">
                     <span id="quote-card-type-heading">Card Type</span>
                 </div>
@@ -83,7 +83,7 @@ function editorContent(createIcon, socialSizes) {
                 <p id="quote-card-duration-error" class="quote-image-error" role="status" hidden></p>
                 <p id="quote-card-auto-duration" role="status" hidden></p>
             </fieldset>
-            <fieldset data-background-settings aria-labelledby="quote-image-background-heading">
+            <fieldset data-settings-section="background" data-background-settings aria-labelledby="quote-image-background-heading">
                 <div class="quote-image-section-heading">
                     <span id="quote-image-background-heading">Background</span>
                 </div>
@@ -92,7 +92,7 @@ function editorContent(createIcon, socialSizes) {
                 <label>Vertical crop <input type="range" name="cropY" min="0" max="100" value="50"></label>
                 <label>Background shade <input type="range" name="shade" min="0" max="85" value="59"></label>
             </fieldset>
-            <fieldset data-video-clip aria-labelledby="quote-card-video-heading" hidden>
+            <fieldset data-settings-section="video" data-video-clip aria-labelledby="quote-card-video-heading" hidden>
                 <div class="quote-image-section-heading">
                     <span id="quote-card-video-heading">Video</span>
                 </div>
@@ -114,7 +114,7 @@ function editorContent(createIcon, socialSizes) {
                     <label>Video volume <input type="range" name="clipVolume" min="0" max="100" value="50" aria-valuetext="50%"></label>
                 </fieldset>
             </fieldset>
-            <fieldset data-video-music aria-labelledby="quote-card-music-heading" hidden>
+            <fieldset data-settings-section="audio" data-video-music aria-labelledby="quote-card-music-heading" hidden>
                 <div class="quote-image-section-heading">
                     <span id="quote-card-music-heading">Audio</span>
                 </div>
@@ -147,7 +147,7 @@ function editorContent(createIcon, socialSizes) {
                 <button type="button" class="ui-button" data-add-images>Upload</button>
                 <p role="status" data-image-status></p>
             </fieldset>
-            <fieldset>
+            <fieldset data-settings-section="layout">
                 <legend>Size and layout</legend>
                 <label data-image-size>Image size
                     <select name="size" class="ui-input">
@@ -237,7 +237,7 @@ function editorContent(createIcon, socialSizes) {
                     <label><input type="checkbox" name="showReserveGuide" checked> Show reserved space guide</label>
                 </div>
             </fieldset>
-            <fieldset aria-labelledby="quote-image-typography-heading">
+            <fieldset data-settings-section="typography" aria-labelledby="quote-image-typography-heading">
                 <div class="quote-image-section-heading">
                     <span id="quote-image-typography-heading">Typography</span>
                     <div class="image-source-toolbar quote-image-font-actions">
@@ -275,7 +275,7 @@ function editorContent(createIcon, socialSizes) {
                     </select>
                 </label>
             </fieldset>
-            <fieldset data-branding-settings class="quote-image-icon-options" aria-labelledby="quote-image-branding-heading">
+            <fieldset data-settings-section="branding" data-branding-settings class="quote-image-icon-options" aria-labelledby="quote-image-branding-heading">
                 <div class="quote-image-section-heading">
                     <span id="quote-image-branding-heading">Branding</span>
                 </div>
@@ -298,7 +298,7 @@ function editorContent(createIcon, socialSizes) {
                     </select>
                 </label>
             </fieldset>
-            <fieldset>
+            <fieldset data-settings-section="attribution">
                 <legend>Attribution</legend>
                 <label><input type="checkbox" name="author" checked aria-describedby="quote-image-author-note"> Show author</label>
                 <p id="quote-image-author-note"></p>
@@ -461,7 +461,7 @@ function bindPreview(content, canvas) {
     };
 }
 
-function createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal, createToggleGroup, createMediaPlayer, createBusyOverlay,
+function createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal, createToggleGroup, createMediaPlayer, createBusyOverlay, createAccordion,
     { card, restored, onSaved }) {
     const content = editorContent(createIcon, quote.socialSizes);
     const canvas = content.querySelector('canvas');
@@ -713,8 +713,12 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         const print = mode === 'print';
         form.querySelector('[data-image-size]').hidden = !image;
         form.querySelector('[data-video-duration]').hidden = !video;
-        videoFields.hidden = !video;
-        musicFields.hidden = !video;
+        if (mode !== accordionMode) {
+            accordionMode = mode;
+            accordion.setHidden('video', !video);
+            accordion.setHidden('audio', !video);
+            accordion.setSummary('type', { image: 'Image', video: 'Video', print: 'Print' }[mode]);
+        }
         const graphFields = form.querySelector('[data-audiograph-options]');
         graphFields.hidden = graphFields.disabled = !video || !form.elements.showAudiograph.checked;
         transport.hidden = !video;
@@ -1305,6 +1309,61 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             upload.disabled = false;
         }
     });
+    const alignmentIcons = [
+        'M4 6h16M4 10h10M4 14h16M4 18h10',
+        'M4 6h16M7 10h10M4 14h16M7 18h10',
+        'M4 6h16M10 10h10M4 14h16M10 18h10',
+    ];
+    const positionIcons = [
+        'M4 3h16M7 7h10M7 10h10',
+        'M4 12h16M7 8h10M7 16h10',
+        'M4 21h16M7 14h10M7 17h10',
+    ];
+    const layoutToggles = [
+        [form.elements.align, 'Text alignment', alignmentIcons],
+        [form.elements.position, 'Text position', positionIcons],
+    ].map(([field, name, icons]) => {
+        const row = document.createElement('div');
+        row.className = 'quote-card-field-row quote-card-icon-field';
+        const label = document.createElement('span');
+        label.textContent = name;
+        const host = document.createElement('div');
+        field.hidden = true;
+        field.closest('label').replaceWith(row);
+        row.append(label, host, field);
+        return createToggleGroup(host, {
+            name, variant: 'segmented', multi: false, allowNone: false,
+            items: Array.from(field.options, (option, index) => ({
+                id: option.value, ariaLabel: option.textContent, tooltip: option.textContent, pressed: option.selected,
+                icon: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                    stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="${icons[index]}"/></svg>`,
+            })),
+            onChange({ value }) {
+                field.value = value;
+                redraw();
+            },
+        });
+    });
+
+    for (const label of form.querySelectorAll('label')) {
+        const control = label.firstElementChild;
+        if (label.childElementCount === 1 && label.firstChild?.textContent.trim()
+            && control?.matches('select, input[type="number"], input[type="range"]')) {
+            label.classList.add('quote-card-field-row');
+        }
+    }
+
+    const accordionHost = document.createElement('div');
+    accordionHost.className = 'quote-card-settings-accordion';
+    const sections = Array.from(form.querySelectorAll('[data-settings-section]'), fields => {
+        const heading = fields.querySelector(':scope > legend, :scope > .quote-image-section-heading > span');
+        const hidden = fields.hidden;
+        fields.hidden = false;
+        return { id: fields.dataset.settingsSection, label: heading.textContent, content: fields, hidden };
+    });
+    form.append(accordionHost);
+    const accordion = createAccordion(accordionHost, { initialOpenId: 'quote', items: sections });
+    let accordionMode;
     redraw();
     form.addEventListener('submit', event => event.preventDefault());
     form.querySelector('[data-reset-text-color]').addEventListener('click', () => {
@@ -1455,6 +1514,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         },
         destroy() {
             cardTypes.destroy();
+            layoutToggles.forEach(toggle => toggle.destroy());
             outputLifetime.abort();
             stopVideoPreview();
             previewBusy.destroy();
@@ -1466,6 +1526,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             disposed = true;
             clearTimeout(encodeTimer);
             preview.destroy();
+            accordion.destroy();
         },
     };
 }
@@ -1505,16 +1566,16 @@ export async function openQuoteImageEditor(trigger, { card, onSaved } = {}) {
                 onClose: close,
             });
         } else {
-            const [categoryImage, appIcon, library, { createIcon }, alert, createToggleGroup, createMediaPlayer, createBusyOverlay] = await Promise.all([
+            const [categoryImage, appIcon, library, { createIcon }, alert, createToggleGroup, createMediaPlayer, createBusyOverlay, createAccordion] = await Promise.all([
                 loadImage(quote.scene), loadImage(quotationIcon), openImageLibrary(controller.signal),
                 loader.get('ui.icons'), loader.get('ui.dialog.alert'), loader.get('ui.toggle.group'), loader.get('ui.media.player'),
-                loader.get('ui.busy.overlay'),
+                loader.get('ui.busy.overlay'), loader.get('ui.accordion'),
             ]);
             const restored = card
                 ? await resolveCardImages(quote, card.design, card.unavailableAssets ?? [], { background: categoryImage, icon: appIcon })
                 : null;
             editor = createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal, createToggleGroup,
-                createMediaPlayer, createBusyOverlay, { card, restored, onSaved });
+                createMediaPlayer, createBusyOverlay, createAccordion, { card, restored, onSaved });
             modal = createModal({
                 title: card ? 'Edit Quote Card' : 'Create Quote Card', content: editor.content, size: 'full', className: 'quote-image-editor-modal',
                 draggable: false, workspaceBridge: false, autoBusy: false,
