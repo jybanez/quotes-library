@@ -58,17 +58,14 @@ export async function prepareQuoteCardPlayback({
     const clipAudio = Boolean(clip && clipVolume > 0);
     const context = clipAudio || audible.length ? new AudioContext() : null;
     const destination = context && exportAudio ? context.createMediaStreamDestination() : null;
-    const listening = context && !exportAudio ? context.createGain() : null;
     const analyser = showAudiograph && context ? context.createAnalyser() : null;
-    const monitor = destination ?? listening ?? context?.destination;
-    const output = analyser ?? monitor;
+    const output = analyser ?? destination ?? context?.destination;
     const samples = analyser ? new Float32Array(audiographWindow) : null;
     const analyze = analyser ? createAudiographAnalyzer() : null;
     if (analyser) {
         analyser.fftSize = audiographWindow;
-        analyser.connect(monitor);
+        analyser.connect(destination ?? context.destination);
     }
-    if (listening) listening.connect(context.destination);
     const video = clip?.cloneNode();
     const overlap = clip ? loopOverlap(clipDuration, duration, loopTransition) : 0;
     const videos = overlap ? [video, clip.cloneNode()] : video ? [video] : [];
@@ -122,9 +119,6 @@ export async function prepareQuoteCardPlayback({
         signal.throwIfAborted();
         return {
             video, audioStream: destination?.stream, elapsed: () => Math.max(0, now() - started), close,
-            setListeningLevel(level) {
-                if (listening && !closed) listening.gain.setValueAtTime(level, context.currentTime);
-            },
             frameAt: position => overlap ? updateOverlap(position) : { video, mix: 0 },
             audiograph(time) {
                 if (!analyser) return undefined;

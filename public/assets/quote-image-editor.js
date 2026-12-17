@@ -3,7 +3,7 @@ import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgr
 import { prepareHelpers } from './helpers-ui.js?v=0.21.346-navbar';
 import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=helper-audiograph-styles';
 import { previewQuoteCardPdf, printPixelsPerInch, quoteCardPdf } from './quote-card-pdf.js?v=card-types';
-import { clipTime, exportQuoteCard, loadMediaDuration, loopFade, loopOverlap, overlapFrames, prepareQuoteCardPlayback } from './quote-card-video.js?v=helper-media-player';
+import { clipTime, exportQuoteCard, loadMediaDuration, loopFade, loopOverlap, overlapFrames, prepareQuoteCardPlayback } from './quote-card-video.js?v=compact-preview-player';
 import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper346';
 import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper346';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
@@ -520,8 +520,6 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     let playback;
     let timelinePosition = 0;
     let resumeAfterSeek = false;
-    let listeningVolume = 1;
-    let listeningMuted = false;
     const audioTracks = [];
     const audioBuffers = new Map();
     let drawCurrent;
@@ -549,7 +547,8 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     const player = createMediaPlayer(transport, { durationMs: 0, disabled: true }, {
         ariaLabel: 'Video playback',
         seekLabel: 'Playback position',
-        showVolume: true,
+        compact: true,
+        showVolume: false,
         onTogglePlay(playing) {
             if (playing) return playVideoPreview();
             stopVideoPreview();
@@ -569,14 +568,6 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                 resumeAfterSeek = false;
                 if (resume) return playVideoPreview();
             }
-        },
-        onVolumeChange(volume) {
-            listeningVolume = volume;
-            syncListeningLevel();
-        },
-        onMute(muted) {
-            listeningMuted = muted;
-            syncListeningLevel();
         },
     });
     const cardTypes = createToggleGroup(form.querySelector('.quote-card-type-options'), {
@@ -1184,12 +1175,6 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         });
     }
 
-    const listeningLevel = () => listeningMuted ? 0 : listeningVolume;
-    function syncListeningLevel() {
-        playback?.media?.setListeningLevel(listeningLevel());
-        player.update({ volume: listeningVolume, muted: listeningMuted });
-    }
-
     function seekPreview(seconds) {
         updateTimeline(seconds);
         if (clip && cardType() === 'video') {
@@ -1233,7 +1218,6 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         syncPlayer();
         try {
             const media = await prepareQuoteCardPlayback({ ...playbackOptions(), signal: run.controller.signal });
-            media.setListeningLevel(listeningLevel());
             await media.start(run.position);
             if (run !== playback) return;
             run.media = media;
