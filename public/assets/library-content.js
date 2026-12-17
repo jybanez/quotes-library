@@ -1,4 +1,4 @@
-import { prepareHelpers } from './helpers-ui.js?v=0.21.346-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.347-navbar';
 
 export async function fetchLibraryFragment(url, scope, signal) {
     const response = await fetch(url, {

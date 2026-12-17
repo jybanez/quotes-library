@@ -1,5 +1,5 @@
 export async function prepareHelpers(component) {
-    const { uiLoader } = await import('./helpers/helpers.ui.bundle.min.js?v=0.21.346');
+    const { uiLoader } = await import('./helpers/helpers.ui.bundle.min.js?v=0.21.347');
     const [href] = uiLoader.resolve(component).css;
     const link = Array.from(document.head.querySelectorAll('link[data-ui-bundle="ui"]')).find(sheet => sheet.href === href);
     try {

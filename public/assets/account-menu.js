@@ -1,7 +1,7 @@
-import { prepareHelpers } from './helpers-ui.js?v=0.21.346-navbar';
-import { openSavedImages } from './customer-image-library.js?v=saved-cards-helper346';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.347-navbar';
+import { openSavedImages } from './customer-image-library.js?v=saved-cards-helper347';
 import { startGoogleSignIn } from './google-auth.js?v=1';
-import { openMemberProfileSettings } from './member-profile-settings.js?v=0.21.346-navbar';
+import { openMemberProfileSettings } from './member-profile-settings.js?v=0.21.347-navbar';
 
 function initials({ name, email }) {
     const words = (name.trim() || email.split('@')[0]).split(/\s+/u);

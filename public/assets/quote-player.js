@@ -1,7 +1,7 @@
-import { fetchLibraryFragment } from './library-content.js?v=0.21.346-navbar';
-import { prepareHelpers } from './helpers-ui.js?v=0.21.346-navbar';
-import { mountFullscreenMusic } from './fullscreen-music.js?v=desktop-graph-helper346';
-import { mountFeaturedPictureInPicture } from './featured-pip.js?v=0.21.346-navbar';
+import { fetchLibraryFragment } from './library-content.js?v=0.21.347-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.347-navbar';
+import { mountFullscreenMusic } from './fullscreen-music.js?v=desktop-graph-helper347';
+import { mountFeaturedPictureInPicture } from './featured-pip.js?v=0.21.347-navbar';
 
 export function bindQuotePlayer(host, scope) {
     const lifetime = new AbortController();
