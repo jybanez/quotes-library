@@ -229,7 +229,7 @@
   display:grid;grid-template-columns:24px minmax(0,1fr);align-items:center;min-width:0;gap:6px;
   border:1px solid var(--line);border-radius:8px;padding:8px
 }
-.quote-card-audio-body{display:grid;min-width:0;gap:6px}
+.quote-card-audio-body{display:grid;min-width:0}
 .quote-card-audio-heading{display:grid;grid-template-columns:minmax(0,1fr) 28px;align-items:center;gap:6px}
 .quote-card-audio-name{font-size:.875rem;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .quote-card-audio-controls{display:grid;grid-template-columns:minmax(0,4.45rem) minmax(0,1fr);align-items:center;gap:8px}
