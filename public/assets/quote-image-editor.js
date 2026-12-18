@@ -229,9 +229,12 @@ function editorContent(createIcon, socialSizes) {
                     </select>
                 </label>
                 <div class="quote-image-reserve-controls" hidden>
-                    <label data-reserve-amount>
-                        <span>Space to reserve <span data-reserve-percent aria-hidden="true">30%</span></span>
-                        <input type="range" name="reservePercent" min="10" max="60" value="30" disabled>
+                    <label class="quote-card-field-row quote-card-compact-field">
+                        <span>Reserved Space</span>
+                        <span class="quote-card-range-with-value">
+                            <span aria-hidden="true" data-reserve-percent>30%</span>
+                            <input type="range" name="reservePercent" min="10" max="60" value="30" disabled>
+                        </span>
                     </label>
                     <label><input type="checkbox" name="showReserveGuide" checked> Show reserved space guide</label>
                 </div>
@@ -284,7 +287,7 @@ function editorContent(createIcon, socialSizes) {
                 ${imagePickerFields('Upload')}
                 <label class="quote-card-field-row quote-card-compact-field" data-logo-size>
                     <span>Logo size</span>
-                    <span class="quote-card-logo-slider">
+                    <span class="quote-card-range-with-value">
                         <span data-logo-percent aria-hidden="true">100%</span>
                         <input name="logoScale" type="range" min="50" max="1000" step="1" value="100">
                     </span>

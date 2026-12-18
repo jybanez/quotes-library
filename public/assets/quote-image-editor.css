@@ -84,11 +84,10 @@
 .quote-image-custom-size p{grid-column:1/-1;color:var(--ui-danger)}
 .quote-image-settings input[type=range]{width:100%;margin:0;accent-color:var(--accent)}
 .quote-image-reserve-controls:not([hidden]){display:grid;gap:8px}
-.quote-image-settings [data-reserve-amount] > span{display:flex;justify-content:space-between;gap:8px}
-.quote-image-settings :is([data-reserve-percent],[data-logo-percent]){font-variant-numeric:tabular-nums}
-.quote-card-logo-slider{position:relative;display:grid;min-width:0;padding-block-start:10px}
-.quote-card-logo-slider [data-logo-percent]{
-  position:absolute;inset-block-start:0;inset-inline-end:0;font-size:.5625rem;line-height:1;color:var(--muted)
+.quote-card-range-with-value{position:relative;display:grid;min-width:0;padding-block-start:10px}
+.quote-card-range-with-value > span{
+  position:absolute;inset-block-start:0;inset-inline-end:0;
+  font-size:.5625rem;line-height:1;color:var(--muted);font-variant-numeric:tabular-nums
 }
 .quote-image-settings input[type=checkbox]{accent-color:var(--accent)}
 .quote-image-settings [data-add-images]{justify-self:start}
