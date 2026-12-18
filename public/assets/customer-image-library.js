@@ -425,6 +425,10 @@ export function mountImagePicker(fieldset, library, kind, options = [], defaultI
 
     return {
         uploadFiles,
+        async selectSaved(id) {
+            const button = tiles.get(String(id));
+            if (button) await choose(button, customerImageUrl(id), ++selection, id, null, videoPicker);
+        },
         setDefaultImage(url, image) {
             options[0][0] = url;
             defaultImage = image;

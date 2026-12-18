@@ -4,12 +4,12 @@ import { prepareHelpers } from './helpers-ui.js?v=0.21.349-navbar';
 import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=helper-audiograph-styles';
 import { previewQuoteCardPdf, printPixelsPerInch, quoteCardPdf } from './quote-card-pdf.js?v=card-types';
 import { clipTime, exportQuoteCard, loadMediaDuration, loopFade, loopOverlap, overlapFrames, prepareQuoteCardPlayback } from './quote-card-video.js?v=compact-preview-player';
-import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper347';
+import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=save-all-card-types';
 import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper347';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
-import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary, releaseVideo } from './customer-image-library.js?v=quote-picker';
+import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary, releaseVideo } from './customer-image-library.js?v=save-all-card-types';
 import { openQuoteSearch } from './public-search.js?v=quote-picker';
 import { imageSourceButtons, mountDriveImagePicker } from './drive-image-picker.js?v=video-section';
 import { accountMusicUrl, loadAccountMusic, uploadAccountTrack } from './fullscreen-music.js?v=card-media';
@@ -530,6 +530,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     let copying = false;
     let paper;
     let clip;
+    let clipId = card?.design.video?.clipId ?? null;
     let previewIncoming;
     let playback;
     let timelinePosition = 0;
@@ -588,15 +589,16 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         },
     });
     player.refs.restartButton.replaceChildren(createIcon('actions.refresh', { size: 16, decorative: true }));
+    const activeType = card?.design.cardType ?? 'image';
     const cardTypes = createToggleGroup(form.querySelector('.quote-card-type-options'), {
         name: 'Card Type',
         variant: 'segmented',
         multi: false,
         allowNone: false,
         items: [
-            { id: 'image', label: 'Image', iconName: 'media.image', pressed: true },
-            { id: 'video', label: 'Video', iconName: 'media.video' },
-            { id: 'print', label: 'Print', iconName: 'assets.document' },
+            { id: 'image', label: 'Image', iconName: 'media.image', pressed: activeType === 'image' },
+            { id: 'video', label: 'Video', iconName: 'media.video', pressed: activeType === 'video' },
+            { id: 'print', label: 'Print', iconName: 'assets.document', pressed: activeType === 'print' },
         ].map(({ iconName, ...item }) => ({
             ...item,
             icon: createIcon(iconName, { size: 16, decorative: true }).outerHTML,
@@ -604,6 +606,8 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         onChange: redraw,
     });
     const cardType = () => cardTypes.getValue();
+    const unavailableForType = () => [...missing].filter(key => cardType() === 'video'
+        || (key !== 'videoId' && !key.startsWith('audioTrack:')));
     const supportsShare = typeof navigator.share === 'function' && typeof navigator.canShare === 'function';
     const supportsCopy = typeof ClipboardItem === 'function' && typeof navigator.clipboard?.write === 'function'
         && ClipboardItem.supports?.('image/png') !== false;
@@ -613,8 +617,31 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         for (const field of ['size', 'align', 'position', 'cropX', 'cropY', 'shade', 'reserveSide', 'reservePercent', 'effect', 'brand', 'brandPosition']) {
             form.elements[field].value = design[field];
         }
-        form.elements.customWidth.value = design.width;
-        form.elements.customHeight.value = design.height;
+        if (activeType === 'image') {
+            form.elements.customWidth.value = design.width;
+            form.elements.customHeight.value = design.height;
+        } else {
+            customSizeInitialized = false;
+        }
+        if (design.print) {
+            form.elements.paperSize.value = design.print.size;
+            form.elements.paperOrientation.value = design.print.orientation;
+            if (design.print.size === 'custom') {
+                form.elements.paperWidth.value = design.print.width;
+                form.elements.paperHeight.value = design.print.height;
+            }
+        }
+        if (design.video) {
+            const { video } = design;
+            const controls = { videoSize: 'size', videoDuration: 'duration', customVideoDuration: 'customDuration',
+                videoFit: 'fit', videoX: 'x', videoY: 'y', clipVolume: 'volume', loopTransition: 'loopTransition',
+                audiographStyle: 'audiographStyle', audiographLocation: 'audiographLocation', audiographPosition: 'audiographPosition' };
+            for (const [field, key] of Object.entries(controls)) {
+                if (video[key] !== undefined) form.elements[field].value = video[key];
+            }
+            form.elements.showAudiograph.checked = video.showAudiograph;
+            form.elements.clipVolume.setAttribute('aria-valuetext', video.volume ? video.volume + '%' : 'Muted');
+        }
         form.elements.logoScale.value = design.logoScale ?? 100;
         for (const field of ['showReserveGuide', 'author', 'translator', 'source', 'details']) {
             form.elements[field].checked = design[field];
@@ -667,12 +694,10 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
 
     function syncExportButtons() {
         const image = cardType() === 'image';
-        if (saveButton) {
-            saveButton.hidden = !image;
-            saveButton.disabled = !ready;
-        }
+        if (saveButton) saveButton.disabled = !ready || downloading
+            || (cardType() === 'video' && durationField.value === 'custom' && !validCustomDuration());
         syncPlayer();
-        if (downloadButton) downloadButton.disabled = missing.size > 0 || (!ready && !pendingRender) || downloading || waitingForDuration();
+        if (downloadButton) downloadButton.disabled = unavailableForType().length > 0 || (!ready && !pendingRender) || downloading || waitingForDuration();
         if (downloadButton) {
             const label = { image: 'Download', video: 'Download video', print: 'Preview PDF' }[cardType()];
             downloadButton.setAttribute('aria-label', label);
@@ -682,12 +707,12 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         }
         if (shareButton) {
             shareButton.hidden = !image;
-            shareButton.disabled = missing.size > 0 || !ready || (supportsShare && (preparingPng || sharing));
+            shareButton.disabled = unavailableForType().length > 0 || !ready || (supportsShare && (preparingPng || sharing));
             shareButton.title = supportsShare && preparingPng ? 'Preparing PNG…' : shareLabel;
         }
         if (copyButton) {
             copyButton.hidden = !image;
-            copyButton.disabled = missing.size > 0 || !ready || (supportsCopy && (preparingPng || copying));
+            copyButton.disabled = unavailableForType().length > 0 || !ready || (supportsCopy && (preparingPng || copying));
             copyButton.title = supportsCopy && preparingPng ? 'Preparing PNG…' : copyLabel;
         }
     }
@@ -697,7 +722,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         const current = ++revision;
         clearTimeout(encodeTimer);
         pngFile = undefined;
-        preparingPng = cardType() === 'image' && ready && missing.size === 0 && (supportsShare || supportsCopy);
+        preparingPng = cardType() === 'image' && ready && unavailableForType().length === 0 && (supportsShare || supportsCopy);
         if (preparingPng) {
             // Prepare the file before the click so sharing and clipboard writes can use that click's activation.
             encodeTimer = setTimeout(async () => {
@@ -756,8 +781,8 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         const custom = image && size.value === 'custom';
         customSize.hidden = !custom;
         if (custom && !customSizeInitialized) {
-            customWidth.value = canvas.width;
-            customHeight.value = canvas.height;
+            customWidth.value = Math.min(maxImageDimension, Math.max(minImageDimension, canvas.width));
+            customHeight.value = Math.min(maxImageDimension, Math.max(minImageDimension, canvas.height));
             customSizeInitialized = true;
         }
         customWidth.disabled = customHeight.disabled = !custom;
@@ -802,9 +827,10 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         };
         const quoteKey = renderFontKey(fonts, settings, 'quoteFont', missing);
         const attributionKey = renderFontKey(fonts, settings, 'attributionFont', missing);
-        missingStatus.hidden = missing.size === 0;
-        missingStatus.textContent = missing.size
-            ? missingAssetsText([...missing]) + ' The preview uses substitutes. Replace the missing items to export.'
+        const unavailable = unavailableForType();
+        missingStatus.hidden = unavailable.length === 0;
+        missingStatus.textContent = unavailable.length
+            ? missingAssetsText(unavailable) + ' The preview uses substitutes. Replace the missing items to export.'
             : '';
         const current = revision;
         showStatus(quoteKey !== 'default' || attributionKey !== 'default' ? 'Loading fonts…' : '');
@@ -889,9 +915,11 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     });
     const clipVolume = form.elements.clipVolume;
     videoSource.driveKind = () => 'video';
-    videoSource.imagePicker = mountImagePicker(videoFields, library, 'video', [[null, 'No video']], null, media => {
+    videoSource.imagePicker = mountImagePicker(videoFields, library, 'video', [[null, 'No video']], null, (media, id) => {
         releaseClip();
         clip = media;
+        clipId = id;
+        missing.delete('videoId');
         videoFields.querySelector('[data-video-framing]').disabled = !clip;
         if (clip) {
             clip.addEventListener('seeked', () => {
@@ -900,7 +928,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             clip.currentTime = clipTime(clip, timelinePosition, clipDuration());
         }
         redraw();
-    });
+    }, { selectedId: clipId, allowMissingSelection: true });
     clipVolume.addEventListener('input', () => {
         const volume = clipVolume.valueAsNumber;
         clipVolume.setAttribute('aria-valuetext', volume ? volume + '%' : 'Muted');
@@ -980,7 +1008,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         return musicList;
     }
 
-    function addTrack(id, name) {
+    function addTrack(id, name, { volume: level = 100, startAt: offset = 0 } = {}) {
         stopVideoPreview();
         const row = document.createElement('div');
         row.className = 'quote-card-audio-track';
@@ -996,6 +1024,9 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         const title = row.querySelector('.quote-card-audio-name');
         title.textContent = title.title = name;
         const [start, volume] = row.querySelectorAll('input');
+        start.value = offset;
+        volume.value = level;
+        volume.setAttribute('aria-valuetext', level + '%');
         start.before(createIcon('time.clock', { size: 14, decorative: true }));
         volume.before(createIcon('actions.volume', { size: 14, decorative: true }));
         const grip = row.querySelector('[data-audio-grip]');
@@ -1004,12 +1035,15 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         grip.title = 'Reorder track';
         remove.title = 'Remove track';
         remove.append(createIcon('actions.close', { size: 16, decorative: true }));
-        const track = { row, grip, name, url: accountMusicUrl('file', { id }), volume, start };
+        const track = { id, row, grip, name, url: accountMusicUrl('file', { id }), volume, start };
         remove.setAttribute('aria-label', 'Remove ' + name);
         remove.addEventListener('click', () => {
             stopVideoPreview();
             audioTracks.splice(audioTracks.indexOf(track), 1);
-            if (!audioTracks.some(item => item.url === track.url)) audioBuffers.delete(track.url);
+            if (!audioTracks.some(item => item.id === track.id)) {
+                audioBuffers.delete(track.url);
+                if (missing.delete('audioTrack:' + track.id)) redraw();
+            }
             row.remove();
             updateTrackGrips();
             syncDuration();
@@ -1110,7 +1144,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         customDurationField.setAttribute('aria-invalid', String(invalid));
         durationStatus.hidden = !auto;
         if (auto) {
-            const lengths = audioTracks.map(track => {
+            const lengths = audioTracks.filter(track => !missing.has('audioTrack:' + track.id)).map(track => {
                 const seconds = readDuration(track.url);
                 return typeof seconds === 'number' ? startAt(track) + seconds : seconds;
             });
@@ -1141,7 +1175,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             showAudiograph: form.elements.showAudiograph.checked,
             clipVolume: clipVolume.valueAsNumber / 100,
             buffers: audioBuffers,
-            tracks: audioTracks.map(track => ({
+            tracks: audioTracks.filter(track => !missing.has('audioTrack:' + track.id)).map(track => ({
                 url: track.url, volume: track.volume.valueAsNumber / 100,
                 startAt: startAt(track),
             })).filter(track => track.startAt < length),
@@ -1373,7 +1407,24 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     form.append(accordionHost);
     const accordion = createAccordion(accordionHost, { initialOpenId: 'quote', items: sections });
     let accordionMode;
+    if (restored?.tracks) {
+        setTracks(restored.tracks);
+        musicList = Promise.resolve();
+    }
     redraw();
+    const savedClipId = clipId;
+    if (savedClipId && !missing.has('videoId')) {
+        void videoSource.imagePicker.selectSaved(savedClipId).then(() => {
+            if (!disposed && clipId === savedClipId && !clip) {
+                missing.add('videoId');
+                redraw();
+            }
+        });
+    }
+    for (const track of card?.design.video?.audioTracks ?? []) {
+        const name = restored.tracks.find(item => String(item.id) === track.id)?.name ?? 'Unavailable audio track';
+        addTrack(track.id, name, track);
+    }
     form.addEventListener('submit', event => event.preventDefault());
     form.querySelector('[data-reset-text-color]').addEventListener('click', () => {
         textColor = null;
@@ -1402,13 +1453,31 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             syncExportButtons();
         },
         async saveDesign() {
-            if (!ready || disposed || cardType() !== 'image') return;
+            const type = cardType();
+            if (!ready || disposed || downloading || (type === 'video' && durationField.value === 'custom' && !validCustomDuration())) return;
             try {
                 await cardNameDialog(createModal, {
                     title: 'Save design', submitLabel: 'Save design', name: card?.name ?? '',
                     returnTo: saveButton,
                     async submit(name) {
-                        const design = { ...currentDesign, showReserveGuide: form.elements.showReserveGuide.checked };
+                        const design = { ...currentDesign, cardType: type, showReserveGuide: form.elements.showReserveGuide.checked };
+                        const fields = form.elements;
+                        if (type === 'video') {
+                            design.video = {
+                                size: fields.videoSize.value, duration: durationField.value,
+                                ...(durationField.value === 'custom' ? { customDuration: customDurationField.valueAsNumber } : {}),
+                                clipId, fit: fields.videoFit.value, x: fields.videoX.valueAsNumber, y: fields.videoY.valueAsNumber,
+                                volume: clipVolume.valueAsNumber, loopTransition: fields.loopTransition.value,
+                                showAudiograph: fields.showAudiograph.checked, audiographStyle: fields.audiographStyle.value,
+                                audiographLocation: fields.audiographLocation.value, audiographPosition: fields.audiographPosition.value,
+                                audioTracks: audioTracks.map(track => ({
+                                    id: track.id, volume: track.volume.valueAsNumber, startAt: startAt(track),
+                                })),
+                            };
+                        } else if (type === 'print') {
+                            design.print = { size: fields.paperSize.value, orientation: fields.paperOrientation.value };
+                            if (design.print.size === 'custom') [design.print.width, design.print.height] = paper;
+                        }
                         const body = card ? { intent: 'update', id: card.id, version: card.version, quoteId: String(quote.id), name, design }
                             : { intent: 'create', quoteId: String(quote.id), name, design };
                         const result = await savedQuoteCards.write(body, library.signal);
@@ -1422,7 +1491,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             }
         },
         async download() {
-            if (missing.size || (!ready && !pendingRender) || downloading || waitingForDuration()) return;
+            if (unavailableForType().length || (!ready && !pendingRender) || downloading || waitingForDuration()) return;
             const isVideo = cardType() === 'video';
             downloading = true;
             form.inert = true;
@@ -1469,7 +1538,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             }
         },
         async share() {
-            if (missing.size || !ready || sharing || (supportsShare && preparingPng)) return;
+            if (unavailableForType().length || !ready || sharing || (supportsShare && preparingPng)) return;
             showStatus();
             sharing = true;
             syncExportButtons();
@@ -1496,7 +1565,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             }
         },
         async copy() {
-            if (missing.size || !ready || copying) return;
+            if (unavailableForType().length || !ready || copying) return;
             showStatus();
             if (!supportsCopy) {
                 showStatus('This browser can’t copy PNG images to the clipboard. Use Download PNG to save the card.');
@@ -1584,6 +1653,9 @@ export async function openQuoteImageEditor(trigger, { card, onSaved } = {}) {
             const restored = card
                 ? await resolveCardImages(quote, card.design, card.unavailableAssets ?? [], { background: categoryImage, icon: appIcon })
                 : null;
+            if (card?.design.video?.audioTracks.length) {
+                ({ tracks: restored.tracks } = await loadAccountMusic(controller.signal));
+            }
             editor = createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal, createToggleGroup,
                 createMediaPlayer, createBusyOverlay, createAccordion, createSwitch, { card, restored, onSaved });
             modal = createModal({

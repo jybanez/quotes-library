@@ -110,6 +110,34 @@ try {
     $post('pro', array_replace($create, ['design' => array_replace($design, ['shade'=>86])]), 422);
     $card = $post('pro', $create, 201)['card'];
     $id = $card['id'];
+    expectCard($card['cardType'], 'image', 'Existing image settings still use the Image editor');
+    $video = [
+        'size'=>'1920x1080', 'duration'=>'custom', 'customDuration'=>75, 'clipId'=>null,
+        'fit'=>'fit', 'x'=>23, 'y'=>65, 'volume'=>34, 'loopTransition'=>'crossfade',
+        'showAudiograph'=>true, 'audiographStyle'=>'neon', 'audiographLocation'=>'top', 'audiographPosition'=>'right',
+        'audioTracks'=>[],
+    ];
+    $videoDesign = array_replace($design, ['cardType'=>'video', 'width'=>1920, 'height'=>1080, 'video'=>$video]);
+    $videoCreate = array_replace($create, ['name'=>'Video design', 'design'=>$videoDesign]);
+    $videoCard = $post('pro', $videoCreate, 201)['card'];
+    expectCard($videoCard['cardType'], 'video', 'Video library metadata');
+    expectCard($get('pro', '&id=' . $videoCard['id'], 200)['card']['design']['video'] == $video, true, 'Video settings round trip');
+    $videoDesign['video']['clipId'] = $imageId;
+    $post('pro', array_replace($videoCreate, ['design'=>$videoDesign]), 422);
+    $videoDesign['video']['clipId'] = null;
+    $videoDesign['video']['audioTracks'] = [['id'=>'9223372036854775807', 'startAt'=>1.5, 'volume'=>80]];
+    $post('pro', array_replace($videoCreate, ['design'=>$videoDesign]), 422);
+    $post('pro', ['intent'=>'delete','id'=>$videoCard['id'],'version'=>1], 200);
+
+    $print = ['size'=>'custom', 'orientation'=>'landscape', 'width'=>16, 'height'=>3.25];
+    $printDesign = array_replace($design, ['cardType'=>'print', 'width'=>4800, 'height'=>975, 'print'=>$print]);
+    $printCreate = array_replace($create, ['name'=>'Print design', 'design'=>$printDesign]);
+    $printCard = $post('pro', $printCreate, 201)['card'];
+    expectCard($printCard['cardType'], 'print', 'Print library metadata');
+    expectCard($get('pro', '&id=' . $printCard['id'], 200)['card']['design']['print'] == $print, true, 'Print settings round trip');
+    $post('pro', array_replace($printCreate, ['design'=>array_replace($printDesign, ['height'=>974])]), 422);
+    $post('pro', ['intent'=>'delete','id'=>$printCard['id'],'version'=>1], 200);
+
     $loaded = $get('pro', '&id=' . $id, 200)['card'];
     expectCard($loaded == $card, true, 'Exact normalized design round trip');
     $roundTrip = $loaded['design'];
@@ -173,6 +201,8 @@ try {
     $changed = $post('pro', array_replace($replacement, ['quoteId'=>'848']), 200)['card'];
     expectCard($changed['id'], $id, 'Replacement updates the same card');
     expectCard($changed['quoteId'], '848', 'Replacement quote persists');
+    ksort($changed['design']);
+    ksort($missing['design']);
     expectCard($changed['design'], $missing['design'], 'Replacement retains design settings');
     expectCard(array_column($get('pro', '&quote_id=779', 200)['cards'], 'id'), [$copy['id']], 'Original quote filter excludes changed card');
     expectCard(array_column($get('pro', '&quote_id=848', 200)['cards'], 'id'), [$id], 'New quote filter includes changed card');
