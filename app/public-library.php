@@ -95,6 +95,24 @@ function webSourceLink(?string $url): ?string
 /** Placement requirements tied to the reviewed portrait bytes, outside editable evidence. */
 function webPinnedPortraitCreditApproval(array $profile): ?array
 {
+    if ((int) ($profile['author_id'] ?? 0) === 1521) {
+        return [
+            'credit' => 'Photo by NASA/W. Hrybyk. Cropped, resized and converted to WebP.',
+            'editorial_renditions' => [
+                'portrait' => ['sha256' => '885027ce13dbbe9bea246cd8d0d39f6289fa24d76a721ec3567f51bdc9c7d1ac', 'size' => 20436],
+                'thumbnail' => ['sha256' => '59d95643b31e33145c558688f15399032bf5361079d0f66ce140f6f312451ee2', 'size' => 4758],
+            ],
+            'links' => [
+                ['role' => 'creator', 'text' => 'NASA/W. Hrybyk',
+                    'url' => 'https://www.nasa.gov/people-of-nasa/jay-pittman-future-focused/#:~:text=Credits%3A%20NASA%2FW.%20Hrybyk'],
+                ['role' => 'source', 'text' => 'Original NASA JPEG',
+                    'url' => 'https://www.nasa.gov/wp-content/uploads/2015/11/1021cd6_1.jpg', 'supporting' => true],
+                ['role' => 'license', 'text' => 'NASA media-use guidelines',
+                    'url' => 'https://www.nasa.gov/nasa-brand-center/images-and-media/', 'supporting' => true],
+            ],
+        ];
+    }
+
     if ((int) ($profile['author_id'] ?? 0) === 1606) {
         return [
             'credit' => '“Photo Guillaunme Charriau” by Guillaunme Charriau, via Flickr, CC BY 2.0. Cropped, resized and converted to WebP.',

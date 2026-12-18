@@ -301,6 +301,68 @@ foreach ([
         'Pinned Jaden portrait must fail placement for ' . $case);
 }
 
+$jayCredit = 'Photo by NASA/W. Hrybyk. Cropped, resized and converted to WebP.';
+$jayProfile = '885027ce13dbbe9bea246cd8d0d39f6289fa24d76a721ec3567f51bdc9c7d1ac';
+$jaySquare = '59d95643b31e33145c558688f15399032bf5361079d0f66ce140f6f312451ee2';
+$jayApproved = [
+    ['role' => 'creator', 'text' => 'NASA/W. Hrybyk',
+        'url' => 'https://www.nasa.gov/people-of-nasa/jay-pittman-future-focused/#:~:text=Credits%3A%20NASA%2FW.%20Hrybyk'],
+    ['role' => 'source', 'text' => 'Original NASA JPEG',
+        'url' => 'https://www.nasa.gov/wp-content/uploads/2015/11/1021cd6_1.jpg'],
+    ['role' => 'license', 'text' => 'NASA media-use guidelines',
+        'url' => 'https://www.nasa.gov/nasa-brand-center/images-and-media/'],
+];
+$jaySpans = array_map(static fn(array $link): array => ['role' => $link['role'], 'text' => $link['text']], $jayApproved);
+$jay = [
+    'author_id' => 1521,
+    'portrait_version' => $jayProfile,
+    'portrait_profile_sha256' => $jayProfile,
+    'portrait_thumbnail_sha256' => $jaySquare,
+    'promotion_excluded_portrait_sha256' => $jayProfile,
+    'suppress_social_portrait' => true,
+    'portrait_credit' => $jayCredit,
+    'portrait_creator_url' => $jayApproved[0]['url'],
+    'portrait_source_url' => $jayApproved[1]['url'],
+    'portrait_license_url' => $jayApproved[2]['url'],
+    'portrait_license_label' => $jayApproved[2]['text'],
+    'portrait_credit_links' => json_encode($jaySpans),
+    'portrait_approved_credit_links' => json_encode($jayApproved),
+];
+$jayLinked = webLinkedPortraitCredit($jay);
+assertSources(webPublicPortraitCreditEligible($jay) && $jayLinked !== null,
+    'Jay must keep the trusted requirement and render the approved record without an editable marker.');
+preg_match_all('/href="([^"]+)"/', $jayLinked, $jayDestinations);
+assertSources(array_map('html_entity_decode', $jayDestinations[1]) === array_column($jayApproved, 'url')
+    && str_contains($jayLinked, '>NASA/W. Hrybyk</a>. Cropped, resized and converted to WebP.<br>')
+    && str_contains($jayLinked, '>Original NASA JPEG</a> · ')
+    && str_contains($jayLinked, 'id="portrait-license" rel="noreferrer">NASA media-use guidelines</a>'),
+    'Jay must render the exact inline caption and two separate NASA destinations in order.');
+
+$jaySubstituted = $jayApproved;
+$jaySubstituted[0]['url'] = 'https://www.nasa.gov/people-of-nasa/jay-pittman-future-focused/';
+foreach ([
+    'missing profile digest' => ['portrait_version' => null],
+    'changed profile digest' => ['portrait_version' => $jaySquare],
+    'missing profile evidence' => ['portrait_profile_sha256' => null],
+    'changed square evidence' => ['portrait_thumbnail_sha256' => $jayProfile],
+    'missing share exclusion' => ['suppress_social_portrait' => null],
+    'changed promotion exclusion' => ['promotion_excluded_portrait_sha256' => $jaySquare],
+    'missing credit' => ['portrait_credit' => null],
+    'missing edits' => ['portrait_credit' => 'Photo by NASA/W. Hrybyk.'],
+    'missing link lists' => ['portrait_credit_links' => null, 'portrait_approved_credit_links' => null],
+    'missing JPEG' => ['portrait_source_url' => null],
+    'missing guidelines' => ['portrait_license_url' => null],
+    'substituted caption and evidence' => ['portrait_creator_url' => $jaySubstituted[0]['url'],
+        'portrait_approved_credit_links' => json_encode($jaySubstituted)],
+    'reordered links' => ['portrait_credit_links' => json_encode(array_reverse($jaySpans)),
+        'portrait_approved_credit_links' => json_encode(array_reverse($jayApproved))],
+] as $case => $change) {
+    $profile = array_replace($jay, $change);
+    assertSources(webPortraitRequiresVerifiedCredit($profile)
+        && !webPublicPortraitCreditEligible($profile) && webLinkedPortraitCredit($profile) === null,
+        'Jay must retain the trusted requirement and fail eligibility for ' . $case);
+}
+
 $portraitSummaries = [
     [
         'Official portrait of Bridget Phillipson by Chris McAndrew / UK Parliament. Official 3:2 crop, further site crop and WebP conversion.',
