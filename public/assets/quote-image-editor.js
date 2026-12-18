@@ -102,7 +102,6 @@ function editorContent(createIcon, socialSizes) {
                     <label>Video fit <select name="videoFit" class="ui-input"><option value="fill">Fill</option><option value="fit">Fit</option></select></label>
                     <label>Horizontal position <input type="range" name="videoX" min="0" max="100" value="50"></label>
                     <label>Vertical position <input type="range" name="videoY" min="0" max="100" value="50"></label>
-                    <button type="button" class="ui-button" data-video-reset>Reset framing</button>
                     <label>Loop transition
                         <select name="loopTransition" class="ui-input">
                             <option value="cut">Cut</option>
@@ -897,11 +896,6 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         const volume = clipVolume.valueAsNumber;
         clipVolume.setAttribute('aria-valuetext', volume ? volume + '%' : 'Muted');
         stopVideoPreview();
-    });
-    videoFields.querySelector('[data-video-reset]').addEventListener('click', () => {
-        form.elements.videoFit.value = 'fill';
-        form.elements.videoX.value = form.elements.videoY.value = 50;
-        redraw();
     });
     brandingSource.imagePicker = mountImagePicker(brandingFields, library, 'icon',
         [[quotationIcon, 'App icon'], [null, 'No icon']], appIcon, (image, id, option) => {

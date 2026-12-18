@@ -60,6 +60,11 @@
   display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center;gap:8px;min-width:0;font-size:.875rem
 }
 .quote-card-field-row > :is(select,input,div){width:100%;min-width:0}
+.quote-image-settings :is(select,input[type=text],input[type=number]).ui-input{
+  min-block-size:30px;
+  /* Override the Helper modal input padding within the Quote Card settings. */
+  padding:4px 8px!important
+}
 .quote-card-icon-field > select[hidden]{display:none}
 .quote-card-icon-field .ui-toggle-button{min-width:0;padding-inline:6px}
 @media(max-width:320px){
@@ -88,6 +93,7 @@
 .quote-image-settings input[type=checkbox]{accent-color:var(--accent)}
 .quote-image-settings [data-add-images]{justify-self:start}
 .quote-image-settings p{font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}
+.quote-image-settings p:not([data-current-quote],[data-current-quote-author]){font-size:.6375rem}
 #quote-card-auto-duration{text-align:center}
 .quote-image-library{display:grid;gap:20px}
 .quote-image-library fieldset{border:0;padding:0;margin:0;min-width:0;display:grid;gap:8px}
@@ -163,7 +169,7 @@
 .quote-image-zoom output{min-width:4ch;text-align:center;font-variant-numeric:tabular-nums}
 .quote-image-zoom-controls{display:flex;align-items:center;gap:inherit}
 .quote-image-zoom .quote-image-zoom-toggle{display:none}
-.quote-image-error{color:var(--ui-danger);font-size:.875rem}
+.quote-image-error{color:var(--ui-danger);font-size:.65625rem}
 .quote-image-error[data-success]{color:var(--ink)}
 @media(max-width:670px){
   .quote-image-editor-modal .quote-image-export{width:38px;height:38px;padding:0}
