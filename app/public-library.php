@@ -95,6 +95,24 @@ function webSourceLink(?string $url): ?string
 /** Placement requirements tied to the reviewed portrait bytes, outside editable evidence. */
 function webPinnedPortraitCreditApproval(array $profile): ?array
 {
+    if ((int) ($profile['author_id'] ?? 0) === 1302) {
+        return [
+            'credit' => 'Portrait of Jeanette Le, via NASA’s Women@NASA profile. Cropped, resized and converted to WebP.',
+            'editorial_renditions' => [
+                'portrait' => ['sha256' => '1d7868179d032e9885c5dd84ea760d58cd5914d6446546a331ac4db1ff1c6f7c', 'size' => 14888],
+                'thumbnail' => ['sha256' => 'ad702e8696f250e06bf6d023976cbeeacc30327f62d8fe1a28c25da8d0f184f1', 'size' => 3284],
+            ],
+            'links' => [
+                ['role' => 'creator', 'text' => 'NASA’s Women@NASA profile',
+                    'url' => 'https://web.archive.org/web/20230609120659/https://women.nasa.gov/jeanette-le/'],
+                ['role' => 'source', 'text' => 'Original Women@NASA PNG',
+                    'url' => 'https://web.archive.org/web/20220428175321im_/https://women.nasa.gov/wp-content/uploads/2011/03/jeanette-le.png', 'supporting' => true],
+                ['role' => 'license', 'text' => 'NASA media-use guidelines',
+                    'url' => 'https://www.nasa.gov/nasa-brand-center/images-and-media/', 'supporting' => true],
+            ],
+        ];
+    }
+
     if ((int) ($profile['author_id'] ?? 0) === 1512) {
         return [
             'credit' => 'Photo by Mark Knopp / NASA Langley Research Center. Cropped, resized and converted to WebP.',
