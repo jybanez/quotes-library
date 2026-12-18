@@ -95,6 +95,22 @@ function webSourceLink(?string $url): ?string
 /** Placement requirements tied to the reviewed portrait bytes, outside editable evidence. */
 function webPinnedPortraitCreditApproval(array $profile): ?array
 {
+    if ((int) ($profile['author_id'] ?? 0) === 1606) {
+        return [
+            'credit' => '“Photo Guillaunme Charriau” by Guillaunme Charriau, via Flickr, CC BY 2.0. Cropped, resized and converted to WebP.',
+            'editorial_renditions' => [
+                'portrait' => ['sha256' => '417ba30c2685d169b8e0d6d57ad5254db88659f5e408debdec9b6c093e226e08', 'size' => 46234],
+                'thumbnail' => ['sha256' => 'c326e574209cf5468a736e6312c61d10ac85888f3c01b9a19954556a6e96f473', 'size' => 6492],
+            ],
+            'links' => [
+                ['role' => 'source', 'text' => 'Flickr',
+                    'url' => 'https://www.flickr.com/photos/jamtea/2440934879/'],
+                ['role' => 'license', 'text' => 'CC BY 2.0',
+                    'url' => 'https://creativecommons.org/licenses/by/2.0/'],
+            ],
+        ];
+    }
+
     if ((int) ($profile['author_id'] ?? 0) === 1302) {
         return [
             'credit' => 'Portrait of Jeanette Le, via NASA’s Women@NASA profile. Cropped, resized and converted to WebP.',
