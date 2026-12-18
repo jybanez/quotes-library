@@ -56,6 +56,10 @@
 .quote-image-settings label:not(.ui-switch){display:grid;gap:4px}
 .quote-image-settings label:not(.ui-button),
 .quote-image-settings .quote-card-icon-field > span{font-size:.65625rem}
+.quote-image-settings .ui-switch:has(> .ui-switch-input:disabled) > .ui-switch-track{
+  background-color:#64748b;border-color:#64748b
+}
+.quote-image-settings .ui-switch:has(> .ui-switch-input:disabled) > .ui-switch-track::before{background-color:#fff}
 .quote-image-settings .quote-card-field-row{
   display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center;gap:8px;min-width:0;font-size:.875rem
 }
