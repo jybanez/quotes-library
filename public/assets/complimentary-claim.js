@@ -1,4 +1,4 @@
-import { prepareHelpers } from './helpers-ui.js?v=0.21.347-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.349-navbar';
 
 let open = false;
 

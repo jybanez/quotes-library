@@ -96,7 +96,7 @@ $newCheckout = $billingCheckoutLive ?? $billingCheckoutSandbox ?? null;
         <?php if ($purchasePaths): ?>
             <?php if (!commerceUsesDefaultPlan($billingBasePlan)): ?>
                 <link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1">
-                <script type="module" src="/assets/sandbox-upgrade.js?v=0.21.347-navbar"></script>
+                <script type="module" src="/assets/sandbox-upgrade.js?v=0.21.349-navbar"></script>
             <?php endif ?>
             <div class="customer-billing-actions">
                 <?php foreach ($purchasePaths as $choice => $path): ?>
