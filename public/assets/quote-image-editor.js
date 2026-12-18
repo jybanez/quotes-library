@@ -474,7 +474,12 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     const content = editorContent(createIcon, quote.socialSizes);
     const canvas = content.querySelector('canvas');
     const form = content.querySelector('form');
-    const switches = Array.from(form.querySelectorAll('input[type=checkbox]'), input => createSwitch(input));
+    const switchAppearance = {
+        showLabels: false,
+        onColors: { track: '#15803d', border: '#15803d', thumb: '#fff' },
+        offColors: { track: '#b91c1c', border: '#b91c1c', thumb: '#fff' },
+    };
+    const switches = Array.from(form.querySelectorAll('input[type=checkbox]'), input => createSwitch(input, switchAppearance));
     const missingStatus = content.querySelector('[data-card-missing-media]');
     const fonts = quoteCardFonts([]);
     const fontSelectors = [form.elements.quoteFont, form.elements.attributionFont];
