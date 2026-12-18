@@ -68,7 +68,7 @@
         try {
             if (onPricing) {
                 errorMessage = 'The checkout loading screen could not open. Try again.';
-                const { prepareHelpers } = await import('./helpers-ui.js?v=0.21.347-navbar');
+                const { prepareHelpers } = await import('./helpers-ui.js?v=0.21.348-navbar');
                 const loader = await prepareHelpers('ui.busy.overlay');
                 const createBusyOverlay = await loader.get('ui.busy.overlay');
                 attempt.overlay = createBusyOverlay({

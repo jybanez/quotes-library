@@ -1,11 +1,11 @@
 # Helpers loading on the Quotes homepage and dashboard
 
-Quotes vendors the Helpers standalone build at commit `914b5210486aff7447626f806b42157bc8b4ec08`. The app uses `v=0.21.347` for both its JS and stylesheet URLs. Product Details uses `ui.inline.textarea` for Summary and Details. The reflection composer opts into Helpers auto-grow with `maxRows: 10`.
+Quotes vendors the Helpers standalone build at commit `875c8e8c2a6859244b955718ad15948b0d5875a5`. The app uses `v=0.21.348` for both its JS and stylesheet URLs. Product Details uses `ui.inline.textarea` for Summary and Details. The reflection composer opts into Helpers auto-grow with `maxRows: 10`.
 
 | File | SHA-256 |
 | --- | --- |
-| `helpers.ui.bundle.min.js` | `7baf7368773839be344a176d8f5991bb74c45f698d0c6f16d7b9a9fb7c8149d5` |
-| `helpers.ui.bundle.min.css` | `51ba2bbf65a37f853319bcfb18b833b07ed2105e079893b2cea8c992fecfab67` |
+| `helpers.ui.bundle.min.js` | `37cfaf529d0f17e39f83ab8cce8e749fad8868efbd0a32808ca80f53f42a6e3f` |
+| `helpers.ui.bundle.min.css` | `361264c3355b5e435d2d75f7605690d9159d5e8842972744f1aa905cc93c53f3` |
 
 Quote Cards use a separate canvas renderer from Helper revision `6f19983a4c1bcd35ab8d5e34035c8c51626084bb` for live preview and MP4 export. To rebuild `public/assets/helpers/helper-audiograph-frames.js`, apply [the manual-frame patch](helper-audiograph-frame-rendering.patch) to that Helper revision with `git apply --unidiff-zero`, then bundle an entry that re-exports `createAudioGraph` from `js/ui/ui.audio.audiograph.js` with esbuild 0.28.1 in ESM format. The patch adds a caller-controlled frame clock and audio samples while reusing the Helper drawing styles.
 

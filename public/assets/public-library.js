@@ -1,6 +1,6 @@
-import { mountLibraryBody } from './library-content.js?v=0.21.347-navbar';
-import { mountCategoryNavigation } from './category-navigation.js?v=0.21.347-navbar';
-import { mountQuoteEngagement } from './quote-engagement.js?v=0.21.347-navbar';
+import { mountLibraryBody } from './library-content.js?v=0.21.348-navbar';
+import { mountCategoryNavigation } from './category-navigation.js?v=0.21.348-navbar';
+import { mountQuoteEngagement } from './quote-engagement.js?v=0.21.348-navbar';
 
 import { bindQuotePlayer } from './quote-player.js?v=collection-bookmarks-helper347';
 

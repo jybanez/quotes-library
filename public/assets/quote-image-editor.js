@@ -1,6 +1,6 @@
 import { bindCollectionOrdering } from './collection-ordering.js?v=audio-track-cards';
 import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgrade.js?v=saved-cards';
-import { prepareHelpers } from './helpers-ui.js?v=0.21.347-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.348-navbar';
 import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=helper-audiograph-styles';
 import { previewQuoteCardPdf, printPixelsPerInch, quoteCardPdf } from './quote-card-pdf.js?v=card-types';
 import { clipTime, exportQuoteCard, loadMediaDuration, loopFade, loopOverlap, overlapFrames, prepareQuoteCardPlayback } from './quote-card-video.js?v=compact-preview-player';
@@ -469,11 +469,12 @@ function bindPreview(content, canvas) {
     };
 }
 
-function createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal, createToggleGroup, createMediaPlayer, createBusyOverlay, createAccordion,
+function createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal, createToggleGroup, createMediaPlayer, createBusyOverlay, createAccordion, createSwitch,
     { card, restored, onSaved }) {
     const content = editorContent(createIcon, quote.socialSizes);
     const canvas = content.querySelector('canvas');
     const form = content.querySelector('form');
+    const switches = Array.from(form.querySelectorAll('input[type=checkbox]'), input => createSwitch(input));
     const missingStatus = content.querySelector('[data-card-missing-media]');
     const fonts = quoteCardFonts([]);
     const fontSelectors = [form.elements.quoteFont, form.elements.attributionFont];
@@ -1518,6 +1519,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         destroy() {
             cardTypes.destroy();
             layoutToggles.forEach(toggle => toggle.destroy());
+            switches.forEach(control => control.destroy());
             outputLifetime.abort();
             stopVideoPreview();
             previewBusy.destroy();
@@ -1569,16 +1571,16 @@ export async function openQuoteImageEditor(trigger, { card, onSaved } = {}) {
                 onClose: close,
             });
         } else {
-            const [categoryImage, appIcon, library, { createIcon }, alert, createToggleGroup, createMediaPlayer, createBusyOverlay, createAccordion] = await Promise.all([
+            const [categoryImage, appIcon, library, { createIcon }, alert, createToggleGroup, createMediaPlayer, createBusyOverlay, createAccordion, createSwitch] = await Promise.all([
                 loadImage(quote.scene), loadImage(quotationIcon), openImageLibrary(controller.signal),
                 loader.get('ui.icons'), loader.get('ui.dialog.alert'), loader.get('ui.toggle.group'), loader.get('ui.media.player'),
-                loader.get('ui.busy.overlay'), loader.get('ui.accordion'),
+                loader.get('ui.busy.overlay'), loader.get('ui.accordion'), loader.get('ui.switch'),
             ]);
             const restored = card
                 ? await resolveCardImages(quote, card.design, card.unavailableAssets ?? [], { background: categoryImage, icon: appIcon })
                 : null;
             editor = createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal, createToggleGroup,
-                createMediaPlayer, createBusyOverlay, createAccordion, { card, restored, onSaved });
+                createMediaPlayer, createBusyOverlay, createAccordion, createSwitch, { card, restored, onSaved });
             modal = createModal({
                 title: card ? 'Edit Quote Card' : 'Create Quote Card', content: editor.content, size: 'full', className: 'quote-image-editor-modal',
                 draggable: false, workspaceBridge: false, autoBusy: false,

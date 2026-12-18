@@ -53,7 +53,7 @@
   min-height:28px;padding:2px 4px;gap:3px;font-size:.75rem
 }
 .quote-image-section-heading .image-source-button :is(svg,img){width:14px;height:14px}
-.quote-image-settings label{display:grid;gap:4px}
+.quote-image-settings label:not(.ui-switch){display:grid;gap:4px}
 .quote-image-settings label:not(.ui-button),
 .quote-image-settings .quote-card-icon-field > span{font-size:.65625rem}
 .quote-image-settings .quote-card-field-row{
@@ -73,7 +73,6 @@
 .quote-image-text-color{display:flex;align-items:center;gap:6px}
 .quote-image-text-color input[type=color]{flex:0 1 48px;min-width:0;width:48px;height:28px;padding:3px;cursor:pointer}
 .quote-image-text-color [data-reset-text-color]{min-height:28px;padding:2px 6px;font-size:.75rem}
-.quote-image-settings label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px}
 .quote-image-settings label[hidden],.quote-image-settings [role=status]:empty,.quote-image-error:empty{display:none}
 .quote-image-settings [hidden],.quote-image-editor-modal .quote-image-export[hidden],.quote-card-pdf-page[hidden]{display:none}
 .quote-image-settings :is([data-video-layout],[data-print-layout],[data-custom-paper]):not([hidden]){display:grid;gap:8px}

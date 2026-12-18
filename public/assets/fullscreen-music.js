@@ -1,4 +1,4 @@
-import { prepareHelpers } from './helpers-ui.js?v=0.21.347-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.348-navbar';
 import { bindCollectionOrdering } from './collection-ordering.js?v=4';
 
 const playlistKey = 'playlist';
