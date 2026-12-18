@@ -1,4 +1,4 @@
-import { prepareHelpers } from './helpers-ui.js?v=0.21.348-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.349-navbar';
 import { renderReport, loadBatchHistory, openReview, openManual } from './workflow.js?v=547';
 import { startPublisherPreview } from './publisher-preview.js?v=557.2';
 import { startCustomerKeys } from './customer-keys.js?v=535';
@@ -6,7 +6,7 @@ import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=password-re
 import { mountLibraryNavbar } from './library-navbar.js?v=quote-picker';
 import { mountDiscussionReports } from './reflection-reports.js?v=collection-comments';
 import { mountNotificationTimeline } from './customer-area.js?v=5';
-import { mountMyReflections } from './quote-engagement.js?v=0.21.348-navbar';
+import { mountMyReflections } from './quote-engagement.js?v=0.21.349-navbar';
 import { mountCustomerCollections } from './customer-collections.js?v=collection-editor-layout-helper347';
 import { mountAdminEditors } from './admin-area.js?v=complimentary-targeting-helper347';
 

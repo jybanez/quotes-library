@@ -1,4 +1,4 @@
-import { prepareHelpers } from './helpers-ui.js?v=0.21.348-navbar';
+import { prepareHelpers } from './helpers-ui.js?v=0.21.349-navbar';
 import { quotationNavbarBrand } from './quotation-brand.js?v=835.3';
 import { accountMenu } from './account-menu.js?v=saved-cards-helper347';
 import { lockedFeatureUpgrade, upgradeModalOptions } from './locked-feature-upgrade.js?v=saved-cards';

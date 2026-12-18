@@ -171,7 +171,7 @@ try {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= $escape($title) ?> | Quotes Library</title>
-    <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.348" data-ui-bundle="ui">
+    <link rel="stylesheet" href="/assets/helpers/helpers.ui.bundle.min.css?v=0.21.349" data-ui-bundle="ui">
     <link rel="stylesheet" href="/assets/public-library.css">
     <?php require dirname(__DIR__, 2) . '/app/views/quotation-head.php'; ?>
     <link rel="stylesheet" href="/assets/paddle-sandbox.css?v=2">

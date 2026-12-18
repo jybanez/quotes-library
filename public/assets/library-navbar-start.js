@@ -1,5 +1,5 @@
 import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=password-reset-helper347';
-import { mountQuoteEngagement } from './quote-engagement.js?v=0.21.348-navbar';
+import { mountQuoteEngagement } from './quote-engagement.js?v=0.21.349-navbar';
 import { updateQuotationLockup } from './quotation-brand.js?v=835.3';
 import { openQuoteCollectionPicker } from './quote-collections.js?v=saved-cards-helper347';
 import { mountQuoteImageIcon, openQuoteImageEditor } from './quote-image-editor.js?v=editor-switches';
@@ -23,7 +23,7 @@ main.addEventListener('click', async event => {
     edit.disabled = true;
     reportError('');
     try {
-        const { openMemberProfileSettings } = await import('./member-profile-settings.js?v=0.21.348-navbar');
+        const { openMemberProfileSettings } = await import('./member-profile-settings.js?v=0.21.349-navbar');
         await openMemberProfileSettings({ fromPublicPage: true });
     } catch (error) {
         reportError(error.message);
