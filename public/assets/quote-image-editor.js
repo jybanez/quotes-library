@@ -263,9 +263,12 @@ function editorContent(createIcon, socialSizes) {
                         ${cardFontOptions}
                     </select>
                 </label>
-                <div class="quote-image-text-color">
-                    <label>Text color <input name="textColor" class="ui-input" type="color" value="#ffffff"></label>
-                    <button type="button" class="ui-button" data-reset-text-color>Reset color</button>
+                <div class="quote-card-field-row quote-card-compact-field">
+                    <label for="quote-card-text-color">Text color</label>
+                    <div class="quote-image-text-color">
+                        <input id="quote-card-text-color" name="textColor" class="ui-input" type="color" value="#ffffff">
+                        <button type="button" class="ui-button" aria-label="Reset text color" data-reset-text-color>Reset</button>
+                    </div>
                 </div>
                 <label>Text effect
                     <select name="effect" class="ui-input">
@@ -280,11 +283,11 @@ function editorContent(createIcon, socialSizes) {
                     <span id="quote-image-branding-heading">Branding</span>
                 </div>
                 ${imagePickerFields('Upload')}
-                <label data-logo-size>
+                <label class="quote-card-field-row quote-card-compact-field" data-logo-size>
                     <span>Logo size <span data-logo-percent aria-hidden="true">100%</span></span>
                     <input name="logoScale" type="range" min="50" max="1000" step="1" value="100">
                 </label>
-                <label>Domain or brand
+                <label class="quote-card-field-row quote-card-compact-field">Brand
                     <input class="ui-input" type="text" name="brand" maxlength="120">
                 </label>
                 <label>Branding position
