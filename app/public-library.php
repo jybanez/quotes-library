@@ -95,6 +95,24 @@ function webSourceLink(?string $url): ?string
 /** Placement requirements tied to the reviewed portrait bytes, outside editable evidence. */
 function webPinnedPortraitCreditApproval(array $profile): ?array
 {
+    if ((int) ($profile['author_id'] ?? 0) === 1301) {
+        return [
+            'credit' => 'Official NASA portrait of Josephine Santiago-Bond. Cropped, resized and converted to WebP.',
+            'editorial_renditions' => [
+                'portrait' => ['sha256' => 'fc6f8c6d5aab891aad72bbe41431c45a56faec3a96f1f4aae597809e5bdd9717', 'size' => 31630],
+                'thumbnail' => ['sha256' => '19fef75e8f113350a7bda2c542635dd838d51ed1d9f6b69e8bf7f6720000e90d', 'size' => 5260],
+            ],
+            'links' => [
+                ['role' => 'creator', 'text' => 'Official NASA portrait of Josephine Santiago-Bond',
+                    'url' => 'https://www.nasa.gov/kennedy/about-kennedy/organizations/#:~:text=Josephine%20Santiago%2DBond'],
+                ['role' => 'source', 'text' => 'Original NASA JPEG',
+                    'url' => 'https://www.nasa.gov/wp-content/uploads/2026/03/jo-santiago-bond-official-nasa-photo-rotated-e1791389989537.jpg', 'supporting' => true],
+                ['role' => 'license', 'text' => 'NASA media-use guidelines',
+                    'url' => 'https://www.nasa.gov/nasa-brand-center/images-and-media/', 'supporting' => true],
+            ],
+        ];
+    }
+
     if ((int) ($profile['author_id'] ?? 0) === 1521) {
         return [
             'credit' => 'Photo by NASA/W. Hrybyk. Cropped, resized and converted to WebP.',
