@@ -29,10 +29,12 @@ export const savedQuoteCards = {
 
 const labels = {
     backgroundId: 'background image', iconId: 'branding icon', quoteFontId: 'quote font', attributionFontId: 'attribution font',
+    videoId: 'background video',
 };
 
 export function missingAssetsText(fields) {
-    return fields.length ? 'Missing from this design: ' + fields.map(field => labels[field] ?? field).join(', ') + '.' : '';
+    const names = new Set(fields.map(field => field.startsWith('audioTrack:') ? 'saved audio' : labels[field] ?? field));
+    return names.size ? 'Missing from this design: ' + [...names].join(', ') + '.' : '';
 }
 
 export function cardFontKey(design, prefix) {

@@ -1,6 +1,6 @@
-import { openQuoteImageEditor } from './quote-image-editor.js?v=color-switches';
+import { openQuoteImageEditor } from './quote-image-editor.js?v=save-all-card-types';
 import { downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=card-types';
-import { cardNameLimit, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=1-helper347';
+import { cardNameLimit, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=save-all-card-types';
 import { cardNameDialog, deleteCardDialog } from './saved-quote-card-dialogs.js?v=1-helper347';
 
 function element(tag, text = '', className = '') {
@@ -122,6 +122,8 @@ export function mountSavedQuoteCards(root, loader) {
             time.dateTime = card.updatedAt;
             const timestamp = new Date(card.updatedAt);
             time.textContent = Number.isNaN(timestamp.valueOf()) ? 'date unavailable' : date.format(timestamp);
+            if ((card.cardType ?? 'image') === 'image') edit.after(download);
+            else download.remove();
             for (const button of actions.children) button.setAttribute('aria-label', button.textContent + ' · ' + card.name);
             showMissing(card.unavailableAssets ?? []);
             if (article.isConnected) queuePreview();

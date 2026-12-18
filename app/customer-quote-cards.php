@@ -72,6 +72,11 @@ function savedQuoteCardDesign(mixed $value): array
         throw new InputError('Choose a supported quote card design.');
     }
     $design = ['schemaVersion' => 1];
+    $type = array_key_exists('cardType', $value)
+        ? savedQuoteCardChoice($value, 'cardType', ['image', 'video', 'print']) : 'image';
+    if (array_key_exists('cardType', $value)) {
+        $design['cardType'] = $type;
+    }
     foreach (SAVED_QUOTE_CARD_MEDIA as $key => $kind) {
         if (!array_key_exists($key, $value)) {
             throw new InputError("Specify $key or use the default.");
@@ -105,6 +110,9 @@ function savedQuoteCardDesign(mixed $value): array
         'cropX' => [0, 100], 'cropY' => [0, 100], 'shade' => [0, 85], 'width' => [256, 4096],
         'height' => [256, 4096], 'reservePercent' => [10, 60],
     ];
+    if ($type === 'print') {
+        $bounds['width'] = $bounds['height'] = [300, 4800];
+    }
     if (array_key_exists('logoScale', $value)) {
         $bounds['logoScale'] = [50, 1000];
     }
@@ -126,13 +134,122 @@ function savedQuoteCardDesign(mixed $value): array
         throw new InputError('Choose a saved icon when using custom branding.');
     }
     $presetDimensions = $socialSizes[$design['size']][1] ?? $design['size'];
-    if ($design['size'] !== 'custom' && $presetDimensions !== $design['width'] . 'x' . $design['height']) {
+    $dimensions = $design['width'] . 'x' . $design['height'];
+    if ($type === 'video') {
+        $design['video'] = savedQuoteCardVideo($value['video'] ?? null);
+        if ($design['video']['size'] !== $dimensions) {
+            throw new InputError('The dimensions do not match the video size.');
+        }
+    } elseif ($type === 'print') {
+        $design['print'] = savedQuoteCardPrint($value['print'] ?? null, $dimensions);
+    } elseif ($design['size'] !== 'custom' && $presetDimensions !== $dimensions) {
         throw new InputError('The image dimensions do not match the size preset.');
     }
     if (array_diff_key($value, $design)) {
         throw new InputError('The design contains unsupported settings.');
     }
     return $design;
+}
+
+function savedQuoteCardSettingNumber(array $data, string $key, int|float $min, int|float $max, bool $whole = false): int|float
+{
+    $value = $data[$key] ?? null;
+    if ((!is_int($value) && ($whole || !is_float($value))) || !is_finite($value) || $value < $min || $value > $max) {
+        throw new InputError("Choose a valid $key.");
+    }
+    return $value;
+}
+
+function savedQuoteCardVideo(mixed $value): array
+{
+    if (!is_array($value) || !array_key_exists('clipId', $value) || !is_bool($value['showAudiograph'] ?? null)
+        || !is_array($value['audioTracks'] ?? null) || !array_is_list($value['audioTracks'])) {
+        throw new InputError('Choose valid video settings.');
+    }
+    $video = [
+        'clipId' => $value['clipId'] === null ? null : savedQuoteCardId($value['clipId']),
+        'showAudiograph' => $value['showAudiograph'],
+        'audioTracks' => [],
+    ];
+    foreach ([
+        'size' => ['1080x1920', '1080x1080', '1920x1080'],
+        'duration' => ['auto', 'custom', '5', '10', '15', '30', '45', '60', '180'],
+        'fit' => ['fit', 'fill'],
+        'loopTransition' => ['cut', 'crossfade', 'background', 'black'],
+        'audiographStyle' => ['tsunami', 'spectrum', 'classic-waveform', 'mirrored', 'vu', 'dots', 'neon',
+            'particle', 'shockwave', 'plasma', 'burst', 'heartbeat'],
+        'audiographLocation' => ['top', 'middle', 'bottom'],
+        'audiographPosition' => ['left', 'center', 'right'],
+    ] as $key => $choices) {
+        $video[$key] = savedQuoteCardChoice($value, $key, $choices);
+    }
+    foreach (['x', 'y', 'volume'] as $key) {
+        $video[$key] = savedQuoteCardSettingNumber($value, $key, 0, 100, true);
+    }
+    if ($video['duration'] === 'custom') {
+        $video['customDuration'] = savedQuoteCardSettingNumber($value, 'customDuration', 1, 9007199254740991, true);
+    }
+    foreach ($value['audioTracks'] as $track) {
+        if (!is_array($track) || array_diff_key($track, array_flip(['id', 'volume', 'startAt']))) {
+            throw new InputError('Choose a valid audio track.');
+        }
+        $video['audioTracks'][] = [
+            'id' => savedQuoteCardId($track['id'] ?? null),
+            'volume' => savedQuoteCardSettingNumber($track, 'volume', 0, 100, true),
+            'startAt' => savedQuoteCardSettingNumber($track, 'startAt', 0, PHP_FLOAT_MAX),
+        ];
+    }
+    if (array_diff_key($value, $video)) {
+        throw new InputError('The video design contains unsupported settings.');
+    }
+    return $video;
+}
+
+function savedQuoteCardPrint(mixed $value, string $dimensions): array
+{
+    if (!is_array($value)) {
+        throw new InputError('Choose valid print settings.');
+    }
+    $sizes = [
+        '4x6' => [4, 6], '5x7' => [5, 7], '210x297mm' => [210 / 25.4, 297 / 25.4],
+        '148x210mm' => [148 / 25.4, 210 / 25.4], '8.5x11' => [8.5, 11], '8.5x14' => [8.5, 14],
+        '8.5x13' => [8.5, 13],
+    ];
+    $print = [
+        'size' => savedQuoteCardChoice($value, 'size', [...array_keys($sizes), 'custom']),
+        'orientation' => savedQuoteCardChoice($value, 'orientation', ['portrait', 'landscape']),
+    ];
+    if ($print['size'] === 'custom') {
+        $print['width'] = savedQuoteCardSettingNumber($value, 'width', 1, 16);
+        $print['height'] = savedQuoteCardSettingNumber($value, 'height', 1, 16);
+        $paper = [$print['width'], $print['height']];
+    } else {
+        $paper = $sizes[$print['size']];
+        if ($print['orientation'] === 'landscape') {
+            $paper = array_reverse($paper);
+        }
+    }
+    if (array_diff_key($value, $print) || $dimensions !== implode('x', array_map(static fn($inches) => round($inches * 300), $paper))) {
+        throw new InputError('The dimensions do not match the paper size.');
+    }
+    return $print;
+}
+
+function savedQuoteCardMediaReferences(array $design): array
+{
+    $references = [];
+    foreach (SAVED_QUOTE_CARD_MEDIA as $key => $kind) {
+        if (isset($design[$key])) {
+            $references[$key] = [$kind, $design[$key]];
+        }
+    }
+    if (isset($design['video']['clipId'])) {
+        $references['videoId'] = ['video', $design['video']['clipId']];
+    }
+    foreach ($design['video']['audioTracks'] ?? [] as $track) {
+        $references['audioTrack:' . $track['id']] = ['music', $track['id']];
+    }
+    return $references;
 }
 
 function savedQuoteCardRows(int $userId, ?string $quoteId, ?string $after): array
@@ -162,16 +279,14 @@ function savedQuoteCardRow(int $userId, string $id, bool $lock = false): array
 
 function savedQuoteCardAssets(int $userId, array $designs): array
 {
-    $ids = ['image' => [], 'font' => []];
+    $ids = ['image' => [], 'font' => [], 'music' => []];
     foreach ($designs as $design) {
-        foreach (SAVED_QUOTE_CARD_MEDIA as $key => $kind) {
-            if ($design[$key] !== null) {
-                $ids[$kind === 'font' ? 'font' : 'image'][$design[$key]] = true;
-            }
+        foreach (savedQuoteCardMediaReferences($design) as [$kind, $id]) {
+            $ids[isset($ids[$kind]) ? $kind : 'image'][$id] = true;
         }
     }
-    $assets = ['background' => [], 'icon' => [], 'font' => [], 'thumbnails' => []];
-    if (!$ids['image'] && !$ids['font']) {
+    $assets = ['background' => [], 'icon' => [], 'font' => [], 'video' => [], 'music' => [], 'thumbnails' => []];
+    if (!$ids['image'] && !$ids['font'] && !$ids['music']) {
         return $assets;
     }
     $disk = customerMediaDisk();
@@ -180,8 +295,11 @@ function savedQuoteCardAssets(int $userId, array $designs): array
             continue;
         }
         $parameters = implode(',', array_fill(0, count($references), '?'));
-        $table = $type === 'font' ? 'customer_fonts' : 'customer_images';
-        $fields = $type === 'font' ? "'font' AS kind" : 'kind, thumbnail_key, thumbnail_size';
+        [$table, $fields] = match ($type) {
+            'font' => ['customer_fonts', "'font' AS kind"],
+            'music' => ['customer_music', "'music' AS kind"],
+            default => ['customer_images', 'kind, thumbnail_key, thumbnail_size'],
+        };
         $rows = query("SELECT id, storage_key, byte_size, $fields FROM $table
             WHERE user_id=? AND id IN ($parameters)", [$userId, ...array_keys($references)])->fetchAll();
         foreach ($rows as $row) {
@@ -211,8 +329,8 @@ function savedQuoteCardObjectAvailable(array $disk, string $key, int $size): boo
 function savedQuoteCardMissingAssets(array $design, array $assets): array
 {
     $missing = [];
-    foreach (SAVED_QUOTE_CARD_MEDIA as $key => $kind) {
-        if ($design[$key] !== null && !isset($assets[$kind][$design[$key]])) {
+    foreach (savedQuoteCardMediaReferences($design) as $key => [$kind, $id]) {
+        if (!isset($assets[$kind][$id])) {
             $missing[] = $key;
         }
     }
@@ -226,6 +344,7 @@ function savedQuoteCardModel(array $row, array $design, array $assets, bool $inc
         ? '/?action=customer-image-file&id=' . $background . '&thumbnail=1' : null;
     $card = [
         'id' => (string) $row['id'], 'quoteId' => (string) $row['quote_id'], 'name' => $row['name'],
+        'cardType' => $design['cardType'] ?? 'image',
         'version' => (int) $row['version'], 'updatedAt' => str_replace(' ', 'T', $row['updated_at']) . 'Z',
         'preview' => ['width' => $design['width'], 'height' => $design['height'], 'backgroundThumbnailUrl' => $thumbnail],
         'unavailableAssets' => savedQuoteCardMissingAssets($design, $assets),
@@ -287,8 +406,10 @@ function savedQuoteCardWrite(int $userId, array $payload, callable $requireQuote
         $previous = $original === null ? [] : json_decode($original['design'], true, flags: JSON_THROW_ON_ERROR);
         $design = $intent === 'duplicate' ? $previous : savedQuoteCardDesign($payload['design'] ?? null);
         $assets = savedQuoteCardAssets($userId, [$design]);
+        $references = savedQuoteCardMediaReferences($design);
+        $previousReferences = savedQuoteCardMediaReferences($previous);
         foreach (savedQuoteCardMissingAssets($design, $assets) as $key) {
-            if (($previous[$key] ?? null) !== $design[$key]) {
+            if (($previousReferences[$key] ?? null) !== $references[$key]) {
                 throw new InputError("A selected asset is unavailable ($key). Choose another asset or clear it.");
             }
         }
