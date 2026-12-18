@@ -56,6 +56,18 @@
 .quote-image-settings label:not(.ui-switch){display:grid;gap:4px}
 .quote-image-settings label:not(.ui-button),
 .quote-image-settings .quote-card-icon-field > span{font-size:.65625rem}
+.quote-image-settings .ui-switch{min-block-size:28px}
+.quote-image-settings :is(.ui-switch,.ui-switch:has(> .ui-switch-input:checked)) > .ui-switch-track-textless{
+  min-inline-size:36px;block-size:20px
+}
+.quote-image-settings .ui-switch > .ui-switch-track-textless::before{
+  inline-size:14px;block-size:14px;inset-block-start:2px;inset-inline-start:2px
+}
+.quote-image-settings .ui-switch:has(> .ui-switch-input:checked) > .ui-switch-track-textless::before{
+  inset-inline-start:calc(100% - 16px)
+}
+.quote-image-settings [data-settings-section=attribution]{gap:4px}
+.quote-image-settings [data-settings-section=attribution] > p{margin:0}
 .quote-image-settings .ui-switch:has(> .ui-switch-input:disabled) > .ui-switch-track{
   background-color:#64748b;border-color:#64748b
 }
@@ -86,7 +98,7 @@
 .quote-image-custom-size input{width:100%;min-width:0}
 .quote-image-custom-size p{grid-column:1/-1;color:var(--ui-danger)}
 .quote-image-settings input[type=range]{width:100%;margin:0;accent-color:var(--accent)}
-.quote-image-reserve-controls:not([hidden]){display:grid;gap:8px}
+.quote-image-reserve-controls:not([hidden]){display:grid;gap:4px}
 .quote-card-range-with-value{position:relative;display:grid;min-width:0;padding-block-start:10px}
 .quote-card-range-with-value > span{
   position:absolute;inset-block-start:0;inset-inline-end:0;
