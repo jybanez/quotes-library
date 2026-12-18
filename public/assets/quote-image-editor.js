@@ -284,13 +284,16 @@ function editorContent(createIcon, socialSizes) {
                 </div>
                 ${imagePickerFields('Upload')}
                 <label class="quote-card-field-row quote-card-compact-field" data-logo-size>
-                    <span>Logo size <span data-logo-percent aria-hidden="true">100%</span></span>
-                    <input name="logoScale" type="range" min="50" max="1000" step="1" value="100">
+                    <span>Logo size</span>
+                    <span class="quote-card-logo-slider">
+                        <span data-logo-percent aria-hidden="true">100%</span>
+                        <input name="logoScale" type="range" min="50" max="1000" step="1" value="100">
+                    </span>
                 </label>
                 <label class="quote-card-field-row quote-card-compact-field">Brand
                     <input class="ui-input" type="text" name="brand" maxlength="120">
                 </label>
-                <label>Branding position
+                <label class="quote-card-field-row quote-card-compact-field">Position
                     <select name="brandPosition" class="ui-input">
                         <option value="top-left">Top left</option>
                         <option value="top-center">Top center</option>
