@@ -165,6 +165,22 @@ function webPinnedPortraitCreditApproval(array $profile): ?array
         ];
     }
 
+    if ((int) ($profile['author_id'] ?? 0) === 1491) {
+        return [
+            'credit' => 'Photo by Kevin Payravi, via Wikimedia Commons, CC BY-SA 4.0. Cropped, resized and converted to WebP.',
+            'editorial_renditions' => [
+                'portrait' => ['sha256' => 'bb267bb2df9cf5806f71ab851348040e9e3fbbee59fbd35240f10d67edceac84', 'size' => 40350],
+                'thumbnail' => ['sha256' => 'ec9c2f76072c4ecd55025de7a4b336a9454543575e7301e5a807800f8c85b43f', 'size' => 6730],
+            ],
+            'links' => [
+                ['role' => 'source', 'text' => 'Wikimedia Commons',
+                    'url' => 'https://commons.wikimedia.org/w/index.php?title=File:Jeromi_Mikhael_at_Wikimania_2025.jpg&oldid=1221969303'],
+                ['role' => 'license', 'text' => 'CC BY-SA 4.0',
+                    'url' => 'https://creativecommons.org/licenses/by-sa/4.0/'],
+            ],
+        ];
+    }
+
     if ((int) ($profile['author_id'] ?? 0) === 1512) {
         return [
             'credit' => 'Photo by Mark Knopp / NASA Langley Research Center. Cropped, resized and converted to WebP.',

@@ -363,6 +363,58 @@ foreach ([
         'Jay must retain the trusted requirement and fail eligibility for ' . $case);
 }
 
+$jeromiCredit = 'Photo by Kevin Payravi, via Wikimedia Commons, CC BY-SA 4.0. Cropped, resized and converted to WebP.';
+$jeromiSource = 'https://commons.wikimedia.org/w/index.php?title=File:Jeromi_Mikhael_at_Wikimania_2025.jpg&oldid=1221969303';
+$jeromiProfile = 'bb267bb2df9cf5806f71ab851348040e9e3fbbee59fbd35240f10d67edceac84';
+$jeromiSquare = 'ec9c2f76072c4ecd55025de7a4b336a9454543575e7301e5a807800f8c85b43f';
+$jeromiApproved = [$ilhamSpans[0] + ['url' => $jeromiSource], $ilhamSpans[1] + ['url' => $ilhamLicense]];
+$jeromi = [
+    'author_id' => 1491,
+    'portrait_version' => $jeromiProfile,
+    'portrait_profile_sha256' => $jeromiProfile,
+    'portrait_thumbnail_sha256' => $jeromiSquare,
+    'promotion_excluded_portrait_sha256' => $jeromiProfile,
+    'suppress_social_portrait' => true,
+    'portrait_credit' => $jeromiCredit,
+    'portrait_source_url' => $jeromiSource,
+    'portrait_license_url' => $ilhamLicense,
+    'portrait_license_label' => 'CC BY-SA 4.0',
+    'portrait_credit_links' => json_encode($ilhamSpans),
+    'portrait_approved_credit_links' => json_encode($jeromiApproved),
+];
+$jeromiLinked = webLinkedPortraitCredit($jeromi);
+assertSources(webPublicPortraitCreditEligible($jeromi) && $jeromiLinked !== null
+    && html_entity_decode(strip_tags($jeromiLinked), ENT_QUOTES, 'UTF-8') === $jeromiCredit
+    && str_contains($jeromiLinked, 'Photo by Kevin Payravi, via <a'),
+    'Jeromi must have the full approved inline credit and plain photographer text.');
+preg_match_all('/href="([^"]+)"/', $jeromiLinked, $jeromiDestinations);
+assertSources(array_map('html_entity_decode', $jeromiDestinations[1]) === [$jeromiSource, $ilhamLicense],
+    'Jeromi must link the approved Commons revision, then the exact license.');
+
+$jeromiSubstituted = str_replace('1221969303', '1221969304', $jeromiSource);
+foreach ([
+    'missing profile digest' => ['portrait_version' => null],
+    'changed profile digest' => ['portrait_version' => $jeromiSquare],
+    'missing rendition evidence' => ['portrait_profile_sha256' => null, 'portrait_thumbnail_sha256' => null],
+    'changed square evidence' => ['portrait_thumbnail_sha256' => $jeromiProfile],
+    'missing social suppression' => ['suppress_social_portrait' => null],
+    'missing promotion exclusion' => ['promotion_excluded_portrait_sha256' => null],
+    'changed promotion exclusion' => ['promotion_excluded_portrait_sha256' => $jeromiSquare],
+    'missing credit' => ['portrait_credit' => null],
+    'changed photographer' => ['portrait_credit' => str_replace('Kevin Payravi', 'Another photographer', $jeromiCredit)],
+    'missing edit disclosure' => ['portrait_credit' => 'Photo by Kevin Payravi, via Wikimedia Commons, CC BY-SA 4.0.'],
+    'missing linked evidence' => ['portrait_credit_links' => null, 'portrait_approved_credit_links' => null],
+    'substituted Commons evidence' => ['portrait_source_url' => $jeromiSubstituted,
+        'portrait_approved_credit_links' => json_encode([$ilhamSpans[0] + ['url' => $jeromiSubstituted], $jeromiApproved[1]])],
+    'reordered links' => ['portrait_credit_links' => json_encode(array_reverse($ilhamSpans)),
+        'portrait_approved_credit_links' => json_encode(array_reverse($jeromiApproved))],
+] as $case => $change) {
+    $profile = array_replace($jeromi, $change);
+    assertSources(webPortraitRequiresVerifiedCredit($profile)
+        && !webPublicPortraitCreditEligible($profile) && webLinkedPortraitCredit($profile) === null,
+        'Jeromi must retain the trusted requirement and fail eligibility for ' . $case);
+}
+
 $portraitSummaries = [
     [
         'Official portrait of Bridget Phillipson by Chris McAndrew / UK Parliament. Official 3:2 crop, further site crop and WebP conversion.',
