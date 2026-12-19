@@ -181,6 +181,22 @@ function webPinnedPortraitCreditApproval(array $profile): ?array
         ];
     }
 
+    if ((int) ($profile['author_id'] ?? 0) === 1382) {
+        return [
+            'credit' => 'Photo by Panpanchik, via Wikimedia Commons, CC BY-SA 4.0. Cropped, resized and converted to WebP.',
+            'editorial_renditions' => [
+                'portrait' => ['sha256' => '4a2b1fb4be7dc36fb02a9f26a77c0963c2f4e322a91eb8bbed03258734580fb3', 'size' => 25078],
+                'thumbnail' => ['sha256' => '5934707da29d6e180226bfee6c61aba1af6f414f2fb7e89296f1f0692e1387ac', 'size' => 5854],
+            ],
+            'links' => [
+                ['role' => 'source', 'text' => 'Wikimedia Commons',
+                    'url' => 'https://commons.wikimedia.org/w/index.php?title=File:CEE_Meeting_2026_Participants_006.jpg&oldid=1290246912'],
+                ['role' => 'license', 'text' => 'CC BY-SA 4.0',
+                    'url' => 'https://creativecommons.org/licenses/by-sa/4.0/'],
+            ],
+        ];
+    }
+
     if ((int) ($profile['author_id'] ?? 0) === 1512) {
         return [
             'credit' => 'Photo by Mark Knopp / NASA Langley Research Center. Cropped, resized and converted to WebP.',
