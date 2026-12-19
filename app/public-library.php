@@ -197,6 +197,24 @@ function webPinnedPortraitCreditApproval(array $profile): ?array
         ];
     }
 
+    if ((int) ($profile['author_id'] ?? 0) === 1376) {
+        return [
+            'credit' => 'Portrait of Julie Frion, from ‘First person – Julie Frion,’ Biology Open. © 2023. Published by The Company of Biologists Ltd. CC BY 4.0. Cropped, resized and converted to WebP.',
+            'editorial_renditions' => [
+                'portrait' => ['sha256' => '945db81719c8c1c20c5265374a5f538e9d9a19e3087d315495b59c121bc536e9', 'size' => 36982],
+                'thumbnail' => ['sha256' => '978599950f800961bf5857d0419fc87ef42701a028be305dcbd37a5baaf1f4df', 'size' => 4174],
+            ],
+            'links' => [
+                ['role' => 'creator', 'text' => 'First person – Julie Frion',
+                    'url' => 'https://doi.org/10.1242/bio.060144'],
+                ['role' => 'license', 'text' => 'CC BY 4.0',
+                    'url' => 'https://creativecommons.org/licenses/by/4.0/'],
+                ['role' => 'source', 'text' => 'Original publisher PDF, page 1',
+                    'url' => 'https://pmc-oa-opendata.s3.amazonaws.com/PMC10537953.1/PMC10537953.1.pdf#page=1', 'supporting' => true],
+            ],
+        ];
+    }
+
     if ((int) ($profile['author_id'] ?? 0) === 1512) {
         return [
             'credit' => 'Photo by Mark Knopp / NASA Langley Research Center. Cropped, resized and converted to WebP.',
