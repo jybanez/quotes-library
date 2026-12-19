@@ -415,6 +415,58 @@ foreach ([
         'Jeromi must retain the trusted requirement and fail eligibility for ' . $case);
 }
 
+$janobCredit = 'Photo by Panpanchik, via Wikimedia Commons, CC BY-SA 4.0. Cropped, resized and converted to WebP.';
+$janobSource = 'https://commons.wikimedia.org/w/index.php?title=File:CEE_Meeting_2026_Participants_006.jpg&oldid=1290246912';
+$janobProfile = '4a2b1fb4be7dc36fb02a9f26a77c0963c2f4e322a91eb8bbed03258734580fb3';
+$janobSquare = '5934707da29d6e180226bfee6c61aba1af6f414f2fb7e89296f1f0692e1387ac';
+$janobApproved = [$ilhamSpans[0] + ['url' => $janobSource], $ilhamSpans[1] + ['url' => $ilhamLicense]];
+$janob = [
+    'author_id' => 1382,
+    'portrait_version' => $janobProfile,
+    'portrait_profile_sha256' => $janobProfile,
+    'portrait_thumbnail_sha256' => $janobSquare,
+    'promotion_excluded_portrait_sha256' => $janobProfile,
+    'suppress_social_portrait' => true,
+    'portrait_credit' => $janobCredit,
+    'portrait_source_url' => $janobSource,
+    'portrait_license_url' => $ilhamLicense,
+    'portrait_license_label' => 'CC BY-SA 4.0',
+    'portrait_credit_links' => json_encode($ilhamSpans),
+    'portrait_approved_credit_links' => json_encode($janobApproved),
+];
+$janobLinked = webLinkedPortraitCredit($janob);
+assertSources(webPublicPortraitCreditEligible($janob) && $janobLinked !== null
+    && html_entity_decode(strip_tags($janobLinked), ENT_QUOTES, 'UTF-8') === $janobCredit
+    && str_contains($janobLinked, 'Photo by Panpanchik, via <a'),
+    'Janob must have the full approved inline credit and plain photographer text.');
+preg_match_all('/href="([^"]+)"/', $janobLinked, $janobDestinations);
+assertSources(array_map('html_entity_decode', $janobDestinations[1]) === [$janobSource, $ilhamLicense],
+    'Janob must link the approved Commons revision, then the exact license.');
+
+$janobSubstituted = str_replace('1290246912', '1290246913', $janobSource);
+foreach ([
+    'missing profile digest' => ['portrait_version' => null],
+    'changed profile digest' => ['portrait_version' => $janobSquare],
+    'missing rendition evidence' => ['portrait_profile_sha256' => null, 'portrait_thumbnail_sha256' => null],
+    'changed square evidence' => ['portrait_thumbnail_sha256' => $janobProfile],
+    'missing social suppression' => ['suppress_social_portrait' => null],
+    'missing promotion exclusion' => ['promotion_excluded_portrait_sha256' => null],
+    'changed promotion exclusion' => ['promotion_excluded_portrait_sha256' => $janobSquare],
+    'missing credit' => ['portrait_credit' => null],
+    'changed photographer' => ['portrait_credit' => str_replace('Panpanchik', 'Another photographer', $janobCredit)],
+    'missing edit disclosure' => ['portrait_credit' => 'Photo by Panpanchik, via Wikimedia Commons, CC BY-SA 4.0.'],
+    'missing linked evidence' => ['portrait_credit_links' => null, 'portrait_approved_credit_links' => null],
+    'substituted Commons evidence' => ['portrait_source_url' => $janobSubstituted,
+        'portrait_approved_credit_links' => json_encode([$ilhamSpans[0] + ['url' => $janobSubstituted], $janobApproved[1]])],
+    'reordered links' => ['portrait_credit_links' => json_encode(array_reverse($ilhamSpans)),
+        'portrait_approved_credit_links' => json_encode(array_reverse($janobApproved))],
+] as $case => $change) {
+    $profile = array_replace($janob, $change);
+    assertSources(webPortraitRequiresVerifiedCredit($profile)
+        && !webPublicPortraitCreditEligible($profile) && webLinkedPortraitCredit($profile) === null,
+        'Janob must retain the trusted requirement and fail eligibility for ' . $case);
+}
+
 $portraitSummaries = [
     [
         'Official portrait of Bridget Phillipson by Chris McAndrew / UK Parliament. Official 3:2 crop, further site crop and WebP conversion.',
