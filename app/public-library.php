@@ -215,6 +215,24 @@ function webPinnedPortraitCreditApproval(array $profile): ?array
         ];
     }
 
+    if ((int) ($profile['author_id'] ?? 0) === 1427) {
+        return [
+            'credit' => 'Portrait of Karishma S. Kaushik, from the B-AMP team page, Kaushik Lab. CC BY 3.0 Unported. Cropped, resized and converted to WebP.',
+            'editorial_renditions' => [
+                'portrait' => ['sha256' => 'a73ce6fc19b4697bad3e9006e779866ad17bc576800562304a54e3ac5e7d4ce4', 'size' => 34046],
+                'thumbnail' => ['sha256' => '6574360be3178e722902c107217993889637336ae6beed68f11bdcb0468cb944', 'size' => 4698],
+            ],
+            'links' => [
+                ['role' => 'creator', 'text' => 'B-AMP team page',
+                    'url' => 'https://b-amp.karishmakaushiklab.com/'],
+                ['role' => 'license', 'text' => 'CC BY 3.0 Unported',
+                    'url' => 'https://creativecommons.org/licenses/by/3.0/'],
+                ['role' => 'source', 'text' => 'Original B-AMP JPEG',
+                    'url' => 'https://b-amp.karishmakaushiklab.com/static/portraits/karishma_maam.jpg', 'supporting' => true],
+            ],
+        ];
+    }
+
     if ((int) ($profile['author_id'] ?? 0) === 1512) {
         return [
             'credit' => 'Photo by Mark Knopp / NASA Langley Research Center. Cropped, resized and converted to WebP.',
