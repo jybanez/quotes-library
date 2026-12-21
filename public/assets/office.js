@@ -101,8 +101,18 @@ async function start() {
         if (collections && !find('[data-collection-create-upgrade]')) await mountCustomerCollections(collections, uiLoader, showError);
         const savedCards = find('[data-saved-quote-cards]');
         if (savedCards) {
-            const { mountSavedQuoteCards } = await import('./saved-quote-cards.js?v=quote-card-menubar');
+            const { mountSavedQuoteCards } = await import('./saved-quote-cards.js?v=personal-quotes');
             mountSavedQuoteCards(savedCards, uiLoader);
+        }
+        const personalQuotes = find('[data-personal-quotes]');
+        if (personalQuotes) {
+            const [{ mountPersonalQuotes }, createModal] = await Promise.all([
+                import('./personal-quotes.js?v=1'), uiLoader.get('ui.action.modal'),
+            ]);
+            mountPersonalQuotes(personalQuotes, createModal, async (trigger, personalQuoteId) => {
+                const { openQuoteImageEditor } = await import('./quote-image-editor.js?v=personal-quotes');
+                await openQuoteImageEditor(trigger, { personalQuoteId });
+            });
         }
         const notifications = find('[data-notification-timeline]');
         if (notifications) await mountNotificationTimeline(notifications, uiLoader);
@@ -198,6 +208,11 @@ async function start() {
         }
     });
     newCandidate.disabled = false;
+    const personalReview = find('[data-personal-quote-review]');
+    if (personalReview) {
+        const { mountPersonalQuoteReview } = await import('./personal-quote-review.js?v=1');
+        mountPersonalQuoteReview(personalReview, request, context.refreshQueue);
+    }
 
     createUploader(importPanel.querySelector('#catalog-uploader'), {
         accept: '.md', multiple: false, maxFiles: 1, useChunkUpload: false,

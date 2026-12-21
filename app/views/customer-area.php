@@ -32,6 +32,18 @@ $unread = (int) $customerCounts['unread'];
             <?php require __DIR__ . '/customer-billing.php'; ?>
         <?php elseif ($customerSection === 'collections'): ?>
             <?php require __DIR__ . '/customer-collections.php'; ?>
+        <?php elseif ($customerSection === 'personal-quotes'): ?>
+            <section data-personal-quotes aria-label="Personal Quotes">
+                <p class="customer-byline">Your quotes are private. Submit a copy for review if you want the Wizaya Quotes team to consider publishing it.</p>
+                <form class="saved-card-actions" data-personal-quote-search role="search">
+                    <input class="ui-input" name="q" type="search" maxlength="160" aria-label="Search personal quotes">
+                    <button type="submit" class="ui-button">Search</button>
+                    <button type="button" class="ui-button ui-button-primary" data-personal-quote-add>Add personal quote</button>
+                </form>
+                <p role="status" data-personal-quote-status></p>
+                <div class="saved-card-list" data-personal-quote-list></div>
+                <button type="button" class="ui-button" data-personal-quote-more hidden>Load more</button>
+            </section>
         <?php elseif ($customerSection === 'quote-cards'): ?>
             <section data-saved-quote-cards aria-label="Saved Quote Cards">
                 <p class="customer-byline">Your saved designs are private.</p>

@@ -73,17 +73,20 @@ function createCandidate(array $data): int
     $author = input($data, 'research_author_label', 255);
     $category = input($data, 'category', 24, true);
     $language = input($data, 'language', 12, true);
+    return transaction(static fn(): int => insertQuoteCandidate($text, $author, $category, $language));
+}
+
+function insertQuoteCandidate(string $text, string $author, string $category, string $language): int
+{
     if (!validQuoteLanguage($language)) {
         throw new InputError('Enter a language tag such as en.');
     }
-    return transaction(function () use ($text, $author, $category, $language): int {
-        requireCategory($category);
-        query('INSERT INTO quotes (exact_text, language, research_author_label, created_by) VALUES (?, ?, ?, ?)',
-            [$text, $language, $author ?: null, userId()]);
-        $id = (int) db()->lastInsertId();
-        query('INSERT INTO quote_categories (quote_id, category_id) VALUES (?, ?)', [$id, $category]);
-        return $id;
-    });
+    requireCategory($category);
+    query('INSERT INTO quotes (exact_text, language, research_author_label, created_by) VALUES (?, ?, ?, ?)',
+        [$text, $language, $author ?: null, userId()]);
+    $id = (int) db()->lastInsertId();
+    query('INSERT INTO quote_categories (quote_id, category_id) VALUES (?, ?)', [$id, $category]);
+    return $id;
 }
 
 function linkedRecord(array $data, string $field): ?array

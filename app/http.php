@@ -181,7 +181,8 @@ function dispatch(string $action, ?array $user): never
     $method = $_SERVER['REQUEST_METHOD'];
     $readActions = ['queue', 'candidate', 'references', 'batches', 'batch', 'publishing-options', 'publisher-preview',
         'catalog-list', 'catalog-artifact', 'catalog-feed', 'key-list', 'website-list', 'account-avatar', 'reflection-reports', 'collection-comment-reports',
-        'quote-collection-list', 'customer-collection-bookmarks', 'quote-image-editor', 'customer-quote-cards', 'customer-image-list', 'customer-image-file',
+        'quote-collection-list', 'customer-collection-bookmarks', 'quote-image-editor', 'customer-quote-cards',
+        'customer-personal-quotes', 'personal-quote-review', 'customer-image-list', 'customer-image-file',
         'customer-music-list', 'customer-music-file', 'customer-media-storage', 'customer-media-files', 'account-public-profile',
         'customer-font-file', 'customer-font-google-catalog', 'customer-font-google-preview', 'account-public-handle-check'];
     $writeActions = ['login', 'register', 'logout', 'account-update', 'password-change', 'import-preview', 'import-commit', 'create', 'review', 'editorial', 'territory-rights',
@@ -192,7 +193,8 @@ function dispatch(string $action, ?array $user): never
     if (!in_array($action, [...$readActions, ...$writeActions], true)) {
         throw new InputError('Unknown action.', 404);
     }
-    $readWrite = in_array($action, ['account-public-profile', 'customer-collection-bookmarks', 'customer-quote-cards'], true);
+    $readWrite = in_array($action, ['account-public-profile', 'customer-collection-bookmarks', 'customer-quote-cards',
+        'customer-personal-quotes', 'personal-quote-review'], true);
     $read = in_array($action, $readActions, true) && (!$readWrite || $method === 'GET');
     $allowedMethods = match (true) {
         $readWrite => ['GET', 'POST'],
@@ -298,20 +300,42 @@ function dispatch(string $action, ?array $user): never
         customerCollectionBookmarksRequest($user, $method);
     }
     if ($action === 'customer-quote-cards') {
+        require_once __DIR__ . '/customer-personal-quotes.php';
         require_once __DIR__ . '/customer-quote-cards.php';
         customerQuoteCardsRequest($user, $method);
+    }
+    if ($action === 'customer-personal-quotes' || $action === 'personal-quote-review') {
+        header('Cache-Control: private, no-store');
+        require_once __DIR__ . '/customer-personal-quotes.php';
+        if ($action === 'personal-quote-review') {
+            personalQuoteReviewRequest($user, $method);
+        }
+        customerPersonalQuotesRequest($user, $method);
     }
     if ($action === 'quote-image-editor') {
         if ($user['role'] !== 'customer' || !customerHasCapability((int) $user['id'], 'quote-images')) {
             throw new InputError('Downloading quote images requires the Pro plan.', 403);
         }
-        $id = positiveId($_GET['quote_id'] ?? null);
-        $editor = transaction(static fn(): array => webQuoteImageEditor(customerActivityScope(), $id));
+        require_once __DIR__ . '/customer-quote-cards.php';
+        require_once __DIR__ . '/customer-personal-quotes.php';
+        $customerId = (int) $user['id'];
+        header('Cache-Control: private, no-store');
+        if (isset($_GET['card_id'])) {
+            $row = savedQuoteCardRow($customerId, savedQuoteCardId($_GET['card_id']));
+            $snapshot = savedCardPersonalQuote($row);
+            $editor = $snapshot !== null
+                ? personalQuoteEditor($snapshot) + ['snapshotCardId' => (string) $row['id']]
+                : transaction(static fn(): array => webQuoteImageEditor(customerActivityScope(), (int) $row['quote_id']));
+        } elseif (isset($_GET['personal_quote_id'])) {
+            $editor = personalQuoteEditor(personalQuoteSnapshot(personalQuoteRow($customerId, positiveId($_GET['personal_quote_id']))));
+        } else {
+            $id = positiveId($_GET['quote_id'] ?? null);
+            $editor = transaction(static fn(): array => webQuoteImageEditor(customerActivityScope(), $id));
+        }
         require_once __DIR__ . '/drive-music-import.php';
         require_once __DIR__ . '/customer-fonts.php';
         $editor['driveImageImport'] = driveMusicImportConfigForUser($user) !== null;
-        $editor['fonts'] = customerFonts((int) $user['id']);
-        require_once __DIR__ . '/customer-quote-cards.php';
+        $editor['fonts'] = customerFonts($customerId);
         $editor['socialSizes'] = QUOTE_CARD_SOCIAL_SIZES;
         reply($editor);
     }

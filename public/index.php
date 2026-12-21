@@ -111,7 +111,7 @@ try {
     } elseif ($user && $user['role'] === 'customer') {
         $customerId = (int) $user['id'];
         $customerSection = input($_GET, 'section', 24) ?: 'dashboard';
-        if (!in_array($customerSection, ['dashboard', 'reacted', 'reflections', 'notifications', 'collections', 'quote-cards', 'api-keys', 'media-storage', 'billing'], true)) {
+        if (!in_array($customerSection, ['dashboard', 'reacted', 'reflections', 'notifications', 'collections', 'personal-quotes', 'quote-cards', 'api-keys', 'media-storage', 'billing'], true)) {
             throw new InputError('Customer page not found.', 404);
         }
         $customerMenu = customerAreaMenu($customerId);
@@ -255,7 +255,7 @@ function e(string $value): string
         <script type="module" src="/assets/collection-slideshow.js?v=0.21.349-navbar"></script>
     <?php endif ?>
     <?php if ($customerSection === 'media-storage'): ?><link rel="stylesheet" href="/assets/sandbox-upgrade.css?v=1"><?php endif ?>
-    <script type="module" src="/assets/office.js?v=quote-card-menubar"></script>
+    <script type="module" src="/assets/office.js?v=personal-quotes"></script>
     <script type="module" src="/assets/complimentary-claim.js?v=1-helper347"></script>
 </head>
 <body data-access="<?= !$user ? 'guest' : e($user['role']) ?>"
@@ -390,6 +390,22 @@ function e(string $value): string
             <button type="button" id="new-candidate" class="primary" disabled>New candidate</button>
         </section>
         <div id="workspace-tabs"></div>
+        <section class="panel" aria-labelledby="personal-quote-review-heading" data-personal-quote-review>
+            <h2 id="personal-quote-review-heading">Personal quote submissions</h2>
+            <button type="button" class="ui-button" data-review-refresh>Refresh submissions</button>
+            <p role="status" data-review-status></p>
+            <div data-review-list></div>
+            <button type="button" class="ui-button" data-review-more hidden>Load more</button>
+            <template data-review-fields>
+                <label>Category<select name="category" class="ui-input">
+                    <option value="">Choose a category</option>
+                    <?php foreach ($categories as $category): ?>
+                        <option value="<?= e($category['id']) ?>"><?= e($category['label']) ?></option>
+                    <?php endforeach ?>
+                </select></label>
+                <label>Language tag<input name="language" class="ui-input" maxlength="12" value="en"></label>
+            </template>
+        </section>
         <section class="panel" aria-labelledby="reflection-reports-heading" data-reflection-reports>
             <h2 id="reflection-reports-heading">Reflection reports</h2>
             <button type="button" class="primary" data-refresh-reports>Refresh reports</button>

@@ -52,11 +52,11 @@ export async function openLibrarySearch(trigger, loader) {
     }
 }
 
-export function openQuoteSearch(trigger, createModal, { select, signal }) {
-    showSearch(trigger, createModal, { select, signal });
+export function openQuoteSearch(trigger, createModal, options) {
+    showSearch(trigger, createModal, options);
 }
 
-function showSearch(trigger, createModal, { select, signal } = {}) {
+function showSearch(trigger, createModal, { select, signal, openPersonalQuotes } = {}) {
     const content = element('div', 'library-search-content');
     const form = element('form', 'library-search-form');
     form.setAttribute('role', 'search');
@@ -89,6 +89,16 @@ function showSearch(trigger, createModal, { select, signal } = {}) {
     sentinel.setAttribute('aria-hidden', 'true');
     scroll.append(...(select ? [status, list] : [list, status]), more, sentinel);
     content.append(form, scroll);
+    if (openPersonalQuotes) {
+        const personal = element('button', 'ui-button', 'Personal Quotes');
+        personal.type = 'button';
+        row.after(personal);
+        personal.addEventListener('click', async () => {
+            if (selection || closed) return;
+            await modal.close();
+            if (!signal?.aborted) openPersonalQuotes();
+        });
+    }
 
     let query = '';
     let cursor = '';

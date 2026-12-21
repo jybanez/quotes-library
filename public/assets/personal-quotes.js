@@ -1,0 +1,269 @@
+import { actionDialog } from './saved-quote-card-dialogs.js?v=personal-quotes';
+
+function element(tag, text = '', className = '') {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    node.className = className;
+    return node;
+}
+
+function button(text, primary = false) {
+    const node = element('button', text, primary ? 'ui-button ui-button-primary' : 'ui-button');
+    node.type = 'button';
+    return node;
+}
+
+async function request(params, body, signal) {
+    const headers = { Accept: 'application/json' };
+    if (body) headers['X-CSRF-Token'] = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+    const response = await fetch('/?' + new URLSearchParams({ action: 'customer-personal-quotes', ...params }), {
+        headers, cache: 'no-store', signal,
+        ...(body ? { method: 'POST', body: new URLSearchParams(body) } : {}),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Personal Quotes could not complete this request.');
+    return data;
+}
+
+function field(form, title, name, { value = '', type = 'text', maxLength, required = false, multiline = false } = {}) {
+    const label = element('label', title);
+    const control = element(multiline ? 'textarea' : 'input', '', 'ui-input');
+    if (multiline) control.rows = name === 'text' ? 4 : 2;
+    else control.type = type;
+    control.name = name;
+    control.value = value ?? '';
+    control.required = required;
+    if (maxLength) control.maxLength = maxLength;
+    label.append(control);
+    form.append(label);
+    return control;
+}
+
+function editQuote(createModal, returnTo, quote) {
+    const form = element('form', '', 'personal-quote-form');
+    const text = field(form, 'Quote', 'text', { value: quote?.text, maxLength: 1000, required: true, multiline: true });
+    field(form, 'Attribution (optional)', 'attribution', { value: quote?.attribution, maxLength: 160 });
+    field(form, 'Date (optional)', 'date', { value: quote?.date, type: 'date' });
+    field(form, 'Private notes (optional)', 'notes', { value: quote?.notes, maxLength: 2000, multiline: true });
+    let id;
+    return quoteDialog(createModal, form, {
+        title: quote ? 'Edit personal quote' : 'Add personal quote', returnTo, initialFocus: text, submitLabel: 'Save quote',
+        async submit(values) {
+            ({ id } = await request({}, quote ? { intent: 'update', id: quote.id, version: quote.version, ...values }
+                : { intent: 'create', ...values }));
+        },
+    }).then(saved => saved ? id : null);
+}
+
+function quoteDialog(createModal, form, options) {
+    const feedback = element('p', '', 'form-error');
+    feedback.setAttribute('role', 'alert');
+    form.append(feedback);
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        form.closest('.ui-modal').querySelector('.saved-card-submit').click();
+    });
+    return actionDialog(createModal, {
+        ...options, content: form, feedback,
+        async submit() {
+            for (const input of form.querySelectorAll('textarea, input[type="text"]')) input.value = input.value.trim();
+            if (!form.reportValidity()) return false;
+            await options.submit(Object.fromEntries(new FormData(form)));
+        },
+    });
+}
+
+function manageQuote(createModal, returnTo, quote, submit) {
+    const form = element('form', '', 'personal-quote-form');
+    if (submit) {
+        form.append(element('p', 'The Wizaya Quotes team will receive the wording and the attribution you enter below. Only share information you have permission to publish. Your original quote, date, and private notes stay private.'));
+        form.append(element('blockquote', quote.text));
+        field(form, 'Attribution for publication (optional)', 'attribution', { maxLength: 160 });
+    } else {
+        form.append(element('p', 'Delete this personal quote? Its saved Quote Cards keep their wording. Any pending submissions will be withdrawn.'));
+    }
+    return quoteDialog(createModal, form, {
+        title: submit ? 'Submit personal quote for review' : 'Delete personal quote',
+        returnTo, submitLabel: submit ? 'Submit for review' : 'Delete quote', danger: !submit,
+        submit: values => request({}, { intent: submit ? 'submit' : 'delete', id: quote.id, version: quote.version, ...values }),
+    });
+}
+
+const reviewLabels = { submitted: 'Submitted for review', accepted: 'Accepted into editorial review', declined: 'Declined' };
+
+function quoteList({ list, form, status, more, render, signal }) {
+    let pending;
+    let query = '';
+    let cursor = null;
+    async function load(reset = true) {
+        if (!reset && (pending || !cursor)) return;
+        pending?.abort();
+        if (reset) {
+            query = form.elements.q.value.trim();
+            cursor = null;
+        }
+        const controller = pending = new AbortController();
+        const requestSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
+        list.inert = true;
+        more.disabled = true;
+        status.textContent = 'Loading personal quotes…';
+        try {
+            const page = cursor ? { after: cursor } : {};
+            const result = query
+                ? await request({}, { intent: 'search', q: query, ...page }, requestSignal)
+                : await request(page, null, requestSignal);
+            const { quotes, next } = result;
+            if (requestSignal.aborted) return;
+            if (reset) list.replaceChildren();
+            list.append(...quotes.map(render));
+            cursor = next;
+            more.hidden = !next;
+            status.textContent = list.childElementCount ? '' : query ? 'No personal quotes match your search.' : 'No personal quotes yet.';
+            return true;
+        } catch (error) {
+            if (!requestSignal.aborted) status.textContent = error.message;
+        } finally {
+            if (pending === controller) {
+                pending = undefined;
+                list.inert = false;
+                more.disabled = false;
+            }
+        }
+    }
+    more.addEventListener('click', () => { void load(false); });
+    form.addEventListener('submit', event => { event.preventDefault(); void load(); });
+    return load;
+}
+
+function quoteItem(quote) {
+    const row = element('article', '', 'customer-card');
+    const text = element('p', quote.text);
+    text.dir = 'auto';
+    text.style.whiteSpace = 'pre-wrap';
+    row.append(text);
+    if (quote.attribution) {
+        const credit = element('p', '— ' + quote.attribution, 'customer-byline');
+        credit.dir = 'auto';
+        row.append(credit);
+    }
+    return row;
+}
+
+export function mountPersonalQuotes(root, createModal, openEditor) {
+    const form = root.querySelector('[data-personal-quote-search]');
+    const status = root.querySelector('[data-personal-quote-status]');
+    const add = root.querySelector('[data-personal-quote-add]');
+    const launch = (trigger, run) => {
+        trigger.addEventListener('click', async () => {
+            try { await run(); } catch (error) { status.textContent = error.message; }
+        });
+    };
+    async function refresh(confirmation) {
+        if (await load()) status.textContent = confirmation;
+        add.focus({ preventScroll: true });
+    }
+    const list = root.querySelector('[data-personal-quote-list]');
+    const load = quoteList({ list, form, status, more: root.querySelector('[data-personal-quote-more]'),
+        render(quote) {
+            const row = quoteItem(quote);
+            if (quote.date) {
+                const date = element('time', quote.date, 'customer-byline');
+                date.dateTime = quote.date;
+                row.append(date);
+            }
+            if (quote.notes) row.append(element('p', quote.notes, 'customer-byline'));
+            if (quote.reviewStatus) row.append(element('p', reviewLabels[quote.reviewStatus]
+                + (quote.reviewVersion === quote.version ? '' : ' · earlier version'), 'customer-byline'));
+            const actions = element('div', '', 'saved-card-actions');
+            const use = button('Create Quote Card', true);
+            const edit = button('Edit');
+            const remove = button('Delete');
+            actions.append(use, edit, remove);
+            launch(use, () => openEditor(use, quote.id));
+            launch(edit, async () => { if (await editQuote(createModal, edit, quote)) await refresh('Quote saved.'); });
+            launch(remove, async () => { if (await manageQuote(createModal, remove, quote, false)) await refresh('Quote deleted.'); });
+            if (quote.reviewVersion !== quote.version) {
+                const submit = button('Submit for review');
+                actions.append(submit);
+                launch(submit, async () => { if (await manageQuote(createModal, submit, quote, true)) await refresh('Quote submitted for review.'); });
+            }
+            row.append(actions);
+            return row;
+        },
+    });
+    launch(add, async () => {
+        if (await editQuote(createModal, add)) {
+            form.reset();
+            await refresh('Quote saved.');
+        }
+    });
+    void load();
+}
+
+export function openPersonalQuotePicker(trigger, createModal, { select, signal }) {
+    const content = element('div', '', 'library-search-content');
+    const form = element('form', '', 'library-search-form');
+    const search = field(form, 'Search personal quotes', 'q', { type: 'search', maxLength: 160 });
+    const controls = element('div', '', 'saved-card-actions');
+    const submit = button('Search');
+    submit.type = 'submit';
+    const add = button('Add personal quote', true);
+    controls.append(submit, add);
+    form.append(controls);
+    const list = element('div', '', 'personal-quote-picker-results');
+    const status = element('p');
+    status.setAttribute('role', 'status');
+    const more = button('Load more');
+    more.hidden = true;
+    content.append(form, status, list, more);
+    const lifetime = new AbortController();
+    const pickerSignal = AbortSignal.any([signal, lifetime.signal]);
+    const onAbort = () => { void modal.close(); };
+    const modal = createModal({
+        title: 'Personal Quotes', content, initialFocus: search, workspaceBridge: false,
+        onClose() {
+            lifetime.abort();
+            signal.removeEventListener('abort', onAbort);
+            modal.destroy();
+            if (!signal.aborted && trigger.isConnected) trigger.focus({ preventScroll: true });
+        },
+    });
+    let selecting = false;
+    async function choose(id) {
+        if (selecting || pickerSignal.aborted) return;
+        selecting = true;
+        modal.setBusy(true, { message: 'Loading quote…' });
+        try {
+            await select(id, pickerSignal);
+            if (pickerSignal.aborted) return;
+            modal.setBusy(false);
+            await modal.close();
+        } catch (error) {
+            if (!pickerSignal.aborted) status.textContent = error.message;
+        } finally {
+            if (!pickerSignal.aborted) modal.setBusy(false);
+            selecting = false;
+        }
+    }
+    const load = quoteList({ list, form, status, more, signal: pickerSignal,
+        render(quote) {
+            const row = quoteItem(quote);
+            const use = button('Use this quote', true);
+            use.addEventListener('click', () => { void choose(quote.id); });
+            row.append(use);
+            return row;
+        },
+    });
+    add.addEventListener('click', async () => {
+        try {
+            const id = await editQuote(createModal, add);
+            if (id) await choose(id);
+        } catch (error) { status.textContent = error.message; }
+    });
+    if (signal.aborted || !modal.open()) {
+        modal.destroy();
+        throw new Error('Personal Quotes could not open.');
+    }
+    signal.addEventListener('abort', onAbort, { once: true });
+    void load();
+}

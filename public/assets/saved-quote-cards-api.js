@@ -25,6 +25,8 @@ export const savedQuoteCards = {
     get: (id, signal) => request('customer-quote-cards', { id }, { signal }).then(({ card }) => card),
     write: (body, signal) => request('customer-quote-cards', {}, { body, signal }),
     quote: (quoteId, signal) => request('quote-image-editor', { quote_id: quoteId }, { signal }),
+    personalQuote: (id, signal) => request('quote-image-editor', { personal_quote_id: id }, { signal }),
+    cardQuote: (id, signal) => request('quote-image-editor', { card_id: id }, { signal }),
 };
 
 const labels = {

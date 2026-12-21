@@ -1,6 +1,6 @@
-import { openQuoteImageEditor } from './quote-image-editor.js?v=quote-card-menubar';
+import { openQuoteImageEditor } from './quote-image-editor.js?v=personal-quotes';
 import { downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=card-types';
-import { cardNameLimit, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=file-share-menu';
+import { cardNameLimit, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=personal-quotes';
 import { cardNameDialog, deleteCardDialog } from './saved-quote-card-dialogs.js?v=1-helper347';
 
 function element(tag, text = '', className = '') {
@@ -11,7 +11,7 @@ function element(tag, text = '', className = '') {
 }
 
 async function renderSavedCard(card) {
-    const quote = await savedQuoteCards.quote(card.quoteId);
+    const quote = card.quoteId === null ? await savedQuoteCards.cardQuote(card.id) : await savedQuoteCards.quote(card.quoteId);
     const { design, unavailableAssets = [] } = card;
     const { background, icon, missing } = await resolveCardImages(quote, design, unavailableAssets);
     for (const field of unavailableAssets) missing.add(field);
@@ -161,7 +161,7 @@ export function mountSavedQuoteCards(root, loader) {
             try {
                 showMissing([...missing]);
                 if (missing.size) throw new Error('Replace the missing assets before downloading this design.');
-                downloadQuoteCard(await quoteCardPng(canvas, card.quoteId));
+                downloadQuoteCard(await quoteCardPng(canvas, card.quoteId ?? 'personal-' + card.id));
             } finally {
                 canvas.width = canvas.height = 1;
             }
