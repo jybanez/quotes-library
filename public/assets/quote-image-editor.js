@@ -1483,30 +1483,49 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     function sharePreparedFile(file, format, returnTo) {
         const data = { files: [file] };
         const supported = navigator.canShare(data);
-        const content = document.createElement('p');
-        content.setAttribute('role', 'status');
-        content.textContent = supported ? 'Your ' + format + ' is ready. Choose Share to open the device share sheet.'
+        const content = document.createElement('div');
+        content.className = 'quote-card-share-details';
+        const status = document.createElement('p');
+        status.setAttribute('role', 'status');
+        const message = 'Your ' + format + ' is ready. Choose Share to open the device share sheet.';
+        status.textContent = supported ? message
             : 'This device can’t share this ' + format + '. You can download it and attach it in the destination app.';
-        const actions = [
-            { id: 'close', label: 'Close' },
-            { id: 'download', label: 'Download ' + format, closeOnClick: false,
-                onClick: () => downloadQuoteCard(file, card?.name) },
-        ];
-        if (supported) actions.push({
-            id: 'share', label: 'Share', variant: 'primary',
-            async onClick() {
-                try {
-                    await navigator.share(data);
-                    return true;
-                } catch (error) {
-                    if (error.name !== 'AbortError') content.textContent = 'Could not share the file. Try again or download it.';
-                    return false;
-                }
-            },
-        });
+        content.append(status);
+        const share = document.createElement('button');
+        share.type = 'button';
+        share.className = 'ui-button ui-button-primary';
+        share.textContent = 'Share';
+        if (supported) content.append(share);
         const modal = createModal({
-            title: 'Share ' + format + ' via device', content, size: 'sm', workspaceBridge: false, actions,
+            title: 'Share ' + format + ' via device', content, size: 'sm', workspaceBridge: false,
+            initialFocus: supported ? share : undefined,
+            actions: [
+                { id: 'close', label: 'Close' },
+                { id: 'download', label: 'Download ' + format, closeOnClick: false,
+                    onClick: () => downloadQuoteCard(file, card?.name) },
+            ],
             onClose() { modal.destroy(); returnTo?.focus({ preventScroll: true }); },
+        });
+        share.addEventListener('click', async () => {
+            try {
+                // Open the native sheet directly from a fresh tap, without a modal action wrapper.
+                const pending = navigator.share(data);
+                share.disabled = true;
+                status.textContent = 'Opening the device share sheet…';
+                await pending;
+                await modal.close();
+            } catch (error) {
+                if (!content.isConnected) return;
+                if (error.name === 'AbortError') {
+                    status.textContent = 'Sharing was canceled or no app accepted this file. You can retry or download it.';
+                } else if (error.name === 'NotAllowedError' && file.size > 50 * 1024 * 1024) {
+                    status.textContent = 'The browser blocked sharing this file. Chrome limits device sharing to 50 MiB. Download it or export a smaller card.';
+                } else {
+                    status.textContent = 'The browser couldn’t share the file (' + error.name + '). Try again or download it.';
+                }
+            } finally {
+                if (share.isConnected) share.disabled = false;
+            }
         });
         if (!modal.open()) {
             modal.destroy();
@@ -1582,12 +1601,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                     return;
                 }
                 showStatus();
-                if (format === 'PNG' && pngFile && navigator.canShare({ files: [pngFile] })) {
-                    await navigator.share({ files: [pngFile] });
-                    return;
-                }
                 const file = await prepareExport();
-                // A fresh click opens the share sheet after asynchronous rendering.
                 if (file && !disposed) sharePreparedFile(file, format, returnTo);
             } catch (error) {
                 if (!disposed && error.name !== 'AbortError') showStatus(error.message);
