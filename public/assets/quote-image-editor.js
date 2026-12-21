@@ -1490,7 +1490,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
 
     function sharePreparedFile(file, format, returnTo) {
         let selectedFile = file;
-        const controller = new AbortController();
+        let compression;
         const chromium = /(?:Chrome|Chromium)\//.test(navigator.userAgent);
         const content = document.createElement('div');
         content.className = 'quote-card-share-details';
@@ -1524,32 +1524,48 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                 { id: 'share', label: 'Share', variant: 'primary', closeOnClick: false,
                     className: 'quote-card-device-handoff quote-card-device-primary' },
             ],
-            onClose() { controller.abort(); modal.destroy(); returnTo?.focus({ preventScroll: true }); },
+            cancelBusy() {
+                compression?.abort();
+                return false; // Keep the modal busy until the encoder has stopped.
+            },
+            onClose() { compression?.abort(); modal.destroy(); returnTo?.focus({ preventScroll: true }); },
         });
         const share = modal.refs.footer.querySelector('.quote-card-device-handoff');
         const compress = modal.refs.footer.querySelector('.quote-card-device-compress');
         updateFile();
         compress.addEventListener('click', async () => {
-            compress.disabled = share.disabled = true;
-            status.textContent = 'Compressing the video to under 50 MB…';
+            if (compression || modal.isBusy()) return;
+            compression = new AbortController();
+            const { signal } = compression;
+            modal.setBusy(true, { message: 'Preparing video compression…' });
+            modal.refs.busyCancelButton.focus({ preventScroll: true });
             try {
                 const { compressQuoteCardForShare } = await import('./quote-card-share-compression.js?v=1');
-                selectedFile = await compressQuoteCardForShare(file, {
-                    signal: controller.signal,
+                signal.throwIfAborted();
+                const compressed = await compressQuoteCardForShare(file, {
+                    signal,
                     onProgress(progress, retry) {
-                        if (controller.signal.aborted) return;
+                        if (signal.aborted) return;
                         const percent = Math.min(100, Math.floor(progress * 20) * 5);
                         const text = (retry ? 'Compressing at a smaller size… ' : 'Compressing video… ') + percent + '%';
-                        if (status.textContent !== text) status.textContent = text;
+                        const message = modal.refs.busyMessage;
+                        // Updating only the message keeps keyboard focus on Cancel.
+                        if (message.textContent !== text) message.textContent = text;
                     },
                 });
-                if (controller.signal.aborted) return;
+                signal.throwIfAborted();
+                selectedFile = compressed;
                 updateFile();
             } catch (error) {
-                if (!controller.signal.aborted) status.textContent = error.message;
+                if (content.isConnected) {
+                    status.textContent = signal.aborted ? 'Compression canceled. The original MP4 is still available.' : error.message;
+                }
             } finally {
-                compress.disabled = share.disabled = false;
-                if (!controller.signal.aborted && selectedFile !== file && !share.hidden) share.focus();
+                compression = undefined;
+                if (content.isConnected) {
+                    modal.setBusy(false);
+                    (share.hidden ? compress : share).focus({ preventScroll: true });
+                }
             }
         });
         share.addEventListener('click', async () => {
