@@ -6,7 +6,7 @@ import { previewQuoteCardPdf, printPixelsPerInch, quoteCardPdf } from './quote-c
 import { clipTime, exportQuoteCard, loadMediaDuration, loopFade, loopOverlap, overlapFrames, prepareQuoteCardPlayback } from './quote-card-video.js?v=compact-preview-player';
 import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=file-share-menu';
 import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper347';
-import { mountQuoteCardMenu } from './quote-card-menu.js?v=device-share';
+import { mountQuoteCardMenu } from './quote-card-menu.js?v=quote-card-menubar';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
@@ -18,6 +18,14 @@ import { audiographStyles } from './quote-card-audiograph.js?v=helper-styles';
 
 let opening = false;
 const shareLabel = 'Share via device';
+const chromeShareByteLimit = 50 * 1024 * 1024;
+const shareSizeFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+
+function shareFileSize(bytes) {
+    if (bytes >= 1_000_000) return shareSizeFormatter.format(bytes / 1_000_000) + ' MB';
+    if (bytes >= 1_000) return shareSizeFormatter.format(bytes / 1_000) + ' KB';
+    return shareSizeFormatter.format(bytes) + ' B';
+}
 const shareUnavailable = 'This browser can’t share files via the device. Use Download As to save the card.';
 const unlockMessage = 'Downloading quote images requires the Pro plan.';
 const minImageDimension = 256;
@@ -1481,36 +1489,74 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     }
 
     function sharePreparedFile(file, format, returnTo) {
-        const data = { files: [file] };
-        const supported = navigator.canShare(data);
+        let selectedFile = file;
+        const controller = new AbortController();
+        const chromium = /(?:Chrome|Chromium)\//.test(navigator.userAgent);
         const content = document.createElement('div');
         content.className = 'quote-card-share-details';
+        const size = document.createElement('p');
         const status = document.createElement('p');
         status.setAttribute('role', 'status');
-        const message = 'Your ' + format + ' is ready. Choose Share to open the device share sheet.';
-        status.textContent = supported ? message
-            : 'This device can’t share this ' + format + '. You can download it and attach it in the destination app.';
-        content.append(status);
-        const share = document.createElement('button');
-        share.type = 'button';
-        share.className = 'ui-button ui-button-primary';
-        share.textContent = 'Share';
-        if (supported) content.append(share);
+        content.append(size, status);
+
+        function updateFile() {
+            const oversized = selectedFile.size > chromeShareByteLimit;
+            const canShare = navigator.canShare({ files: [selectedFile] }) && !(chromium && oversized);
+            const canCompress = format === 'MP4' && oversized;
+            size.textContent = 'File size: ' + shareFileSize(selectedFile.size);
+            status.textContent = oversized && (chromium || canCompress)
+                ? 'This ' + format + ' exceeds Chrome’s 50 MiB sharing limit.'
+                : canShare ? 'Choose Share to open the device share sheet.'
+                    : 'This device can’t share this ' + format + '. You can download it and attach it in the destination app.';
+            share.hidden = !canShare;
+            compress.hidden = !canCompress;
+        }
+
         const modal = createModal({
             title: 'Share ' + format + ' via device', content, size: 'sm', workspaceBridge: false,
-            initialFocus: supported ? share : undefined,
+            className: 'quote-card-device-share', initialFocus: '.quote-card-device-primary:not([hidden])',
             actions: [
                 { id: 'close', label: 'Close' },
                 { id: 'download', label: 'Download ' + format, closeOnClick: false,
-                    onClick: () => downloadQuoteCard(file, card?.name) },
+                    onClick: () => downloadQuoteCard(selectedFile, card?.name) },
+                { id: 'compress', label: 'Compress for sharing', variant: 'primary', closeOnClick: false,
+                    className: 'quote-card-device-compress quote-card-device-primary' },
+                { id: 'share', label: 'Share', variant: 'primary', closeOnClick: false,
+                    className: 'quote-card-device-handoff quote-card-device-primary' },
             ],
-            onClose() { modal.destroy(); returnTo?.focus({ preventScroll: true }); },
+            onClose() { controller.abort(); modal.destroy(); returnTo?.focus({ preventScroll: true }); },
+        });
+        const share = modal.refs.footer.querySelector('.quote-card-device-handoff');
+        const compress = modal.refs.footer.querySelector('.quote-card-device-compress');
+        updateFile();
+        compress.addEventListener('click', async () => {
+            compress.disabled = share.disabled = true;
+            status.textContent = 'Compressing the video to under 50 MB…';
+            try {
+                const { compressQuoteCardForShare } = await import('./quote-card-share-compression.js?v=1');
+                selectedFile = await compressQuoteCardForShare(file, {
+                    signal: controller.signal,
+                    onProgress(progress, retry) {
+                        if (controller.signal.aborted) return;
+                        const percent = Math.min(100, Math.floor(progress * 20) * 5);
+                        const text = (retry ? 'Compressing at a smaller size… ' : 'Compressing video… ') + percent + '%';
+                        if (status.textContent !== text) status.textContent = text;
+                    },
+                });
+                if (controller.signal.aborted) return;
+                updateFile();
+            } catch (error) {
+                if (!controller.signal.aborted) status.textContent = error.message;
+            } finally {
+                compress.disabled = share.disabled = false;
+                if (!controller.signal.aborted && selectedFile !== file && !share.hidden) share.focus();
+            }
         });
         share.addEventListener('click', async () => {
             try {
                 // Open the native sheet directly from a fresh tap, without a modal action wrapper.
-                const pending = navigator.share(data);
-                share.disabled = true;
+                const pending = navigator.share({ files: [selectedFile] });
+                share.disabled = compress.disabled = true;
                 status.textContent = 'Opening the device share sheet…';
                 await pending;
                 await modal.close();
@@ -1518,13 +1564,11 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                 if (!content.isConnected) return;
                 if (error.name === 'AbortError') {
                     status.textContent = 'Sharing was canceled or no app accepted this file. You can retry or download it.';
-                } else if (error.name === 'NotAllowedError' && file.size > 50 * 1024 * 1024) {
-                    status.textContent = 'The browser blocked sharing this file. Chrome limits device sharing to 50 MiB. Download it or export a smaller card.';
                 } else {
                     status.textContent = 'The browser couldn’t share the file (' + error.name + '). Try again or download it.';
                 }
             } finally {
-                if (share.isConnected) share.disabled = false;
+                if (share.isConnected) share.disabled = compress.disabled = false;
             }
         });
         if (!modal.open()) {
