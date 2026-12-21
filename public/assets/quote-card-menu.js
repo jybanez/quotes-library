@@ -144,7 +144,7 @@ export function mountQuoteCardMenu(host, createNavbar, createModal, editor, repl
         { id: 'download', label: 'Download As' },
     ];
     const share = Object.entries(destinations).map(([id, { label }]) => ({ id, label }));
-    share.push({ id: 'device', label: 'Share PNG via device' }, { id: 'copy', label: 'Copy PNG' });
+    share.push({ id: 'device', label: 'Share via device' }, { id: 'copy', label: 'Copy PNG' });
     return createNavbar(host, {}, {
         className: 'quote-card-menubar', ariaLabel: 'Quote Card menu',
         mobileCollapse: false, mobileLayout: 'stack',
