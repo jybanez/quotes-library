@@ -6,7 +6,7 @@ import { previewQuoteCardPdf, printPixelsPerInch, quoteCardPdf } from './quote-c
 import { clipTime, exportQuoteCard, loadMediaDuration, loopFade, loopOverlap, overlapFrames, prepareQuoteCardPlayback } from './quote-card-video.js?v=compact-preview-player';
 import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=file-share-menu';
 import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper347';
-import { mountQuoteCardMenu } from './quote-card-menu.js?v=file-share-menu';
+import { mountQuoteCardMenu } from './quote-card-menu.js?v=device-share';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
@@ -17,8 +17,8 @@ import { accountMusicUrl, loadAccountMusic, uploadAccountTrack } from './fullscr
 import { audiographStyles } from './quote-card-audiograph.js?v=helper-styles';
 
 let opening = false;
-const shareLabel = 'Share PNG';
-const shareUnavailable = 'Sharing PNG files isn’t currently available in this browser.';
+const shareLabel = 'Share via device';
+const shareUnavailable = 'This browser can’t share files via the device. Use Download As to save the card.';
 const unlockMessage = 'Downloading quote images requires the Pro plan.';
 const minImageDimension = 256;
 const maxImageDimension = 4096;
@@ -1442,11 +1442,83 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         return JSON.stringify([String(quote.id), design]);
     }
 
+    const exportFormat = () => ({ image: 'PNG', video: 'MP4', print: 'PDF' })[cardType()];
+
+    async function prepareExport() {
+        if (unavailableForType().length || (!ready && !pendingRender) || downloading || waitingForDuration()) {
+            throw new Error('Check the current settings and media before exporting.');
+        }
+        const type = cardType();
+        downloading = true;
+        form.inert = true;
+        stopVideoPreview();
+        syncPlayer();
+        try {
+            if (type === 'video') setVideoBusy('Preparing video…');
+            while (pendingRender && !disposed) await pendingRender;
+            if (disposed) return null;
+            if (!ready) throw new Error('The card preview could not be prepared.');
+            if (type === 'print') return await quoteCardPdf(canvas, quote.id, ...paper);
+            if (type === 'image') return pngFile ?? await createPng();
+
+            const output = document.createElement('canvas');
+            const draw = drawCurrent;
+            const layers = clip ? {} : undefined;
+            return await exportQuoteCard(output, (media, fade = 0, incoming, mix, audiograph) =>
+                draw(output, media, layers, fade, incoming, mix, audiograph), {
+                ...playbackOptions(),
+                signal: outputLifetime.signal, quoteId: quote.id,
+                onProgress: message => { if (!disposed) setVideoBusy(message); },
+            });
+        } finally {
+            downloading = false;
+            form.inert = false;
+            if (!disposed) {
+                if (type === 'video') setVideoBusy();
+                syncPlayer();
+            }
+        }
+    }
+
+    function sharePreparedFile(file, format, returnTo) {
+        const data = { files: [file] };
+        const supported = navigator.canShare(data);
+        const content = document.createElement('p');
+        content.setAttribute('role', 'status');
+        content.textContent = supported ? 'Your ' + format + ' is ready. Choose Share to open the device share sheet.'
+            : 'This device can’t share this ' + format + '. You can download it and attach it in the destination app.';
+        const actions = [
+            { id: 'close', label: 'Close' },
+            { id: 'download', label: 'Download ' + format, closeOnClick: false,
+                onClick: () => downloadQuoteCard(file, card?.name) },
+        ];
+        if (supported) actions.push({
+            id: 'share', label: 'Share', variant: 'primary',
+            async onClick() {
+                try {
+                    await navigator.share(data);
+                    return true;
+                } catch (error) {
+                    if (error.name !== 'AbortError') content.textContent = 'Could not share the file. Try again or download it.';
+                    return false;
+                }
+            },
+        });
+        const modal = createModal({
+            title: 'Share ' + format + ' via device', content, size: 'sm', workspaceBridge: false, actions,
+            onClose() { modal.destroy(); returnTo?.focus({ preventScroll: true }); },
+        });
+        if (!modal.open()) {
+            modal.destroy();
+            throw new Error('Could not open the device sharing dialog.');
+        }
+    }
+
     return {
         content: shell,
         bindVideoBusy(setBusy) { setVideoBusy = setBusy; },
         quoteId() { return String(quote.id); },
-        format() { return { image: 'PNG', video: 'MP4', print: 'PDF' }[cardType()]; },
+        format: exportFormat,
         busy() { return saving || downloading || sharing || copying; },
         hasChanges() { return !ready || designSnapshot() !== savedSnapshot; },
         async saveDesign({ asNew = false, returnTo } = {}) {
@@ -1482,85 +1554,45 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             }
         },
         async download({ preview = true, returnTo } = {}) {
-            if (unavailableForType().length || (!ready && !pendingRender) || downloading || waitingForDuration()) {
-                if (!disposed) showStatus('Check the current settings and media before downloading.');
-                return false;
-            }
-            const isVideo = cardType() === 'video';
-            downloading = true;
-            form.inert = true;
-            stopVideoPreview();
-            syncPlayer();
+            const format = exportFormat();
             try {
-                if (isVideo) setVideoBusy('Preparing video…');
-                while (pendingRender && !disposed) await pendingRender;
-                if (!ready || disposed) return false;
+                const file = await prepareExport();
+                if (!file || disposed) return false;
                 showStatus();
-                if (cardType() === 'print') {
-                    const pdf = await quoteCardPdf(canvas, quote.id, ...paper);
-                    if (disposed) return false;
-                    if (preview) await previewQuoteCardPdf(createModal, pdf, () => downloadQuoteCard(pdf, card?.name), returnTo);
-                    else downloadQuoteCard(pdf, card?.name);
-                    return !disposed;
+                if (format === 'PDF' && preview) {
+                    await previewQuoteCardPdf(createModal, file, () => downloadQuoteCard(file, card?.name), returnTo);
+                } else {
+                    downloadQuoteCard(file, card?.name);
+                    if (format === 'MP4') showStatus('Video ready.', true);
                 }
-                if (isVideo) {
-                    const output = document.createElement('canvas');
-                    const draw = drawCurrent;
-                    const layers = clip ? {} : undefined;
-                    const file = await exportQuoteCard(output, (media, fade = 0, incoming, mix, audiograph) =>
-                        draw(output, media, layers, fade, incoming, mix, audiograph), {
-                        ...playbackOptions(),
-                        signal: outputLifetime.signal, quoteId: quote.id,
-                        onProgress: message => { if (!disposed) setVideoBusy(message); },
-                    });
-                    if (!disposed) {
-                        downloadQuoteCard(file, card?.name);
-                        showStatus('Video ready.', true);
-                    }
-                    return !disposed;
-                }
-                const file = pngFile ?? await createPng();
-                if (disposed) return false;
-                downloadQuoteCard(file, card?.name);
-                return true;
+                return !disposed;
             } catch (error) {
                 if (!disposed) showStatus(error.message);
                 return false;
-            } finally {
-                downloading = false;
-                form.inert = false;
-                if (!disposed) {
-                    if (isVideo) setVideoBusy();
-                    syncPlayer();
-                }
             }
         },
         async share(returnTo) {
-            if (cardType() !== 'image') { showStatus('Use Download As to share this card as a file.'); return; }
-            if (unavailableForType().length || !ready || sharing || (supportsShare && preparingPng)) return;
-            showStatus();
+            if (sharing || disposed) return;
+            const format = exportFormat();
             sharing = true;
-            syncPlayer();
-            let restoreFocus = false;
             try {
-                if (supportsShare && !pngFile) throw new Error('The PNG could not be prepared.');
-                if (!supportsShare || !navigator.canShare({ files: [pngFile] })) {
+                if (!supportsShare) {
                     await alert(shareUnavailable, { title: shareLabel, workspaceBridge: false });
-                    restoreFocus = true;
+                    returnTo?.focus({ preventScroll: true });
                     return;
                 }
-                await navigator.share({ files: [pngFile] });
-            } catch (error) {
-                if (!disposed && error.name !== 'AbortError') {
-                    showStatus('Could not share the card. Try again or use Download PNG.');
-                    console.error('Quote card sharing:', error);
+                showStatus();
+                if (format === 'PNG' && pngFile && navigator.canShare({ files: [pngFile] })) {
+                    await navigator.share({ files: [pngFile] });
+                    return;
                 }
+                const file = await prepareExport();
+                // A fresh click opens the share sheet after asynchronous rendering.
+                if (file && !disposed) sharePreparedFile(file, format, returnTo);
+            } catch (error) {
+                if (!disposed && error.name !== 'AbortError') showStatus(error.message);
             } finally {
                 sharing = false;
-                if (!disposed) {
-                    syncPlayer();
-                    if (restoreFocus) returnTo?.focus({ preventScroll: true });
-                }
             }
         },
         async copy() {
