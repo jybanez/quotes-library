@@ -1,6 +1,6 @@
 import { cardNameLimit } from './saved-quote-cards-api.js?v=1-helper347';
 
-function actionDialog(createModal, { title, content, feedback, initialFocus, returnTo, submitLabel, submit, danger = false }) {
+export function actionDialog(createModal, { title, content, feedback, initialFocus, returnTo, submitLabel, submit, danger = false }) {
     return new Promise((resolve, reject) => {
         let saved = false;
         let saving = false;
@@ -35,7 +35,7 @@ function actionDialog(createModal, { title, content, feedback, initialFocus, ret
         });
         if (!modal.open()) {
             modal.destroy();
-            reject(new Error('The Quote Card dialog could not open.'));
+            reject(new Error('The dialog could not open.'));
         }
     });
 }

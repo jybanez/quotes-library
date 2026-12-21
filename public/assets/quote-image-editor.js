@@ -4,14 +4,15 @@ import { prepareHelpers } from './helpers-ui.js?v=0.21.349-navbar';
 import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=helper-audiograph-styles';
 import { previewQuoteCardPdf, printPixelsPerInch, quoteCardPdf } from './quote-card-pdf.js?v=card-types';
 import { clipTime, exportQuoteCard, loadMediaDuration, loopFade, loopOverlap, overlapFrames, prepareQuoteCardPlayback } from './quote-card-video.js?v=compact-preview-player';
-import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=file-share-menu';
+import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=personal-quotes';
 import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper347';
 import { mountQuoteCardMenu } from './quote-card-menu.js?v=quote-card-menubar';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
 import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary, releaseVideo } from './customer-image-library.js?v=save-all-card-types';
-import { openQuoteSearch } from './public-search.js?v=quote-picker';
+import { openQuoteSearch } from './public-search.js?v=personal-quotes';
+import { openPersonalQuotePicker } from './personal-quotes.js?v=personal-authors';
 import { imageSourceButtons, mountDriveImagePicker } from './drive-image-picker.js?v=video-section';
 import { accountMusicUrl, loadAccountMusic, uploadAccountTrack } from './fullscreen-music.js?v=card-media';
 import { audiographStyles } from './quote-card-audiograph.js?v=helper-styles';
@@ -43,7 +44,8 @@ function formatAutoDuration(duration) {
 }
 
 function statusFor(trigger) {
-    return trigger.closest('.quote-controls, [data-saved-quote-cards]')?.querySelector('[data-quote-image-status]');
+    return trigger.closest('.quote-controls, [data-saved-quote-cards], [data-personal-quotes]')
+        ?.querySelector('[data-quote-image-status], [data-personal-quote-status]');
 }
 
 export function mountQuoteImageIcon(root) {
@@ -669,6 +671,8 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     function syncQuote() {
         content.querySelector('[data-current-quote]').textContent = quote.text;
         content.querySelector('[data-current-quote-author]').textContent = quote.author;
+        const personalWithoutAuthor = quote.personalQuoteId && !quote.author;
+        authorControl.closest('label').hidden = Boolean(personalWithoutAuthor);
         authorControl.disabled = quote.authorRequired !== false;
         authorControl.checked = authorControl.disabled || attributionPreference.author;
         authorNote.textContent = authorControl.disabled ? 'Author attribution is required for this quote.'
@@ -869,6 +873,14 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         }, { selectedId: backgroundId, allowMissingSelection: true });
 
     const changeQuote = form.querySelector('[data-change-quote]');
+    async function useQuote(next, signal) {
+        const nextScene = next.scene === quote.scene ? null : await loadImage(next.scene);
+        if (signal.aborted) return;
+        quote = next;
+        syncQuote();
+        if (nextScene && backgroundSource.imagePicker.setDefaultImage(next.scene, nextScene)) background = nextScene;
+        redraw();
+    }
     changeQuote.addEventListener('click', () => {
         stopVideoPreview();
         try {
@@ -876,13 +888,19 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                 signal: outputLifetime.signal,
                 async select(id, signal) {
                     if (id === String(quote.id)) return;
-                    const next = await savedQuoteCards.quote(id, signal);
-                    const nextScene = next.scene === quote.scene ? null : await loadImage(next.scene);
-                    if (signal.aborted) return;
-                    quote = next;
-                    syncQuote();
-                    if (nextScene && backgroundSource.imagePicker.setDefaultImage(next.scene, nextScene)) background = nextScene;
-                    redraw();
+                    await useQuote(await savedQuoteCards.quote(id, signal), signal);
+                },
+                openPersonalQuotes() {
+                    try {
+                        openPersonalQuotePicker(changeQuote, createModal, {
+                            signal: outputLifetime.signal,
+                            async select(id, signal) {
+                                await useQuote(await savedQuoteCards.personalQuote(id, signal), signal);
+                            },
+                        });
+                    } catch (error) {
+                        showStatus(error.message);
+                    }
                 },
             });
         } catch (error) {
@@ -1447,7 +1465,13 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     }
 
     function designSnapshot(design = designSettings()) {
-        return JSON.stringify([String(quote.id), design]);
+        return JSON.stringify([String(quote.id), quote.personalQuoteVersion, design]);
+    }
+
+    function quoteSource() {
+        return quote.personalQuoteId
+            ? { personalQuoteId: quote.personalQuoteId, snapshotCardId: quote.snapshotCardId }
+            : { quoteId: String(quote.id) };
     }
 
     const exportFormat = () => ({ image: 'PNG', video: 'MP4', print: 'PDF' })[cardType()];
@@ -1580,7 +1604,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     return {
         content: shell,
         bindVideoBusy(setBusy) { setVideoBusy = setBusy; },
-        quoteId() { return String(quote.id); },
+        quoteSource,
         format: exportFormat,
         busy() { return saving || downloading || sharing || copying; },
         hasChanges() { return !ready || designSnapshot() !== savedSnapshot; },
@@ -1593,13 +1617,17 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             const design = designSettings();
             const snapshot = designSnapshot(design);
             const original = card;
-            const quoteId = String(quote.id);
+            const savingQuote = quote;
+            const source = quote.personalQuoteId
+                ? { ...quoteSource(), personalQuoteVersion: quote.personalQuoteVersion }
+                : quoteSource();
             async function submit(name) {
                 const body = original && !asNew
-                    ? { intent: 'update', id: original.id, version: original.version, quoteId, name, design }
-                    : { intent: 'create', quoteId, name, design };
+                    ? { intent: 'update', id: original.id, version: original.version, ...source, name, design }
+                    : { intent: 'create', ...source, name, design };
                 const result = await savedQuoteCards.write(body, library.signal);
                 card = result.card;
+                if (quote === savingQuote && quote.personalQuoteId) quote.snapshotCardId = card.id;
                 savedSnapshot = snapshot;
                 onSaved?.(card);
                 showStatus('Design saved to My Library.', true);
@@ -1700,7 +1728,9 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     };
 }
 
-export async function openQuoteImageEditor(trigger, { card, onSaved, quoteId = card?.quoteId ?? trigger?.dataset.quoteImage } = {}) {
+export async function openQuoteImageEditor(trigger, {
+    card, onSaved, quoteId = card?.quoteId ?? trigger?.dataset.quoteImage, personalQuoteId, snapshotCardId,
+} = {}) {
     if (!trigger || opening || trigger.hasAttribute('data-auth')) return;
     opening = true;
     trigger.setAttribute('aria-busy', 'true');
@@ -1725,7 +1755,9 @@ export async function openQuoteImageEditor(trigger, { card, onSaved, quoteId = c
     }
     try {
         const url = new URL('/', location.href);
-        url.search = new URLSearchParams({ action: 'quote-image-editor', quote_id: quoteId });
+        const cardId = snapshotCardId ?? (card?.quoteId === null ? card.id : undefined);
+        const source = cardId ? { card_id: cardId } : personalQuoteId ? { personal_quote_id: personalQuoteId } : { quote_id: quoteId };
+        url.search = new URLSearchParams({ action: 'quote-image-editor', ...source });
         const [loader, response] = await Promise.all([
             prepareHelpers('ui.action.modal'),
             fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store', signal: controller.signal }),
@@ -1765,7 +1797,7 @@ export async function openQuoteImageEditor(trigger, { card, onSaved, quoteId = c
             const host = document.createElement('div');
             titleBlock.append(host);
             menu = mountQuoteCardMenu(host, createNavbar, createModal, editor, nextCard => {
-                replacement = { card: nextCard, quoteId: nextCard?.quoteId ?? editor.quoteId(),
+                replacement = { card: nextCard, ...(!nextCard ? editor.quoteSource() : {}),
                     onSaved: nextCard?.id === originalId ? onSaved : undefined };
                 void modal.close();
             });

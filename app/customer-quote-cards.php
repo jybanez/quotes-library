@@ -343,7 +343,7 @@ function savedQuoteCardModel(array $row, array $design, array $assets, bool $inc
     $thumbnail = $background !== null && isset($assets['background'][$background], $assets['thumbnails'][$background])
         ? '/?action=customer-image-file&id=' . $background . '&thumbnail=1' : null;
     $card = [
-        'id' => (string) $row['id'], 'quoteId' => (string) $row['quote_id'], 'name' => $row['name'],
+        'id' => (string) $row['id'], 'quoteId' => $row['quote_id'] === null ? null : (string) $row['quote_id'], 'name' => $row['name'],
         'cardType' => $design['cardType'] ?? 'image',
         'version' => (int) $row['version'], 'updatedAt' => str_replace(' ', 'T', $row['updated_at']) . 'Z',
         'preview' => ['width' => $design['width'], 'height' => $design['height'], 'backgroundThumbnailUrl' => $thumbnail],
@@ -353,6 +353,37 @@ function savedQuoteCardModel(array $row, array $design, array $assets, bool $inc
         $card['design'] = $design;
     }
     return $card;
+}
+
+function savedCardPersonalQuote(array $row): ?array
+{
+    return $row['personal_quote'] === null ? null : json_decode($row['personal_quote'], true, flags: JSON_THROW_ON_ERROR);
+}
+
+function savedCardQuoteSource(int $userId, array $payload, ?array $original, string $intent): array
+{
+    if ($intent === 'duplicate' || (!array_key_exists('quoteId', $payload) && !isset($payload['personalQuoteId']) && $original !== null)) {
+        return [$original['quote_id'], $original['personal_quote']];
+    }
+    if (!isset($payload['personalQuoteId'])) {
+        return [savedQuoteCardId($payload['quoteId'] ?? null), null];
+    }
+    if (isset($payload['quoteId'])) {
+        throw new InputError('Choose one quote for this card.');
+    }
+    $id = positiveId($payload['personalQuoteId']);
+    $version = positiveId($payload['personalQuoteVersion'] ?? null);
+    $source = isset($payload['snapshotCardId'])
+        ? savedQuoteCardRow($userId, savedQuoteCardId($payload['snapshotCardId'])) : $original;
+    $snapshot = $source === null ? null : savedCardPersonalQuote($source);
+    if ($snapshot === null || $snapshot['id'] !== (string) $id || $snapshot['version'] !== $version) {
+        $row = personalQuoteRow($userId, $id, true);
+        if ((int) $row['version'] !== $version) {
+            throw new InputError('This personal quote changed. Select it again before saving.', 409);
+        }
+        $snapshot = personalQuoteSnapshot($row);
+    }
+    return [null, jsonValue($snapshot)];
 }
 
 function savedQuoteCardList(int $userId, ?string $quoteId, ?string $after): array
@@ -399,9 +430,10 @@ function savedQuoteCardWrite(int $userId, array $payload, callable $requireQuote
             query('DELETE FROM customer_quote_cards WHERE id=? AND user_id=?', [$id, $userId]);
             return ['deleted' => true];
         }
-        $quoteId = $original === null || ($intent === 'update' && array_key_exists('quoteId', $payload))
-            ? savedQuoteCardId($payload['quoteId'] ?? null) : (string) $original['quote_id'];
-        $requireQuote((int) $quoteId);
+        [$quoteId, $personalQuote] = savedCardQuoteSource($userId, $payload, $original, $intent);
+        if ($quoteId !== null) {
+            $requireQuote((int) $quoteId);
+        }
         $name = input($payload, 'name', 100, true);
         $previous = $original === null ? [] : json_decode($original['design'], true, flags: JSON_THROW_ON_ERROR);
         $design = $intent === 'duplicate' ? $previous : savedQuoteCardDesign($payload['design'] ?? null);
@@ -414,11 +446,11 @@ function savedQuoteCardWrite(int $userId, array $payload, callable $requireQuote
             }
         }
         if ($intent === 'update') {
-            query('UPDATE customer_quote_cards SET quote_id=?, name=?, design=?, version=version+1, updated_at=UTC_TIMESTAMP(6)
-                WHERE id=? AND user_id=?', [$quoteId, $name, jsonValue($design), $id, $userId]);
+            query('UPDATE customer_quote_cards SET quote_id=?, personal_quote=?, name=?, design=?, version=version+1, updated_at=UTC_TIMESTAMP(6)
+                WHERE id=? AND user_id=?', [$quoteId, $personalQuote, $name, jsonValue($design), $id, $userId]);
         } else {
-            query('INSERT INTO customer_quote_cards (user_id,quote_id,name,design) VALUES (?,?,?,?)',
-                [$userId, $quoteId, $name, jsonValue($design)]);
+            query('INSERT INTO customer_quote_cards (user_id,quote_id,personal_quote,name,design) VALUES (?,?,?,?,?)',
+                [$userId, $quoteId, $personalQuote, $name, jsonValue($design)]);
             $id = db()->lastInsertId();
         }
         $row = savedQuoteCardRow($userId, $id);
@@ -461,7 +493,9 @@ function customerQuoteCardsRequest(array $user, string $method): never
     if ($method === 'GET') {
         if (isset($_GET['id'])) {
             $row = savedQuoteCardRow($userId, savedQuoteCardId($_GET['id']));
-            $requireQuote((int) $row['quote_id']);
+            if ($row['quote_id'] !== null) {
+                $requireQuote((int) $row['quote_id']);
+            }
             reply(savedQuoteCardRead($row));
         }
         $quoteId = isset($_GET['quote_id']) ? savedQuoteCardId($_GET['quote_id']) : null;
