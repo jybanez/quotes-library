@@ -83,6 +83,9 @@
 .personal-quote-picker-results{display:grid;gap:.5rem}
 .personal-quote-picker-results > article{padding:.625rem;border:1px solid var(--ui-border);border-radius:.5rem;min-width:0}
 .personal-quote-picker-results > article > p{margin:0 0 .375rem;overflow-wrap:anywhere}
+[data-personal-quote-more][hidden],
+[data-personal-quote-review] [data-review-more][hidden],
+.library-search-content:has(> .personal-quote-picker-results) > button[hidden]{display:none}
 .quote-image-section-heading .image-source-toolbar{margin-inline-start:auto;justify-content:flex-end;gap:3px}
 .quote-image-section-heading :is(.image-source-button,[data-change-quote]).ui-button{
   min-height:28px;padding:2px 4px;gap:3px;font-size:.75rem
