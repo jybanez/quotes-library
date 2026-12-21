@@ -224,7 +224,10 @@ function webScene(?string $scene): void
     <?php
 }
 
-function webPortrait(array $profile, ?int $authorId, string $name, string $class, bool $thumbnail = false, bool $linkCredit = false, bool $research = false, ?string $canonicalName = null): void
+function webPortrait(
+    array $profile, ?int $authorId, string $name, string $class, bool $thumbnail = false, bool $linkCredit = false,
+    bool $research = false, ?string $canonicalName = null, bool $deferImage = false
+): void
 {
     ?>
     <div class="<?= webE($class) ?>">
@@ -236,7 +239,7 @@ function webPortrait(array $profile, ?int $authorId, string $name, string $class
             <img src="<?= webE($research && $thumbnail ? webAuthorPath($authorId) . '/portrait?size=thumb'
                 : webPublicPortraitUrl($authorId, $profile, $thumbnail || $linkCredit)) ?>"
                 alt="<?= webE($thumbnail || $linkCredit ? '' : ($profile['portrait_alt'] ?? '')) ?>"
-                width="<?= $thumbnail ? 52 : 656 ?>" height="<?= $thumbnail ? 52 : 656 ?>"<?= $thumbnail ? ' loading="lazy"' : '' ?>>
+                width="<?= $thumbnail ? 52 : 656 ?>" height="<?= $thumbnail ? 52 : 656 ?>"<?= $thumbnail || $deferImage ? ' loading="lazy"' : '' ?>>
             <?php if ($linkCredit): ?></a><?php endif ?>
         <?php else: ?><span aria-hidden="true"><?= webE(webInitials($name)) ?></span><?php endif ?>
     </div>
