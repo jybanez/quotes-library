@@ -39,6 +39,7 @@ $unread = (int) $customerCounts['unread'];
                     <input class="ui-input" name="q" type="search" maxlength="160" aria-label="Search personal quotes">
                     <button type="submit" class="ui-button">Search</button>
                     <button type="button" class="ui-button ui-button-primary" data-personal-quote-add>Add personal quote</button>
+                    <button type="button" class="ui-button" data-personal-author-manage>Manage authors</button>
                 </form>
                 <p role="status" data-personal-quote-status></p>
                 <div class="saved-card-list" data-personal-quote-list></div>

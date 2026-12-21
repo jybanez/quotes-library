@@ -39,10 +39,68 @@ function field(form, title, name, { value = '', type = 'text', maxLength, requir
     return control;
 }
 
-function editQuote(createModal, returnTo, quote) {
+function authorDialog(createModal, returnTo, author, remove = false) {
+    const form = element('form', '', 'personal-quote-form');
+    const initialFocus = remove ? undefined : field(form, 'Author name', 'name', {
+        value: author?.name, maxLength: 160, required: true,
+    });
+    if (remove) form.append(element('p', 'Remove this author from your private list? Existing quotes keep their current attribution.'));
+    const intent = remove ? 'delete-author' : author ? 'update-author' : 'create-author';
+    let result;
+    return quoteDialog(createModal, form, {
+        title: remove ? 'Delete personal author' : author ? 'Rename personal author' : 'Add personal author',
+        returnTo, initialFocus, danger: remove, submitLabel: remove ? 'Delete author' : 'Save author',
+        async submit(values) {
+            result = await request({}, { intent, ...(author ? { id: author.id, version: author.version } : {}), ...values });
+        },
+    }).then(saved => saved ? result : null);
+}
+
+async function editQuote(createModal, returnTo, quote) {
+    const { authors } = await request({ view: 'authors' });
     const form = element('form', '', 'personal-quote-form');
     const text = field(form, 'Quote', 'text', { value: quote?.text, maxLength: 1000, required: true, multiline: true });
-    field(form, 'Attribution (optional)', 'attribution', { value: quote?.attribution, maxLength: 160 });
+    const label = element('label', 'Choose author');
+    const select = element('select', '', 'ui-input');
+    select.name = 'authorId';
+    label.append(select);
+    const add = button('Add author');
+    const authorRow = element('div', '', 'personal-quote-author-controls');
+    authorRow.append(label, add);
+    form.append(authorRow);
+    const attribution = field(form, 'Attribution (optional)', 'attribution', { value: quote?.attribution, maxLength: 160 });
+    const authorStatus = element('p');
+    authorStatus.setAttribute('role', 'status');
+    form.append(authorStatus);
+    function refreshAuthors(selected) {
+        select.replaceChildren(new Option('No saved author', ''), ...authors.map(author => new Option(author.name, author.id)));
+        select.value = authors.some(author => author.id === selected) ? selected : '';
+        showAttribution();
+    }
+    function showAttribution() {
+        attribution.disabled = Boolean(select.value);
+        attribution.closest('label').hidden = attribution.disabled;
+    }
+    refreshAuthors(quote?.authorId);
+    select.addEventListener('change', showAttribution);
+    add.addEventListener('click', async () => {
+        add.disabled = true;
+        authorStatus.textContent = '';
+        try {
+            const result = await authorDialog(createModal, add);
+            if (result && form.isConnected) {
+                authors.push(result.author);
+                authors.sort((a, b) => a.name.localeCompare(b.name));
+                refreshAuthors(result.author.id);
+                select.focus({ preventScroll: true });
+            }
+        } catch (error) {
+            authorStatus.textContent = error.message;
+        } finally {
+            add.disabled = false;
+            if (form.isConnected && document.activeElement !== select) add.focus({ preventScroll: true });
+        }
+    });
     field(form, 'Date (optional)', 'date', { value: quote?.date, type: 'date' });
     field(form, 'Private notes (optional)', 'notes', { value: quote?.notes, maxLength: 2000, multiline: true });
     let id;
@@ -53,6 +111,69 @@ function editQuote(createModal, returnTo, quote) {
                 : { intent: 'create', ...values }));
         },
     }).then(saved => saved ? id : null);
+}
+
+function manageAuthors(createModal, returnTo, onChange) {
+    const content = element('div', '', 'personal-quote-picker-results');
+    const add = button('Add author', true);
+    const status = element('p');
+    status.setAttribute('role', 'status');
+    const list = element('div', '', 'personal-quote-picker-results');
+    content.append(add, status, list);
+    const lifetime = new AbortController();
+    let loadVersion = 0;
+    const modal = createModal({
+        title: 'Manage personal authors', content, initialFocus: add, workspaceBridge: false,
+        actions: [{ id: 'close', label: 'Close' }],
+        onClose() {
+            lifetime.abort();
+            modal.destroy();
+            if (returnTo.isConnected) returnTo.focus({ preventScroll: true });
+        },
+    });
+    async function load(message = '') {
+        const version = ++loadVersion;
+        try {
+            const { authors } = await request({ view: 'authors' }, null, lifetime.signal);
+            if (lifetime.signal.aborted || version !== loadVersion) return;
+            list.replaceChildren(...authors.map(render));
+            status.textContent = message || (authors.length ? '' : 'No personal authors yet.');
+        } catch (error) {
+            if (!lifetime.signal.aborted && version === loadVersion) status.textContent = error.message;
+        }
+    }
+    async function change(trigger, author, remove) {
+        try {
+            const result = await authorDialog(createModal, trigger, author, remove);
+            if (!result || lifetime.signal.aborted) return;
+            await load(remove ? 'Author deleted.' : 'Author saved.');
+            await onChange();
+            if (add.isConnected) add.focus({ preventScroll: true });
+        } catch (error) {
+            status.textContent = error.message;
+        }
+    }
+    function render(author) {
+        const article = element('article');
+        const name = element('p', author.name);
+        name.dir = 'auto';
+        const rename = button('Rename');
+        const remove = button('Delete');
+        const actions = element('div', '', 'personal-quote-author-controls');
+        rename.setAttribute('aria-label', 'Rename ' + author.name);
+        remove.setAttribute('aria-label', 'Delete ' + author.name);
+        rename.addEventListener('click', () => { void change(rename, author, false); });
+        remove.addEventListener('click', () => { void change(remove, author, true); });
+        actions.append(rename, remove);
+        article.append(name, actions);
+        return article;
+    }
+    add.addEventListener('click', () => { void change(add); });
+    if (!modal.open()) {
+        modal.destroy();
+        throw new Error('Manage authors could not open.');
+    }
+    void load();
 }
 
 function quoteDialog(createModal, form, options) {
@@ -78,7 +199,15 @@ function manageQuote(createModal, returnTo, quote, submit) {
     if (submit) {
         form.append(element('p', 'The Wizaya Quotes team will receive the wording and the attribution you enter below. Only share information you have permission to publish. Your original quote, date, and private notes stay private.'));
         form.append(element('blockquote', quote.text));
-        field(form, 'Attribution for publication (optional)', 'attribution', { maxLength: 160 });
+        const attribution = field(form, 'Attribution for publication (optional)', 'attribution', { maxLength: 160 });
+        if (quote.attribution) {
+            const copy = button('Use saved attribution');
+            copy.addEventListener('click', () => {
+                attribution.value = quote.attribution;
+                attribution.focus();
+            });
+            form.append(copy);
+        }
     } else {
         form.append(element('p', 'Delete this personal quote? Its saved Quote Cards keep their wording. Any pending submissions will be withdrawn.'));
     }
@@ -197,6 +326,8 @@ export function mountPersonalQuotes(root, createModal, openEditor) {
             await refresh('Quote saved.');
         }
     });
+    const authors = root.querySelector('[data-personal-author-manage]');
+    launch(authors, () => manageAuthors(createModal, authors, load));
     void load();
 }
 

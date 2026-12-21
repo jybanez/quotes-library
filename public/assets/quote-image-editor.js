@@ -12,7 +12,7 @@ import { quotationIcon } from './quotation-brand.js?v=835.3';
 
 import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary, releaseVideo } from './customer-image-library.js?v=save-all-card-types';
 import { openQuoteSearch } from './public-search.js?v=personal-quotes';
-import { openPersonalQuotePicker } from './personal-quotes.js?v=1';
+import { openPersonalQuotePicker } from './personal-quotes.js?v=personal-authors';
 import { imageSourceButtons, mountDriveImagePicker } from './drive-image-picker.js?v=video-section';
 import { accountMusicUrl, loadAccountMusic, uploadAccountTrack } from './fullscreen-music.js?v=card-media';
 import { audiographStyles } from './quote-card-audiograph.js?v=helper-styles';

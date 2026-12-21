@@ -50,19 +50,74 @@ function personalQuoteList(int $userId, string $search, ?int $after): array
     }
     return ['quotes' => array_map(static fn(array $row): array => personalQuoteSnapshot($row) + [
         'date' => $row['quote_date'], 'notes' => $row['notes'],
+        'authorId' => $row['personal_author_id'] === null ? null : (string) $row['personal_author_id'],
         'reviewStatus' => $row['review_status'], 'reviewVersion' => $row['review_version'] === null ? null : (int) $row['review_version'],
     ], $rows), 'next' => $more ? (string) end($rows)['id'] : null];
 }
 
-function personalQuoteFields(array $payload): array
+function personalAuthorRow(int $userId, int $id): array
+{
+    $row = query('SELECT * FROM customer_personal_authors WHERE user_id = ? AND id = ? FOR UPDATE', [$userId, $id])->fetch();
+    if (!$row) {
+        throw new InputError('Personal author not found.', 404);
+    }
+    return $row;
+}
+
+function personalAuthorModel(array $row): array
+{
+    return ['id' => (string) $row['id'], 'name' => $row['name'], 'version' => (int) $row['version']];
+}
+
+function personalAuthors(int $userId): array
+{
+    return array_map('personalAuthorModel', query(
+        'SELECT id, name, version FROM customer_personal_authors WHERE user_id = ? ORDER BY name, id', [$userId]
+    )->fetchAll());
+}
+
+function personalAuthorWrite(int $userId, string $intent, array $payload): array
+{
+    $name = $intent === 'delete-author' ? null : input($payload, 'name', 160, true);
+    if ($intent === 'create-author') {
+        query('INSERT INTO customer_personal_authors (user_id, name) VALUES (?, ?)', [$userId, $name]);
+        return ['author' => ['id' => db()->lastInsertId(), 'name' => $name, 'version' => 1]];
+    }
+    $id = positiveId($payload['id'] ?? null);
+    $version = positiveId($payload['version'] ?? null);
+    return transaction(static function () use ($userId, $id, $version, $intent, $name): array {
+        $author = personalAuthorRow($userId, $id);
+        if ($version !== (int) $author['version']) {
+            throw new InputError('This author changed. Reopen Manage authors and try again.', 409);
+        }
+        if ($intent === 'delete-author') {
+            query('UPDATE customer_personal_quotes SET personal_author_id = NULL, version = version + 1,
+                updated_at = UTC_TIMESTAMP(6) WHERE personal_author_id = ? AND user_id = ?', [$id, $userId]);
+            query('DELETE FROM customer_personal_authors WHERE id = ? AND user_id = ?', [$id, $userId]);
+            return ['deleted' => true];
+        }
+        if ($name !== $author['name']) {
+            query('UPDATE customer_personal_authors SET name = ?, version = version + 1 WHERE id = ? AND user_id = ?', [$name, $id, $userId]);
+            query('UPDATE customer_personal_quotes SET attribution = ?, version = version + 1,
+                updated_at = UTC_TIMESTAMP(6) WHERE personal_author_id = ? AND user_id = ?', [$name, $id, $userId]);
+            $author['name'] = $name;
+            $author['version'] = $version + 1;
+        }
+        return ['author' => personalAuthorModel($author)];
+    });
+}
+
+function personalQuoteFields(int $userId, array $payload): array
 {
     $date = input($payload, 'date', 10);
     if ($date !== '' && (strlen($date) !== 10 || !validQuoteSourceDate($date))) {
         throw new InputError('Enter a valid quote date.');
     }
+    $authorId = input($payload, 'authorId', 19);
+    $author = $authorId !== '' ? personalAuthorRow($userId, positiveId($authorId)) : null;
     return [
-        input($payload, 'text', 1000, true), input($payload, 'attribution', 160),
-        $date ?: null, input($payload, 'notes', 2000),
+        input($payload, 'text', 1000, true), $author['name'] ?? input($payload, 'attribution', 160),
+        $date ?: null, input($payload, 'notes', 2000), $author === null ? null : (string) $author['id'],
     ];
 }
 
@@ -70,9 +125,11 @@ function personalQuoteWrite(int $userId, array $payload): array
 {
     $intent = input($payload, 'intent', 12, true);
     if ($intent === 'create') {
-        query('INSERT INTO customer_personal_quotes (user_id, quote_text, attribution, quote_date, notes) VALUES (?, ?, ?, ?, ?)',
-            [$userId, ...personalQuoteFields($payload)]);
-        return ['id' => db()->lastInsertId()];
+        return transaction(static function () use ($userId, $payload): array {
+            query('INSERT INTO customer_personal_quotes (user_id, quote_text, attribution, quote_date, notes, personal_author_id)
+                VALUES (?, ?, ?, ?, ?, ?)', [$userId, ...personalQuoteFields($userId, $payload)]);
+            return ['id' => db()->lastInsertId()];
+        });
     }
     if (!in_array($intent, ['update', 'delete', 'submit'], true)) {
         throw new InputError('Choose a personal quote action.');
@@ -80,15 +137,18 @@ function personalQuoteWrite(int $userId, array $payload): array
     $id = positiveId($payload['id'] ?? null);
     $version = positiveId($payload['version'] ?? null);
     return transaction(static function () use ($userId, $id, $version, $intent, $payload): array {
+        // Take the author lock before the quote lock, the same order used by author management.
+        $fields = $intent === 'update' ? personalQuoteFields($userId, $payload) : null;
         $row = personalQuoteRow($userId, $id, true);
         if ($version !== (int) $row['version']) {
             throw new InputError('This quote changed. Reload it and try again.', 409);
         }
         if ($intent === 'update') {
-            $fields = personalQuoteFields($payload);
-            if ($fields !== [$row['quote_text'], $row['attribution'], $row['quote_date'], $row['notes']]) {
+            $previousAuthor = $row['personal_author_id'] === null ? null : (string) $row['personal_author_id'];
+            if ($fields !== [$row['quote_text'], $row['attribution'], $row['quote_date'], $row['notes'], $previousAuthor]) {
                 query('UPDATE customer_personal_quotes SET quote_text = ?, attribution = ?, quote_date = ?, notes = ?,
-                    version = version + 1, updated_at = UTC_TIMESTAMP(6) WHERE id = ? AND user_id = ?', [...$fields, $id, $userId]);
+                    personal_author_id = ?, version = version + 1, updated_at = UTC_TIMESTAMP(6)
+                    WHERE id = ? AND user_id = ?', [...$fields, $id, $userId]);
             }
         } elseif ($intent === 'delete') {
             query('DELETE FROM customer_personal_quotes WHERE id = ? AND user_id = ?', [$id, $userId]);
@@ -144,7 +204,13 @@ function customerPersonalQuotesRequest(array $user, string $method): never
     $userId = (int) $user['id'];
     session_write_close();
     if ($method === 'GET') {
+        if (($_GET['view'] ?? null) === 'authors') {
+            reply(['authors' => personalAuthors($userId)]);
+        }
         reply(personalQuoteList($userId, '', isset($_GET['after']) ? positiveId($_GET['after']) : null));
+    }
+    if (in_array($_POST['intent'] ?? null, ['create-author', 'update-author', 'delete-author'], true)) {
+        reply(personalAuthorWrite($userId, $_POST['intent'], $_POST));
     }
     if (($_POST['intent'] ?? null) === 'search') {
         reply(personalQuoteList($userId, input($_POST, 'q', 160), isset($_POST['after']) ? positiveId($_POST['after']) : null));
