@@ -1497,14 +1497,6 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         const size = document.createElement('p');
         const status = document.createElement('p');
         status.setAttribute('role', 'status');
-        const share = document.createElement('button');
-        share.type = 'button';
-        share.className = 'ui-button ui-button-primary';
-        share.textContent = 'Share';
-        const compress = document.createElement('button');
-        compress.type = 'button';
-        compress.className = 'ui-button ui-button-primary';
-        compress.textContent = 'Compress for sharing';
         content.append(size, status);
 
         function updateFile() {
@@ -1516,23 +1508,27 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                 ? 'This ' + format + ' exceeds Chrome’s 50 MiB sharing limit.'
                 : canShare ? 'Choose Share to open the device share sheet.'
                     : 'This device can’t share this ' + format + '. You can download it and attach it in the destination app.';
-            if (canShare) content.append(share);
-            else share.remove();
-            if (canCompress) content.append(compress);
-            else compress.remove();
+            share.hidden = !canShare;
+            compress.hidden = !canCompress;
         }
 
-        updateFile();
         const modal = createModal({
             title: 'Share ' + format + ' via device', content, size: 'sm', workspaceBridge: false,
-            initialFocus: content.querySelector('button') ?? undefined,
+            className: 'quote-card-device-share', initialFocus: '.quote-card-device-primary:not([hidden])',
             actions: [
                 { id: 'close', label: 'Close' },
                 { id: 'download', label: 'Download ' + format, closeOnClick: false,
                     onClick: () => downloadQuoteCard(selectedFile, card?.name) },
+                { id: 'compress', label: 'Compress for sharing', variant: 'primary', closeOnClick: false,
+                    className: 'quote-card-device-compress quote-card-device-primary' },
+                { id: 'share', label: 'Share', variant: 'primary', closeOnClick: false,
+                    className: 'quote-card-device-handoff quote-card-device-primary' },
             ],
             onClose() { controller.abort(); modal.destroy(); returnTo?.focus({ preventScroll: true }); },
         });
+        const share = modal.refs.footer.querySelector('.quote-card-device-handoff');
+        const compress = modal.refs.footer.querySelector('.quote-card-device-compress');
+        updateFile();
         compress.addEventListener('click', async () => {
             compress.disabled = share.disabled = true;
             status.textContent = 'Compressing the video to under 50 MB…';
@@ -1549,11 +1545,11 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                 });
                 if (controller.signal.aborted) return;
                 updateFile();
-                if (share.isConnected) share.focus();
             } catch (error) {
                 if (!controller.signal.aborted) status.textContent = error.message;
             } finally {
                 compress.disabled = share.disabled = false;
+                if (!controller.signal.aborted && selectedFile !== file && !share.hidden) share.focus();
             }
         });
         share.addEventListener('click', async () => {
