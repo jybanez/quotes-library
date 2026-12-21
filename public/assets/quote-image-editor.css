@@ -28,6 +28,18 @@
   flex-wrap:nowrap;width:max-content;max-width:100%;padding:0;border:0;background:transparent;box-shadow:none
 }
 .quote-card-menubar .ui-navbar-start{flex:0 0 auto}
+.quote-card-menubar .ui-navbar-brand{display:none}
+.quote-card-menubar .ui-navbar-items{flex-wrap:nowrap;gap:2px}
+.quote-card-menubar .ui-navbar-item{
+  gap:7px;min-block-size:36px;padding:4px 10px;border:0;background:transparent;font-weight:600
+}
+.quote-card-menubar .ui-navbar-item::after{
+  content:"";width:5px;height:5px;border:solid currentColor;border-width:0 1px 1px 0;transform:translateY(-1px) rotate(45deg)
+}
+.quote-card-menubar .ui-navbar-item:is(:hover,[aria-expanded=true]){
+  background:color-mix(in srgb,var(--ui-accent) 12%,transparent)
+}
+.quote-card-menubar .ui-navbar-item:focus-visible{outline:2px solid var(--ui-accent);outline-offset:1px}
 .quote-card-open-list,.quote-card-open-designs,.quote-card-share-details{display:grid;gap:8px}
 .quote-card-open-designs{max-height:40dvh;overflow:auto;padding:2px}
 .quote-card-open-designs .ui-button{justify-content:start;text-align:start;overflow-wrap:anywhere}

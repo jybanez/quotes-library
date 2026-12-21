@@ -146,9 +146,12 @@ export function mountQuoteCardMenu(host, createNavbar, createModal, editor, repl
     const share = Object.entries(destinations).map(([id, { label }]) => ({ id, label }));
     share.push({ id: 'device', label: 'Share via device' }, { id: 'copy', label: 'Copy PNG' });
     return createNavbar(host, {}, {
-        className: 'quote-card-menubar', ariaLabel: 'Quote Card menu',
+        className: 'quote-card-menubar', ariaLabel: 'Quote Card menu', brandText: '',
         mobileCollapse: false, mobileLayout: 'stack',
-        items: [{ id: 'file', label: 'File', menuItems: file }, { id: 'share', label: 'Share', menuItems: share }],
+        items: [
+            { id: 'file', label: 'File', menuItems: file, className: 'ui-button-borderless' },
+            { id: 'share', label: 'Share', menuItems: share, className: 'ui-button-borderless' },
+        ],
         async onItemMenuSelect(parent, item) {
             const returnTo = Array.from(host.querySelectorAll('.ui-navbar-item')).find(button => button.textContent.trim() === parent.label);
             if (editor.busy()) return;

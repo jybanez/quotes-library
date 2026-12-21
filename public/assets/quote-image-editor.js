@@ -6,7 +6,7 @@ import { previewQuoteCardPdf, printPixelsPerInch, quoteCardPdf } from './quote-c
 import { clipTime, exportQuoteCard, loadMediaDuration, loopFade, loopOverlap, overlapFrames, prepareQuoteCardPlayback } from './quote-card-video.js?v=compact-preview-player';
 import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=file-share-menu';
 import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper347';
-import { mountQuoteCardMenu } from './quote-card-menu.js?v=device-share';
+import { mountQuoteCardMenu } from './quote-card-menu.js?v=quote-card-menubar';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
