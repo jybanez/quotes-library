@@ -21,7 +21,7 @@ async function request(action, params, { body, signal } = {}) {
 }
 
 export const savedQuoteCards = {
-    list: after => request('customer-quote-cards', after ? { after } : {}),
+    list: (after, signal) => request('customer-quote-cards', after ? { after } : {}, { signal }),
     get: (id, signal) => request('customer-quote-cards', { id }, { signal }).then(({ card }) => card),
     write: (body, signal) => request('customer-quote-cards', {}, { body, signal }),
     quote: (quoteId, signal) => request('quote-image-editor', { quote_id: quoteId }, { signal }),

@@ -4,8 +4,9 @@ import { prepareHelpers } from './helpers-ui.js?v=0.21.349-navbar';
 import { cardFontOptions, downloadQuoteCard, drawQuoteCard, quoteCardFonts, quoteCardPng } from './quote-card-render.js?v=helper-audiograph-styles';
 import { previewQuoteCardPdf, printPixelsPerInch, quoteCardPdf } from './quote-card-pdf.js?v=card-types';
 import { clipTime, exportQuoteCard, loadMediaDuration, loopFade, loopOverlap, overlapFrames, prepareQuoteCardPlayback } from './quote-card-video.js?v=compact-preview-player';
-import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=save-all-card-types';
+import { cardFontFields, cardFontKey, missingAssetsText, renderFontKey, resolveCardImages, savedQuoteCards } from './saved-quote-cards-api.js?v=file-share-menu';
 import { cardNameDialog } from './saved-quote-card-dialogs.js?v=1-helper347';
+import { mountQuoteCardMenu } from './quote-card-menu.js?v=file-share-menu';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
@@ -17,9 +18,7 @@ import { audiographStyles } from './quote-card-audiograph.js?v=helper-styles';
 
 let opening = false;
 const shareLabel = 'Share PNG';
-const copyLabel = 'Copy PNG';
 const shareUnavailable = 'Sharing PNG files isn’t currently available in this browser.';
-const shareIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
 const unlockMessage = 'Downloading quote images requires the Pro plan.';
 const minImageDimension = 256;
 const maxImageDimension = 4096;
@@ -514,12 +513,10 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     let disposed = false;
     let ready = false;
     let customSizeInitialized = Boolean(card);
-    let downloadButton;
     let setVideoBusy;
-    let shareButton;
-    let copyButton;
-    let saveButton;
     let currentDesign;
+    let savedSnapshot;
+    let saving = false;
     let pngFile;
     let pendingRender;
     let encodeTimer;
@@ -692,33 +689,9 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         renderStatus.textContent = message;
     }
 
-    function syncExportButtons() {
-        const image = cardType() === 'image';
-        if (saveButton) saveButton.disabled = !ready || downloading
-            || (cardType() === 'video' && durationField.value === 'custom' && !validCustomDuration());
-        syncPlayer();
-        if (downloadButton) downloadButton.disabled = unavailableForType().length > 0 || (!ready && !pendingRender) || downloading || waitingForDuration();
-        if (downloadButton) {
-            const label = { image: 'Download', video: 'Download video', print: 'Preview PDF' }[cardType()];
-            downloadButton.setAttribute('aria-label', label);
-            downloadButton.title = label;
-            const caption = downloadButton.querySelector('.ui-action-modal-button-label');
-            if (caption) caption.textContent = label;
-        }
-        if (shareButton) {
-            shareButton.hidden = !image;
-            shareButton.disabled = unavailableForType().length > 0 || !ready || (supportsShare && (preparingPng || sharing));
-            shareButton.title = supportsShare && preparingPng ? 'Preparing PNG…' : shareLabel;
-        }
-        if (copyButton) {
-            copyButton.hidden = !image;
-            copyButton.disabled = unavailableForType().length > 0 || !ready || (supportsCopy && (preparingPng || copying));
-            copyButton.title = supportsCopy && preparingPng ? 'Preparing PNG…' : copyLabel;
-        }
-    }
-
     function setReady(value) {
         ready = value;
+        if (ready && savedSnapshot === undefined) savedSnapshot = designSnapshot();
         const current = ++revision;
         clearTimeout(encodeTimer);
         pngFile = undefined;
@@ -736,12 +709,12 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                 } finally {
                     if (!disposed && current === revision) {
                         preparingPng = false;
-                        syncExportButtons();
+                        syncPlayer();
                     }
                 }
             }, 150);
         }
-        syncExportButtons();
+        syncPlayer();
     }
 
     function redraw() {
@@ -835,7 +808,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         const current = revision;
         showStatus(quoteKey !== 'default' || attributionKey !== 'default' ? 'Loading fonts…' : '');
         pendingRender = renderCurrent();
-        syncExportButtons();
+        syncPlayer();
 
         async function renderCurrent() {
             let rendered = false;
@@ -1162,7 +1135,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             }
         }
         updateTimeline(timelinePosition);
-        syncExportButtons();
+        syncPlayer();
     }
 
     function playbackOptions() {
@@ -1442,70 +1415,93 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
         redraw();
     });
 
+    function designSettings() {
+        const type = cardType();
+        const design = { ...currentDesign, cardType: type, showReserveGuide: form.elements.showReserveGuide.checked };
+        const fields = form.elements;
+        if (type === 'video') {
+            design.video = {
+                size: fields.videoSize.value, duration: durationField.value,
+                ...(durationField.value === 'custom' ? { customDuration: customDurationField.valueAsNumber } : {}),
+                clipId, fit: fields.videoFit.value, x: fields.videoX.valueAsNumber, y: fields.videoY.valueAsNumber,
+                volume: clipVolume.valueAsNumber, loopTransition: fields.loopTransition.value,
+                showAudiograph: fields.showAudiograph.checked, audiographStyle: fields.audiographStyle.value,
+                audiographLocation: fields.audiographLocation.value, audiographPosition: fields.audiographPosition.value,
+                audioTracks: audioTracks.map(track => ({
+                    id: track.id, volume: track.volume.valueAsNumber, startAt: startAt(track),
+                })),
+            };
+        } else if (type === 'print') {
+            design.print = { size: fields.paperSize.value, orientation: fields.paperOrientation.value };
+            if (design.print.size === 'custom') [design.print.width, design.print.height] = paper;
+        }
+        return design;
+    }
+
+    function designSnapshot(design = designSettings()) {
+        return JSON.stringify([String(quote.id), design]);
+    }
+
     return {
         content: shell,
-        bindExportButtons(download, share, copy, save, videoBusy) {
-            downloadButton = download;
-            shareButton = share;
-            copyButton = copy;
-            saveButton = save;
-            setVideoBusy = videoBusy;
-            syncExportButtons();
-        },
-        async saveDesign() {
-            const type = cardType();
-            if (!ready || disposed || downloading || (type === 'video' && durationField.value === 'custom' && !validCustomDuration())) return;
+        bindVideoBusy(setBusy) { setVideoBusy = setBusy; },
+        quoteId() { return String(quote.id); },
+        format() { return { image: 'PNG', video: 'MP4', print: 'PDF' }[cardType()]; },
+        busy() { return saving || downloading || sharing || copying; },
+        hasChanges() { return !ready || designSnapshot() !== savedSnapshot; },
+        async saveDesign({ asNew = false, returnTo } = {}) {
+            if (!ready || disposed || saving || downloading || (cardType() === 'video' && durationField.value === 'custom' && !validCustomDuration())) {
+                if (!disposed) showStatus('Check the current settings before saving.');
+                return;
+            }
+            saving = true;
+            const design = designSettings();
+            const snapshot = designSnapshot(design);
+            const original = card;
+            const quoteId = String(quote.id);
+            async function submit(name) {
+                const body = original && !asNew
+                    ? { intent: 'update', id: original.id, version: original.version, quoteId, name, design }
+                    : { intent: 'create', quoteId, name, design };
+                const result = await savedQuoteCards.write(body, library.signal);
+                card = result.card;
+                savedSnapshot = snapshot;
+                onSaved?.(card);
+                showStatus('Design saved to My Library.', true);
+            }
             try {
-                await cardNameDialog(createModal, {
-                    title: 'Save design', submitLabel: 'Save design', name: card?.name ?? '',
-                    returnTo: saveButton,
-                    async submit(name) {
-                        const design = { ...currentDesign, cardType: type, showReserveGuide: form.elements.showReserveGuide.checked };
-                        const fields = form.elements;
-                        if (type === 'video') {
-                            design.video = {
-                                size: fields.videoSize.value, duration: durationField.value,
-                                ...(durationField.value === 'custom' ? { customDuration: customDurationField.valueAsNumber } : {}),
-                                clipId, fit: fields.videoFit.value, x: fields.videoX.valueAsNumber, y: fields.videoY.valueAsNumber,
-                                volume: clipVolume.valueAsNumber, loopTransition: fields.loopTransition.value,
-                                showAudiograph: fields.showAudiograph.checked, audiographStyle: fields.audiographStyle.value,
-                                audiographLocation: fields.audiographLocation.value, audiographPosition: fields.audiographPosition.value,
-                                audioTracks: audioTracks.map(track => ({
-                                    id: track.id, volume: track.volume.valueAsNumber, startAt: startAt(track),
-                                })),
-                            };
-                        } else if (type === 'print') {
-                            design.print = { size: fields.paperSize.value, orientation: fields.paperOrientation.value };
-                            if (design.print.size === 'custom') [design.print.width, design.print.height] = paper;
-                        }
-                        const body = card ? { intent: 'update', id: card.id, version: card.version, quoteId: String(quote.id), name, design }
-                            : { intent: 'create', quoteId: String(quote.id), name, design };
-                        const result = await savedQuoteCards.write(body, library.signal);
-                        card = result.card;
-                        onSaved?.(card);
-                        showStatus('Design saved to My Library.', true);
-                    },
+                if (original && !asNew) await submit(original.name);
+                else await cardNameDialog(createModal, {
+                    title: asNew ? 'Save design as' : 'Save design',
+                    submitLabel: asNew ? 'Save As' : 'Save design', name: '', returnTo, submit,
                 });
             } catch (error) {
                 if (!disposed) showStatus(error.message);
+            } finally {
+                saving = false;
             }
         },
-        async download() {
-            if (unavailableForType().length || (!ready && !pendingRender) || downloading || waitingForDuration()) return;
+        async download({ preview = true, returnTo } = {}) {
+            if (unavailableForType().length || (!ready && !pendingRender) || downloading || waitingForDuration()) {
+                if (!disposed) showStatus('Check the current settings and media before downloading.');
+                return false;
+            }
             const isVideo = cardType() === 'video';
             downloading = true;
             form.inert = true;
             stopVideoPreview();
-            syncExportButtons();
+            syncPlayer();
             try {
                 if (isVideo) setVideoBusy('Preparing video…');
                 while (pendingRender && !disposed) await pendingRender;
-                if (!ready || disposed) return;
+                if (!ready || disposed) return false;
                 showStatus();
                 if (cardType() === 'print') {
                     const pdf = await quoteCardPdf(canvas, quote.id, ...paper);
-                    if (!disposed) await previewQuoteCardPdf(createModal, pdf, () => downloadQuoteCard(pdf, card?.name), downloadButton);
-                    return;
+                    if (disposed) return false;
+                    if (preview) await previewQuoteCardPdf(createModal, pdf, () => downloadQuoteCard(pdf, card?.name), returnTo);
+                    else downloadQuoteCard(pdf, card?.name);
+                    return !disposed;
                 }
                 if (isVideo) {
                     const output = document.createElement('canvas');
@@ -1521,27 +1517,30 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                         downloadQuoteCard(file, card?.name);
                         showStatus('Video ready.', true);
                     }
-                    return;
+                    return !disposed;
                 }
                 const file = pngFile ?? await createPng();
-                if (disposed) return;
+                if (disposed) return false;
                 downloadQuoteCard(file, card?.name);
+                return true;
             } catch (error) {
                 if (!disposed) showStatus(error.message);
+                return false;
             } finally {
                 downloading = false;
                 form.inert = false;
                 if (!disposed) {
                     if (isVideo) setVideoBusy();
-                    syncExportButtons();
+                    syncPlayer();
                 }
             }
         },
-        async share() {
+        async share(returnTo) {
+            if (cardType() !== 'image') { showStatus('Use Download As to share this card as a file.'); return; }
             if (unavailableForType().length || !ready || sharing || (supportsShare && preparingPng)) return;
             showStatus();
             sharing = true;
-            syncExportButtons();
+            syncPlayer();
             let restoreFocus = false;
             try {
                 if (supportsShare && !pngFile) throw new Error('The PNG could not be prepared.');
@@ -1559,12 +1558,13 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             } finally {
                 sharing = false;
                 if (!disposed) {
-                    syncExportButtons();
-                    if (restoreFocus) shareButton?.focus({ preventScroll: true });
+                    syncPlayer();
+                    if (restoreFocus) returnTo?.focus({ preventScroll: true });
                 }
             }
         },
         async copy() {
+            if (cardType() !== 'image') { showStatus('Choose Image to copy the card as PNG.'); return; }
             if (unavailableForType().length || !ready || copying) return;
             showStatus();
             if (!supportsCopy) {
@@ -1573,7 +1573,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
             }
             if (preparingPng) return;
             copying = true;
-            syncExportButtons();
+            syncPlayer();
             try {
                 if (!pngFile) throw new Error('The PNG could not be prepared.');
                 await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngFile })]);
@@ -1587,7 +1587,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
                 }
             } finally {
                 copying = false;
-                if (!disposed) syncExportButtons();
+                if (!disposed) syncPlayer();
             }
         },
         destroy() {
@@ -1610,7 +1610,7 @@ function createEditor(quote, categoryImage, appIcon, library, createIcon, alert,
     };
 }
 
-export async function openQuoteImageEditor(trigger, { card, onSaved } = {}) {
+export async function openQuoteImageEditor(trigger, { card, onSaved, quoteId = card?.quoteId ?? trigger?.dataset.quoteImage } = {}) {
     if (!trigger || opening || trigger.hasAttribute('data-auth')) return;
     opening = true;
     trigger.setAttribute('aria-busy', 'true');
@@ -1618,19 +1618,24 @@ export async function openQuoteImageEditor(trigger, { card, onSaved } = {}) {
     status.textContent = '';
     let modal;
     let editor;
+    let menu;
+    let replacement;
+    const originalId = card?.id;
     const background = [];
     const controller = new AbortController();
     function close() {
         controller.abort();
+        menu?.destroy();
         editor?.destroy();
         modal?.destroy();
         background.forEach(element => { element.inert = false; });
         opening = false;
         if (trigger.isConnected) trigger.focus({ preventScroll: true });
+        if (replacement) queueMicrotask(() => { void openQuoteImageEditor(trigger, replacement); });
     }
     try {
         const url = new URL('/', location.href);
-        url.search = new URLSearchParams({ action: 'quote-image-editor', quote_id: card?.quoteId ?? trigger.dataset.quoteImage });
+        url.search = new URLSearchParams({ action: 'quote-image-editor', quote_id: quoteId });
         const [loader, response] = await Promise.all([
             prepareHelpers('ui.action.modal'),
             fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store', signal: controller.signal }),
@@ -1645,10 +1650,10 @@ export async function openQuoteImageEditor(trigger, { card, onSaved } = {}) {
                 onClose: close,
             });
         } else {
-            const [categoryImage, appIcon, library, { createIcon }, alert, createToggleGroup, createMediaPlayer, createBusyOverlay, createAccordion, createSwitch] = await Promise.all([
+            const [categoryImage, appIcon, library, { createIcon }, alert, createToggleGroup, createMediaPlayer, createBusyOverlay, createAccordion, createSwitch, createNavbar] = await Promise.all([
                 loadImage(quote.scene), loadImage(quotationIcon), openImageLibrary(controller.signal),
                 loader.get('ui.icons'), loader.get('ui.dialog.alert'), loader.get('ui.toggle.group'), loader.get('ui.media.player'),
-                loader.get('ui.busy.overlay'), loader.get('ui.accordion'), loader.get('ui.switch'),
+                loader.get('ui.busy.overlay'), loader.get('ui.accordion'), loader.get('ui.switch'), loader.get('ui.navbar'),
             ]);
             const restored = card
                 ? await resolveCardImages(quote, card.design, card.unavailableAssets ?? [], { background: categoryImage, icon: appIcon })
@@ -1657,32 +1662,24 @@ export async function openQuoteImageEditor(trigger, { card, onSaved } = {}) {
                 ({ tracks: restored.tracks } = await loadAccountMusic(controller.signal));
             }
             editor = createEditor(quote, categoryImage, appIcon, library, createIcon, alert, createModal, createToggleGroup,
-                createMediaPlayer, createBusyOverlay, createAccordion, createSwitch, { card, restored, onSaved });
+                createMediaPlayer, createBusyOverlay, createAccordion, createSwitch, { card, restored,
+                    onSaved: saved => { if (saved.id === originalId) onSaved?.(saved); } });
             modal = createModal({
                 title: card ? 'Edit Quote Card' : 'Create Quote Card', content: editor.content, size: 'full', className: 'quote-image-editor-modal',
                 draggable: false, workspaceBridge: false, autoBusy: false,
                 closeWhileBusy: true, escapeCloseWhileBusy: true,
                 initialFocus: '[data-change-quote]',
-                headerActions: [
-                    { id: 'save-design', label: 'Save design', className: 'quote-image-export quote-image-save-design',
-                        icon: createIcon('actions.save', { size: 20, decorative: true }).outerHTML,
-                        closeOnClick: false, onClick: editor.saveDesign },
-                    { id: 'share', label: 'Share', className: 'quote-image-export quote-image-share',
-                        icon: shareIcon, closeOnClick: false, onClick: editor.share },
-                    { id: 'copy', label: 'Copy', className: 'quote-image-export quote-image-copy-png',
-                        icon: createIcon('actions.copy', { size: 20, decorative: true }).outerHTML,
-                        closeOnClick: false, onClick: editor.copy },
-                    { id: 'download', label: 'Download', variant: 'primary', className: 'quote-image-export quote-image-save-png',
-                        icon: createIcon('actions.download', { size: 20, decorative: true }).outerHTML,
-                        closeOnClick: false, onClick: editor.download },
-                ],
                 onClose: close,
             });
-            const { headerActions } = modal.refs;
-            editor.bindExportButtons(headerActions.querySelector('.quote-image-save-png'),
-                headerActions.querySelector('.quote-image-share'), headerActions.querySelector('.quote-image-copy-png'),
-                headerActions.querySelector('.quote-image-save-design'),
-                message => modal.setBusy(Boolean(message), { message }));
+            const titleBlock = modal.refs.headerActions.closest('.ui-modal-header').querySelector('.ui-modal-title-block');
+            const host = document.createElement('div');
+            titleBlock.append(host);
+            menu = mountQuoteCardMenu(host, createNavbar, createModal, editor, nextCard => {
+                replacement = { card: nextCard, quoteId: nextCard?.quoteId ?? editor.quoteId(),
+                    onSaved: nextCard?.id === originalId ? onSaved : undefined };
+                void modal.close();
+            });
+            editor.bindVideoBusy(message => modal.setBusy(Boolean(message), { message }));
         }
         if (!modal.open()) throw new Error('The image editor could not open.');
         for (const element of document.querySelectorAll('body > :is(header, main, footer, .skip)')) {

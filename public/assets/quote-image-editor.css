@@ -21,7 +21,18 @@
   width:100vw;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0
 }
 .quote-image-editor-modal > .ui-modal > .ui-modal-body{display:flex;padding:0;min-height:0}
-.quote-image-editor-modal .quote-image-export{min-height:38px;padding-inline:10px}
+.quote-image-editor-modal .ui-modal-title{
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap
+}
+.quote-image-editor-modal .quote-card-menubar.ui-navbar{
+  flex-wrap:nowrap;width:max-content;max-width:100%;padding:0;border:0;background:transparent;box-shadow:none
+}
+.quote-card-menubar .ui-navbar-start{flex:0 0 auto}
+.quote-card-open-list,.quote-card-open-designs,.quote-card-share-details{display:grid;gap:8px}
+.quote-card-open-designs{max-height:40dvh;overflow:auto;padding:2px}
+.quote-card-open-designs .ui-button{justify-content:start;text-align:start;overflow-wrap:anywhere}
+.quote-card-open-list [hidden],.quote-card-open-list [role=status]:empty{display:none}
+.quote-card-share-details .ui-button{justify-self:start}
 .quote-image-editor-shell{display:flex;flex:1;min-width:0;min-height:0}
 .quote-image-editor-shell > [hidden]{display:none}
 .image-source-toolbar{display:flex;flex-wrap:wrap;gap:6px}
@@ -90,7 +101,7 @@
 .quote-image-text-color input[type=color]{flex:0 1 48px;min-width:0;width:48px;height:28px;padding:3px;cursor:pointer}
 .quote-image-text-color [data-reset-text-color]{min-height:28px;padding:2px 6px;font-size:.75rem}
 .quote-image-settings label[hidden],.quote-image-settings [role=status]:empty,.quote-image-error:empty{display:none}
-.quote-image-settings [hidden],.quote-image-editor-modal .quote-image-export[hidden],.quote-card-pdf-page[hidden]{display:none}
+.quote-image-settings [hidden],.quote-card-pdf-page[hidden]{display:none}
 .quote-image-settings :is([data-video-layout],[data-print-layout],[data-custom-paper]):not([hidden]){display:grid;gap:8px}
 .quote-image-settings input[type=file]{min-width:0;max-width:100%}
 .quote-card-pdf-page{display:block;width:auto;height:auto;max-width:100%;max-height:68dvh;margin-inline:auto}
@@ -186,10 +197,6 @@
 .quote-image-error{color:var(--ui-danger);font-size:.65625rem}
 .quote-image-error[data-success]{color:var(--ink)}
 @media(max-width:670px){
-  .quote-image-editor-modal .quote-image-export{width:38px;height:38px;padding:0}
-  .quote-image-export .ui-action-modal-button-label{
-    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap
-  }
   .quote-image-editor-modal > .ui-modal > .ui-modal-body{overflow:hidden}
   .quote-image-editor{grid-template-columns:minmax(0,1fr);grid-template-rows:min(36dvh,300px,45%) minmax(0,1fr)}
   .quote-image-editor:has(.quote-card-transport:not([hidden])){
