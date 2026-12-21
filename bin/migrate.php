@@ -100,6 +100,9 @@ $admin->exec("GRANT SELECT, INSERT, DELETE ON $database.customer_collection_trac
 $admin->exec("GRANT SELECT, INSERT, UPDATE (sort_position), DELETE ON $database.customer_collection_quotes TO $account");
 $admin->exec("GRANT SELECT, INSERT, DELETE ON $database.customer_images TO $account");
 $admin->exec("GRANT SELECT, INSERT, UPDATE, DELETE ON $database.customer_quote_cards TO $account");
+$admin->exec("GRANT SELECT, INSERT, UPDATE, DELETE ON $database.customer_personal_quotes TO $account");
+$admin->exec("GRANT SELECT, INSERT, UPDATE, DELETE ON $database.customer_personal_authors TO $account");
+$admin->exec("GRANT SELECT, INSERT, UPDATE (id, status, candidate_id) ON $database.personal_quote_submissions TO $account");
 $admin->exec("GRANT SELECT, INSERT, DELETE, UPDATE (position) ON $database.customer_music TO $account");
 $admin->exec("GRANT SELECT, INSERT ON $database.customer_google_identities TO $account");
 $admin->exec("GRANT SELECT, INSERT, DELETE, UPDATE (status, google_subject, email, picture_url, google_display_name, mailbox_authoritative) ON $database.customer_google_flows TO $account");
