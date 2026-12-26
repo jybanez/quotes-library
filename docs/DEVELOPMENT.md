@@ -13,6 +13,10 @@ The repository contains PHP application code, SQL/PHP migrations, JavaScript ass
 
 A reproducible installation sequence and minimum supported runtime versions still require validation in a clean environment.
 
+## QuickTime video uploads
+
+Set `QUOTES_FFMPEG_PATH` in the web PHP process environment to the absolute path of a maintained FFmpeg executable with MOV demuxing, H.264 and HEVC decoding, and libx264 and AAC encoding. PHP needs `proc_open` and a private writable temporary directory. Allow at least 60 seconds for the upload request so the converter can enforce its 45-second deadline. Verify with a small MOV through the web upload endpoint before enabling the feature in production. The endpoint limits both the upload and the stored MP4 to 32 MB.
+
 ## Example test with a disposable database
 
 The [ordered-contributor rollback test](../tests/ordered-work-contributors-fixture.php) verifies that removing a work's contributor mapping restores its prior attribution during a transaction. The test rolls the transaction back to preserve the active fixture.

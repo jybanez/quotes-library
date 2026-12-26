@@ -2,7 +2,7 @@ import { bindAuthModals, showAuthFeedback } from './auth-modals.js?v=password-re
 import { mountQuoteEngagement } from './quote-engagement.js?v=0.21.349-navbar';
 import { updateQuotationLockup } from './quotation-brand.js?v=835.3';
 import { openQuoteCollectionPicker } from './quote-collections.js?v=saved-cards-helper347';
-import { mountQuoteImageIcon, openQuoteImageEditor } from './quote-image-editor.js?v=personal-authors';
+import { mountQuoteImageIcon, openQuoteImageEditor } from './quote-image-editor.js?v=mov-upload';
 
 const navbar = document.querySelector('[data-library-navbar]');
 const feedback = document.querySelector('#auth-feedback');

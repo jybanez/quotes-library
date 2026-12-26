@@ -10,7 +10,7 @@ import { mountQuoteCardMenu } from './quote-card-menu.js?v=quote-card-menubar';
 import { openGoogleFontBrowser } from './quote-google-fonts.js?v=7';
 import { quotationIcon } from './quotation-brand.js?v=835.3';
 
-import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary, releaseVideo } from './customer-image-library.js?v=save-all-card-types';
+import { imagePickerFields, loadImage, mountImagePicker, openImageLibrary, releaseVideo } from './customer-image-library.js?v=mov-upload';
 import { openQuoteSearch } from './public-search.js?v=personal-quotes';
 import { openPersonalQuotePicker } from './personal-quotes.js?v=personal-authors';
 import { imageSourceButtons, mountDriveImagePicker } from './drive-image-picker.js?v=video-section';
@@ -106,7 +106,7 @@ function editorContent(createIcon, socialSizes) {
                     <span id="quote-card-video-heading">Video</span>
                 </div>
                 ${imagePickerFields('Upload', 'video')}
-                <p>MP4 or WebM up to 32 MB. Choose No video to use the background image.</p>
+                <p>MP4, WebM, or MOV up to 32 MB. MOV files are converted to MP4. Choose No video to use the background image.</p>
                 <fieldset data-video-framing disabled>
                     <label>Video fit <select name="videoFit" class="ui-input"><option value="fill">Fill</option><option value="fit">Fit</option></select></label>
                     <label>Horizontal position <input type="range" name="videoX" min="0" max="100" value="50"></label>

@@ -84,6 +84,6 @@ header('Content-Type: text/html; charset=UTF-8');
         } ?></button>
         <p id="import-status" role="status">Loading Google Picker…</p>
     </main>
-    <script type="module" src="/assets/drive-music-import.js?v=video-section"></script>
+    <script type="module" src="/assets/drive-music-import.js?v=mov-upload"></script>
 </body>
 </html>

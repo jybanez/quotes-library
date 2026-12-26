@@ -144,7 +144,7 @@ async function showVideoThumbnail(button, url, signal) {
 }
 
 export function imagePickerFields(label, kind = 'image') {
-    const accept = kind === 'video' ? '.mp4,.webm,video/mp4,video/webm' : '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp';
+    const accept = kind === 'video' ? '.mp4,.webm,.mov,video/mp4,video/webm,video/quicktime' : '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp';
     return `
         <div class="quote-image-thumbnails" data-image-options></div>
         <input type="file" accept="${accept}" multiple hidden>
