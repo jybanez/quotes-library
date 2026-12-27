@@ -435,11 +435,12 @@ function webQuoteSourceUrl(?array $source): ?string
     return trim($source['title'] ?? '') === '' ? null : webSourceLink($source['url'] ?? null);
 }
 
-function webListingsSql(array $scope, ?int $authorId = null): string
+function webListingsSql(array $scope, int|string|null $authorTarget = null): string
 {
-    $authorScoped = $authorId !== null;
+    $authorScoped = $authorTarget !== null;
+    $targetAuthors = is_string($authorTarget) ? 'SELECT id FROM authors WHERE LEFT(name, 1) = ?' : 'SELECT ? AS id';
     // Preselect all possible attribution paths; the normal publication and credit rules still decide visibility.
-    $candidateCtes = $authorScoped ? ', target_author AS (SELECT ? AS id), candidate_quotes AS (
+    $candidateCtes = $authorScoped ? ", target_author AS ($targetAuthors), candidate_quotes AS (
         SELECT q.id AS quote_id FROM quotes q JOIN target_author target ON target.id = q.author_id
         UNION
         SELECT approval.quote_id FROM website_owner_approvals approval
@@ -456,7 +457,7 @@ function webListingsSql(array $scope, ?int $authorId = null): string
         SELECT approval.quote_id FROM website_work_contributors contributor
             JOIN target_author target ON target.id = contributor.author_id
             JOIN website_owner_approvals approval ON approval.work_id = contributor.work_id
-    )' : '';
+    )" : '';
     $publication = '';
     $author = 'assessed.author';
     if (!empty($scope['website'])) {
@@ -517,10 +518,10 @@ function webListingsSql(array $scope, ?int $authorId = null): string
         )" . $authorListings;
 }
 
-function webListingsParams(array $scope, ?int $authorId = null): array
+function webListingsParams(array $scope, int|string|null $authorTarget = null): array
 {
     return [$scope['country'], 'public_web_display', $scope['language'], $scope['now'], empty($scope['website']) ? 'sandbox' : 'production',
-        ...($authorId === null ? [] : [$authorId]), $scope['country'], $scope['now']];
+        ...($authorTarget === null ? [] : [$authorTarget]), $scope['country'], $scope['now']];
 }
 
 function webQuery(array $scope, string $sql, array $params = []): PDOStatement
@@ -603,13 +604,14 @@ function webAuthors(array $scope, int $offset, ?string $letter = null): array
     $website = !empty($scope['website']);
     $from = $website ? 'web_author_listed w JOIN authors profile ON profile.id = w.author_id' : 'web_listed w';
     $name = $website ? 'profile.name' : 'w.author';
-    $params = webListingsParams($scope);
+    $authorTarget = $website ? $letter : null;
+    $params = webListingsParams($scope, $authorTarget);
     $letterFilter = '';
     if ($letter !== null) {
         $letterFilter = " AND LEFT($name, 1) = ?";
         $params[] = $letter;
     }
-    return webQuery($scope, webListingsSql($scope) . "
+    return webQuery($scope, webListingsSql($scope, $authorTarget) . "
         SELECT w.author_id, $name AS author, COUNT(*) AS quote_count
         FROM $from WHERE w.author_id IS NOT NULL$letterFilter
         GROUP BY w.author_id, $name ORDER BY author, w.author_id LIMIT 13 OFFSET $offset", $params)->fetchAll();
