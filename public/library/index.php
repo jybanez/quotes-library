@@ -15,6 +15,7 @@ require $root . '/app/common.php';
 require $root . '/app/review.php';
 require $root . '/app/publisher.php';
 require $root . '/app/public-library.php';
+require $root . '/app/public-category-shuffle.php';
 require $root . '/app/public-sources.php';
 require $root . '/app/public-search.php';
 require $root . '/app/http.php';
@@ -39,6 +40,23 @@ require $root . '/app/admin-area.php';
 
 try {
     [$path, $queryString] = array_pad(explode('?', $_SERVER['REQUEST_URI'] ?? '', 2), 2, '');
+    if (isset($_GET['shuffle']) && preg_match('#\A/library/(?:index\.php/)?category/[a-z]{2,24}\z#D', $path)) {
+        $seed = $_GET['shuffle'];
+        header('X-Robots-Tag: noindex, nofollow');
+        if (!is_string($seed) || !preg_match('/\A0{14}[0-9a-f]{2}\z/D', $seed)) {
+            http_response_code(410);
+            header('Content-Type: text/plain; charset=UTF-8');
+            exit('This shuffle link has expired. Open the category and choose Shuffle again.');
+        }
+        // Keep the lock open until PHP finishes serving this request.
+        $categoryShuffleSlot = webCategoryShuffleSlot();
+        if ($categoryShuffleSlot === null) {
+            http_response_code(429);
+            header('Retry-After: 2');
+            header('Content-Type: text/plain; charset=UTF-8');
+            exit('Shuffle is busy. Try again in a moment.');
+        }
+    }
     $sitemapRequest = in_array($path, ['/sitemap.xml', '/sitemap.php'], true);
     $manualPage = defined('QUOTES_API_MANUAL_PAGE');
     $pricingPage = defined('QUOTES_PRICING_PAGE');

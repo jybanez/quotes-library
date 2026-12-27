@@ -60,7 +60,7 @@ export function mountCategoryNavigation(root, scope) {
                 results.focus({ preventScroll: true });
                 results.scrollIntoView({ block: 'start' });
             } else if (action === 'order' && focusWasInResults) {
-                (results.querySelector('[data-category-navigation="order"] a') ?? results).focus({ preventScroll: true });
+                (results.querySelector('[data-category-navigation="order"] :is(button, a)') ?? results).focus({ preventScroll: true });
             }
         } catch (error) {
             if (controller.signal.aborted) return;
@@ -83,6 +83,15 @@ export function mountCategoryNavigation(root, scope) {
         if (!link || link.target || link.origin !== location.origin || link.pathname !== categoryPath) return;
         event.preventDefault();
         void load(new URL(link.href), link.closest('[data-category-navigation]').dataset.categoryNavigation);
+    });
+    results.addEventListener('submit', event => {
+        const form = event.target;
+        if (event.defaultPrevented || !form.matches('[data-category-navigation="order"] > form')) return;
+        const url = new URL(form.action);
+        if (url.origin !== location.origin || url.pathname !== categoryPath) return;
+        event.preventDefault();
+        url.search = new URLSearchParams(new FormData(form));
+        void load(url, 'order');
     });
     retry.addEventListener('click', () => {
         if (failed) void load(failed.url, failed.action);
