@@ -616,7 +616,10 @@ try {
         $section = 'author';
         $page = isset($match[2]) ? 1 : min(10000, positiveId($_GET['page'] ?? 1));
         $researchPortraitRequest = isset($match[2]) && !empty($scope['research']);
-        $rows = $shell || $researchPortraitRequest ? [] : webPublicQuotes($scope, 'author', $authorId, ($page - 1) * 12);
+        // The public portrait route checks author visibility through the credit lookup below.
+        $publicPortraitRequest = isset($match[2]) && !empty($scope['website']);
+        $rows = $shell || $researchPortraitRequest || $publicPortraitRequest
+            ? [] : webPublicQuotes($scope, 'author', $authorId, ($page - 1) * 12);
         $credit = $rows[0]['author'] ?? null;
         if ($shell || $researchPortraitRequest || !empty($scope['website']) || ($credit === null && $page > 1)) {
             $credit = webLibraryCredit($scope, $authorId, 'author');
