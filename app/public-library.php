@@ -435,10 +435,14 @@ function webQuoteSourceUrl(?array $source): ?string
     return trim($source['title'] ?? '') === '' ? null : webSourceLink($source['url'] ?? null);
 }
 
-function webListingsSql(array $scope, int|string|null $authorTarget = null): string
+function webListingsSql(array $scope, int|string|null $authorTarget = null, bool $firstAuthorPage = false): string
 {
-    $authorScoped = $authorTarget !== null;
-    $targetAuthors = is_string($authorTarget) ? 'SELECT id FROM authors WHERE LEFT(name, 1) = ?' : 'SELECT ? AS id';
+    $authorScoped = $firstAuthorPage || $authorTarget !== null;
+    $targetAuthors = match (true) {
+        $firstAuthorPage => "SELECT id FROM authors WHERE name <> 'Anonymous' ORDER BY name, id LIMIT 64",
+        is_string($authorTarget) => 'SELECT id FROM authors WHERE LEFT(name, 1) = ?',
+        default => 'SELECT ? AS id',
+    };
     // Preselect all possible attribution paths; the normal publication and credit rules still decide visibility.
     $candidateCtes = $authorScoped ? ", target_author AS ($targetAuthors), candidate_quotes AS (
         SELECT q.id AS quote_id FROM quotes q JOIN target_author target ON target.id = q.author_id
@@ -611,10 +615,20 @@ function webAuthors(array $scope, int $offset, ?string $letter = null): array
         $letterFilter = " AND LEFT($name, 1) = ?";
         $params[] = $letter;
     }
-    return webQuery($scope, webListingsSql($scope, $authorTarget) . "
+    $select = "
         SELECT w.author_id, $name AS author, COUNT(*) AS quote_count
-        FROM $from WHERE w.author_id IS NOT NULL$letterFilter
-        GROUP BY w.author_id, $name ORDER BY author, w.author_id LIMIT 13 OFFSET $offset", $params)->fetchAll();
+        FROM $from WHERE w.author_id IS NOT NULL$letterFilter";
+    $order = " GROUP BY w.author_id, $name ORDER BY author, w.author_id LIMIT 13 OFFSET $offset";
+    if ($website && $letter === null && $offset === 0) {
+        // Probe the earliest names in directory order. A full first page and its lookahead
+        // are conclusive; otherwise later authors may still qualify.
+        $rows = webQuery($scope, webListingsSql($scope, firstAuthorPage: true) . $select
+            . ' AND w.author_id IN (SELECT id FROM target_author)' . $order, $params)->fetchAll();
+        if (count($rows) === 13) {
+            return $rows;
+        }
+    }
+    return webQuery($scope, webListingsSql($scope, $authorTarget) . $select . $order, $params)->fetchAll();
 }
 
 function webSitemapPaths(array $scope): array
