@@ -146,8 +146,10 @@ function catalogScope(array $data): array
     return [$country, $use, strtolower($language)];
 }
 
-function assessedCatalogSql(bool $website = false, bool $dailyRotation = false): string
+function assessedCatalogSql(bool $website = false, bool $dailyRotation = false, string $candidateCtes = ''): string
 {
+    $quoteSource = $candidateCtes === '' ? 'quotes q'
+        : 'candidate_quotes candidate STRAIGHT_JOIN quotes q ON q.id = candidate.quote_id';
     $editorialTime = $website ? ' OR e.decided_at > s.evaluated_at' : '';
     $rightsTime = $website ? ' OR r.decided_at > s.evaluated_at' : '';
     $rotationExclusion = $dailyRotation ? "WHEN EXISTS (
@@ -155,7 +157,7 @@ function assessedCatalogSql(bool $website = false, bool $dailyRotation = false):
                         WHERE owner_exclusion.candidate_id = q.candidate_id
                     ) THEN 'owner_daily_rotation_excluded'" : '';
     return <<<SQL
-        WITH release_scope AS (SELECT ? country_code, ? use_code, ? language, CAST(? AS DATETIME(6)) evaluated_at, ? environment),
+        WITH release_scope AS (SELECT ? country_code, ? use_code, ? language, CAST(? AS DATETIME(6)) evaluated_at, ? environment)$candidateCtes,
         assessed AS (
             SELECT q.id, q.candidate_id, q.exact_text,
                 COALESCE(a.name, IF(q.attribution_status = 'anonymous_documented', 'Anonymous', q.research_author_label)) AS author,
@@ -193,7 +195,7 @@ function assessedCatalogSql(bool $website = false, bool $dailyRotation = false):
                     WHEN NOT EXISTS (SELECT 1 FROM quote_categories tagged WHERE tagged.quote_id = q.id) THEN 'uncategorized'
                     ELSE NULL
                 END AS exclusion
-            FROM quotes q CROSS JOIN release_scope s
+            FROM $quoteSource CROSS JOIN release_scope s
             LEFT JOIN authors a ON a.id = q.author_id
             LEFT JOIN quote_editorial_decisions e ON e.id = (
                 SELECT MAX(history.id) FROM quote_editorial_decisions history WHERE history.quote_id = q.id

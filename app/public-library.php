@@ -435,8 +435,28 @@ function webQuoteSourceUrl(?array $source): ?string
     return trim($source['title'] ?? '') === '' ? null : webSourceLink($source['url'] ?? null);
 }
 
-function webListingsSql(array $scope): string
+function webListingsSql(array $scope, ?int $authorId = null): string
 {
+    $authorScoped = $authorId !== null;
+    // Preselect all possible attribution paths; the normal publication and credit rules still decide visibility.
+    $candidateCtes = $authorScoped ? ', target_author AS (SELECT ? AS id), candidate_quotes AS (
+        SELECT q.id AS quote_id FROM quotes q JOIN target_author target ON target.id = q.author_id
+        UNION
+        SELECT approval.quote_id FROM website_owner_approvals approval
+            JOIN target_author target ON target.id = approval.author_id
+        UNION
+        SELECT approval.quote_id FROM website_owner_approval_coauthor coauthor
+            JOIN target_author target ON target.id = coauthor.author_id
+            JOIN website_owner_approvals approval ON approval.id = coauthor.approval_id
+        UNION
+        SELECT q.id FROM website_work_contributors contributor
+            JOIN target_author target ON target.id = contributor.author_id
+            JOIN quotes q ON q.work_id = contributor.work_id
+        UNION
+        SELECT approval.quote_id FROM website_work_contributors contributor
+            JOIN target_author target ON target.id = contributor.author_id
+            JOIN website_owner_approvals approval ON approval.work_id = contributor.work_id
+    )' : '';
     $publication = '';
     $author = 'assessed.author';
     if (!empty($scope['website'])) {
@@ -452,7 +472,9 @@ function webListingsSql(array $scope): string
     $authorListings = '';
     if (!empty($scope['website'])) {
         $at = '(SELECT evaluated_at FROM release_scope)';
-        $owner = ', owner_listed AS (' . websiteOwnerListingsSql($at, '(SELECT language FROM release_scope)', true) . ')';
+        $owner = ', owner_listed AS (' . websiteOwnerListingsSql(
+            $at, '(SELECT language FROM release_scope)', true, $authorScoped
+        ) . ')';
         $legacyExclusion = " AND NOT EXISTS (SELECT 1 FROM website_owner_publication_events e
             WHERE e.quote_id = q.id AND e.occurred_at <= $at) UNION ALL SELECT * FROM owner_listed";
         $authorListings = ', web_work_listed AS (
@@ -482,7 +504,7 @@ function webListingsSql(array $scope): string
         )';
     }
 
-    return assessedCatalogSql(!empty($scope['website'])) . $owner . "
+    return assessedCatalogSql(!empty($scope['website']), candidateCtes: $candidateCtes) . $owner . "
         , web_listed AS (
             SELECT assessed.id, $author AS author, listed.source_url, listed.primary_category_id,
                 q.exact_text, q.author_id, q.work_id, NULL AS source_title, q.source_date, NULL AS date_label,
@@ -495,10 +517,10 @@ function webListingsSql(array $scope): string
         )" . $authorListings;
 }
 
-function webListingsParams(array $scope): array
+function webListingsParams(array $scope, ?int $authorId = null): array
 {
     return [$scope['country'], 'public_web_display', $scope['language'], $scope['now'], empty($scope['website']) ? 'sandbox' : 'production',
-        $scope['country'], $scope['now']];
+        ...($authorId === null ? [] : [$authorId]), $scope['country'], $scope['now']];
 }
 
 function webQuery(array $scope, string $sql, array $params = []): PDOStatement
@@ -549,10 +571,10 @@ function webLibraryCredit(array $scope, int $id, string $section): ?string
         return researchLibraryCredit($scope, $id, $section);
     }
     if ($section === 'author' && !empty($scope['website'])) {
-        $credit = webQuery($scope, webListingsSql($scope) . '
+        $credit = webQuery($scope, webListingsSql($scope, $id) . '
             SELECT profile.name FROM web_author_listed listed
             JOIN authors profile ON profile.id = listed.author_id WHERE listed.author_id = ? LIMIT 1',
-            [...webListingsParams($scope), $id])->fetchColumn();
+            [...webListingsParams($scope, $id), $id])->fetchColumn();
         return $credit === false ? null : $credit;
     }
     $matchColumn = $section === 'author' ? 'listed.author_id' : 'listed.id';
@@ -645,6 +667,7 @@ function webPublicQuotes(array $scope, string $selection, int|string|array|null 
         return researchLibraryQuotes($scope, $selection, $value, $offset, $topic, $shuffle);
     }
     $website = !empty($scope['website']);
+    $authorId = $website && $selection === 'author' ? (int) $value : null;
     if ($selection === 'search' && !$value) {
         return [];
     }
@@ -658,7 +681,7 @@ function webPublicQuotes(array $scope, string $selection, int|string|array|null 
             : 'listed.author_id = ?',
         'category' => 'EXISTS (SELECT 1 FROM quote_categories tagged WHERE tagged.quote_id = q.id AND tagged.category_id = ?)',
     };
-    $params = webListingsParams($scope);
+    $params = webListingsParams($scope, $authorId);
     if (!$website) {
         $params[] = $scope['now'];
         $params[] = $scope['country'];
@@ -694,7 +717,7 @@ function webPublicQuotes(array $scope, string $selection, int|string|array|null 
         SELECT MAX(r.id) FROM quote_rights_decisions r WHERE r.quote_id = q.id
         AND r.country_code = ? AND r.use_code = 'public_web_copy'
     )";
-    $quotes = webQuery($scope, webListingsSql($scope) . "
+    $quotes = webQuery($scope, webListingsSql($scope, $authorId) . "
         SELECT q.id, listed.exact_text, listed.author_id, listed.author, w.id AS work_id, w.title AS work,
             q.edition, q.locator, listed.translator, listed.source_url, listed.source_date,
             listed.source_title, listed.date_label, listed.owner_policy, q.attribution_status, $ownerFields

@@ -75,13 +75,16 @@ function websiteOwnerRestrictionsSql(string $at): string
         )";
 }
 
-function websiteOwnerListingsSql(string $at, string $language, bool $includeApprovalId = false): string
+function websiteOwnerListingsSql(string $at, string $language, bool $includeApprovalId = false, bool $authorScoped = false): string
 {
     $approvalId = $includeApprovalId ? ', approval.id AS owner_approval_id' : '';
+    $eventSource = $authorScoped
+        ? 'candidate_quotes candidate STRAIGHT_JOIN website_owner_publication_events event ON event.quote_id = candidate.quote_id'
+        : 'website_owner_publication_events event';
     return "SELECT q.id, approval.display_attribution AS author, approval.source_url, NULL AS primary_category_id,
         approval.approved_text AS exact_text, approval.author_id, approval.work_id, approval.source_title,
         approval.source_date, approval.date_label, approval.translator, 1 AS owner_policy$approvalId
-        FROM website_owner_publication_events event
+        FROM $eventSource
         JOIN website_owner_approvals approval ON approval.id = event.approval_id AND approval.quote_id = event.quote_id
         JOIN quotes q ON q.id = event.quote_id
         WHERE event.id = (SELECT MAX(e.id) FROM website_owner_publication_events e

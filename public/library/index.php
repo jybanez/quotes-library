@@ -621,7 +621,11 @@ try {
         $rows = $shell || $researchPortraitRequest || $publicPortraitRequest
             ? [] : webPublicQuotes($scope, 'author', $authorId, ($page - 1) * 12);
         $credit = $rows[0]['author'] ?? null;
-        if ($shell || $researchPortraitRequest || !empty($scope['website']) || ($credit === null && $page > 1)) {
+        if (!empty($scope['website']) && $rows !== []) {
+            // The author quote list already confirmed this profile's public visibility.
+            $name = webQuery($scope, 'SELECT name FROM authors WHERE id = ?', [$authorId])->fetchColumn();
+            $credit = $name === false ? null : $name;
+        } elseif ($shell || $researchPortraitRequest || !empty($scope['website']) || ($credit === null && $page > 1)) {
             $credit = webLibraryCredit($scope, $authorId, 'author');
         }
         if ($credit === null) {
