@@ -462,15 +462,33 @@
         <?php else: ?>
             <h1 class="page-title">Authors</h1>
             <?php if ($showAuthorLetters): ?>
-                <nav class="author-letter-filter" aria-labelledby="author-letter-filter-label">
-                    <p id="author-letter-filter-label">Browse by first letter</p>
-                    <div class="author-letter-links">
-                        <?php foreach ([null, ...range('A', 'Z')] as $letter): ?>
-                            <?php $selected = $authorLetter === $letter; ?>
-                            <a class="button<?= $selected ? ' primary' : '' ?>"
-                                href="<?= webE($canonicalPath . ($letter === null ? '' : '?letter=' . $letter)) ?>"
-                                <?= $selected ? 'aria-current="page"' : '' ?>><?= webE($letter ?? 'All') ?></a>
-                        <?php endforeach ?>
+                <nav class="author-letter-filter" aria-label="Browse by first letter">
+                    <div class="author-letter-desktop">
+                        <p>Browse by first letter</p>
+                        <div class="author-letter-links">
+                            <?php foreach ([null, ...range('A', 'Z')] as $letter): ?>
+                                <?php $selected = $authorLetter === $letter; ?>
+                                <a class="button<?= $selected ? ' primary' : '' ?>"
+                                    href="<?= webE($canonicalPath . ($letter === null ? '' : '?letter=' . $letter)) ?>"
+                                    <?= $selected ? 'aria-current="page"' : '' ?>><?= webE($letter ?? 'All') ?></a>
+                            <?php endforeach ?>
+                        </div>
+                    </div>
+                    <div class="author-letter-mobile">
+                        <a class="button author-letter-all<?= $authorLetter === null ? ' primary' : '' ?>"
+                            href="<?= webE($canonicalPath) ?>" <?= $authorLetter === null ? 'aria-current="page"' : '' ?>>
+                            All<?php if ($authorLetter === null): ?><span aria-hidden="true">✓</span><?php endif ?>
+                        </a>
+                        <details>
+                            <summary class="button"><?= $authorLetter === null ? 'Choose a letter' : 'Letter: ' . webE($authorLetter) ?></summary>
+                            <div class="author-letter-links">
+                                <?php foreach (range('A', 'Z') as $letter): ?>
+                                    <?php $selected = $authorLetter === $letter; ?>
+                                    <a class="button<?= $selected ? ' primary' : '' ?>" href="<?= webE($canonicalPath . '?letter=' . $letter) ?>"
+                                        <?= $selected ? 'aria-current="page"' : '' ?>><?= webE($letter) ?><?php if ($selected): ?><span aria-hidden="true">✓</span><?php endif ?></a>
+                                <?php endforeach ?>
+                            </div>
+                        </details>
                     </div>
                 </nav>
                 <?php if ($authorLetter !== null): ?>
