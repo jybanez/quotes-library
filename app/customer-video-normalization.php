@@ -4,7 +4,11 @@ declare(strict_types=1);
 function normalizeCustomerMov(string $bytes, int $limitBytes): string
 {
     $configured = getenv('QUOTES_FFMPEG_PATH');
-    $ffmpeg = $configured !== false && $configured !== '' ? realpath($configured) : false;
+    if ($configured === false || $configured === '') {
+        $local = dirname(__DIR__) . '/config/local-ffmpeg.php';
+        $configured = is_file($local) ? require $local : null;
+    }
+    $ffmpeg = is_string($configured) && $configured !== '' ? realpath($configured) : false;
     if ($ffmpeg === false || !is_file($ffmpeg) || !function_exists('proc_open')) {
         throw new InputError('MOV conversion is temporarily unavailable. Upload an MP4 or try again later.', 503);
     }

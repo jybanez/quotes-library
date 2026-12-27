@@ -15,7 +15,7 @@ A reproducible installation sequence and minimum supported runtime versions stil
 
 ## QuickTime video uploads
 
-Set `QUOTES_FFMPEG_PATH` in the web PHP process environment to the absolute path of a maintained FFmpeg executable with MOV demuxing, H.264 and HEVC decoding, and libx264 and AAC encoding. PHP needs `proc_open` and a private writable temporary directory. Allow at least 60 seconds for the upload request so the converter can enforce its 45-second deadline. Verify with a small MOV through the web upload endpoint before enabling the feature in production. The endpoint limits both the upload and the stored MP4 to 32 MB.
+Set `QUOTES_FFMPEG_PATH` in the web PHP process environment, or have the private `config/local-ffmpeg.php` return the absolute executable path. Use a maintained FFmpeg build with MOV demuxing, H.264 and HEVC decoding, and libx264 and AAC encoding. PHP needs `proc_open` and a private writable temporary directory. Allow at least 60 seconds for the upload request so the converter can enforce its 45-second deadline. Verify with a small MOV through the web upload endpoint. The endpoint limits both the upload and the stored MP4 to 32 MB.
 
 ## Example test with a disposable database
 
