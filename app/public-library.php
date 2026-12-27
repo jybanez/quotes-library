@@ -435,11 +435,11 @@ function webQuoteSourceUrl(?array $source): ?string
     return trim($source['title'] ?? '') === '' ? null : webSourceLink($source['url'] ?? null);
 }
 
-function webListingsSql(array $scope, int|string|null $authorTarget = null, bool $firstAuthorPage = false): string
+function webListingsSql(array $scope, int|string|null $authorTarget = null, ?int $authorPrefixLimit = null): string
 {
-    $authorScoped = $firstAuthorPage || $authorTarget !== null;
+    $authorScoped = $authorPrefixLimit !== null || $authorTarget !== null;
     $targetAuthors = match (true) {
-        $firstAuthorPage => "SELECT id FROM authors WHERE name <> 'Anonymous' ORDER BY name, id LIMIT 64",
+        $authorPrefixLimit !== null => "SELECT id FROM authors WHERE name <> 'Anonymous' ORDER BY name, id LIMIT $authorPrefixLimit",
         is_string($authorTarget) => 'SELECT id FROM authors WHERE LEFT(name, 1) = ?',
         default => 'SELECT ? AS id',
     };
@@ -619,10 +619,11 @@ function webAuthors(array $scope, int $offset, ?string $letter = null): array
         SELECT w.author_id, $name AS author, COUNT(*) AS quote_count
         FROM $from WHERE w.author_id IS NOT NULL$letterFilter";
     $order = " GROUP BY w.author_id, $name ORDER BY author, w.author_id LIMIT 13 OFFSET $offset";
-    if ($website && $letter === null && $offset === 0) {
-        // Probe the earliest names in directory order. A full first page and its lookahead
+    if ($website && $letter === null && $offset >= 0 && $offset <= 132) {
+        // Probe a bounded prefix in directory order. A full page and its lookahead
         // are conclusive; otherwise later authors may still qualify.
-        $rows = webQuery($scope, webListingsSql($scope, firstAuthorPage: true) . $select
+        $authorPrefixLimit = max(64, $offset + 40);
+        $rows = webQuery($scope, webListingsSql($scope, authorPrefixLimit: $authorPrefixLimit) . $select
             . ' AND w.author_id IN (SELECT id FROM target_author)' . $order, $params)->fetchAll();
         if (count($rows) === 13) {
             return $rows;
