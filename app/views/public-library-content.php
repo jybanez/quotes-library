@@ -408,7 +408,10 @@
         <div data-category-results role="region" aria-label="Quotes" tabindex="-1">
             <?php if ($shuffle !== null || ($rows && ($page > 1 || count($rows) > 1))): ?>
                 <nav class="actions category-order" aria-label="Quote order" data-category-navigation="order">
-                    <a class="button" rel="nofollow" href="<?= webE($canonicalPath) ?>?shuffle=<?= bin2hex(random_bytes(8)) ?>"><?= $shuffle === null ? 'Shuffle' : 'Shuffle again' ?></a>
+                    <form method="get" action="<?= webE($canonicalPath) ?>">
+                        <input type="hidden" name="shuffle" value="<?= webE(webNextCategoryShuffle($shuffle)) ?>">
+                        <button type="submit" class="button"><?= $shuffle === null ? 'Shuffle' : 'Shuffle again' ?></button>
+                    </form>
                     <?php if ($shuffle !== null): ?><a class="text-link" href="<?= webE($canonicalPath) ?>">Default order</a><?php endif ?>
                 </nav>
             <?php endif ?>

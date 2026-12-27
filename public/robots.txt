@@ -1,2 +1,3 @@
 User-agent: *
+Disallow: /library/category/*?*shuffle=
 Sitemap: https://quotes.wizaya.com/sitemap.xml

@@ -1,5 +1,5 @@
 import { mountLibraryBody } from './library-content.js?v=0.21.349-navbar';
-import { mountCategoryNavigation } from './category-navigation.js?v=0.21.349-navbar';
+import { mountCategoryNavigation } from './category-navigation.js?v=bounded-shuffle';
 import { mountQuoteEngagement } from './quote-engagement.js?v=0.21.349-navbar';
 
 import { bindQuotePlayer } from './quote-player.js?v=collection-bookmarks-helper347';
