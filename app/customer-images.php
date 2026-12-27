@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/system-settings.php';
 require_once __DIR__ . '/customer-media-disk.php';
+require_once __DIR__ . '/customer-video-normalization.php';
 const CUSTOMER_IMAGE_MAX_PIXELS = 24_000_000;
 const CUSTOMER_BACKGROUND_VIDEO_LIMIT_MB = 32;
 const CUSTOMER_BACKGROUND_VIDEO_MIME_TYPES = ['video/mp4', 'video/webm'];
@@ -68,8 +69,14 @@ function addCustomerImage(int $userId): array
     $size = strlen($image);
     if ($video) {
         $mime = $size <= $limitBytes ? (new finfo(FILEINFO_MIME_TYPE))->buffer($image) : false;
+        if ($mime === 'video/quicktime') {
+            $image = normalizeCustomerMov($image, $limitBytes);
+            $mime = 'video/mp4';
+            $size = strlen($image);
+            $name = mb_substr(preg_replace('/\.mov$/i', '', $name) ?: 'Video', 0, 251) . '.mp4';
+        }
         if (!in_array($mime, CUSTOMER_BACKGROUND_VIDEO_MIME_TYPES, true)) {
-            throw new InputError("Choose an MP4 or WebM video up to $limitMB MB.");
+            throw new InputError("Choose an MP4, WebM, or MOV video up to $limitMB MB.");
         }
         $thumbnail = null;
     } else {

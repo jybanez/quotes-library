@@ -10,7 +10,7 @@ const video = kind === 'video';
 const background = kind === 'background';
 const fileType = background ? 'image or video' : video ? 'video' : music ? 'MP3' : 'image';
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp'];
-const videoTypes = ['video/mp4', 'video/webm'];
+const videoTypes = ['video/mp4', 'video/webm', 'video/quicktime'];
 const mimeTypes = background ? [...imageTypes, ...videoTypes] : video ? videoTypes : music ? ['audio/mpeg'] : imageTypes;
 
 function loadScript(src) {
@@ -31,7 +31,7 @@ async function downloadFile(id, token, maxBytes) {
     if (!details.ok) throw new Error(`Drive did not provide details for this file. Try again or choose another ${fileType}.`);
     const metadata = await details.json();
     const size = Number(metadata.size);
-    const extension = background ? /\.(?:jpe?g|png|webp|mp4|webm)$/i : video ? /\.(?:mp4|webm)$/i : music ? /\.mp3$/i : /\.(?:jpe?g|png|webp)$/i;
+    const extension = background ? /\.(?:jpe?g|png|webp|mp4|webm|mov)$/i : video ? /\.(?:mp4|webm|mov)$/i : music ? /\.mp3$/i : /\.(?:jpe?g|png|webp)$/i;
     if (!metadata.capabilities?.canDownload || !mimeTypes.includes(metadata.mimeType)
         || typeof metadata.name !== 'string' || !extension.test(metadata.name)) {
         throw new Error(`Choose a downloadable ${fileType} in a supported format.`);

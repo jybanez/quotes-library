@@ -101,7 +101,7 @@ async function start() {
         if (collections && !find('[data-collection-create-upgrade]')) await mountCustomerCollections(collections, uiLoader, showError);
         const savedCards = find('[data-saved-quote-cards]');
         if (savedCards) {
-            const { mountSavedQuoteCards } = await import('./saved-quote-cards.js?v=personal-authors');
+            const { mountSavedQuoteCards } = await import('./saved-quote-cards.js?v=mov-upload');
             mountSavedQuoteCards(savedCards, uiLoader);
         }
         const personalQuotes = find('[data-personal-quotes]');
@@ -110,7 +110,7 @@ async function start() {
                 import('./personal-quotes.js?v=personal-authors'), uiLoader.get('ui.action.modal'),
             ]);
             mountPersonalQuotes(personalQuotes, createModal, async (trigger, personalQuoteId) => {
-                const { openQuoteImageEditor } = await import('./quote-image-editor.js?v=personal-authors');
+                const { openQuoteImageEditor } = await import('./quote-image-editor.js?v=mov-upload');
                 await openQuoteImageEditor(trigger, { personalQuoteId });
             });
         }
