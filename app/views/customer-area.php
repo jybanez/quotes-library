@@ -4,7 +4,7 @@ $unread = (int) $customerCounts['unread'];
 ?>
 <div class="customer-area">
     <div class="customer-content<?= in_array($customerSection, ['billing', 'media-storage'], true) ? ' customer-content--fixed-heading' : '' ?>">
-        <?php if ($customerSection !== 'collections' || $customerPageLocked): ?>
+        <?php if ($customerPageLocked || !in_array($customerSection, ['collections', 'personal-quotes'], true)): ?>
         <header class="customer-heading">
             <h1><?= e($collectionPage['collection']['name'] ?? ($customerSection === 'reflections' ? 'My reflections' : $current['label'])) ?></h1>
             <?php if ($customerSection === 'notifications'): ?><span class="customer-notification-total"><?= number_format($unread) ?> unread</span><?php endif ?>
@@ -33,15 +33,26 @@ $unread = (int) $customerCounts['unread'];
         <?php elseif ($customerSection === 'collections'): ?>
             <?php require __DIR__ . '/customer-collections.php'; ?>
         <?php elseif ($customerSection === 'personal-quotes'): ?>
-            <section data-personal-quotes aria-label="Personal Quotes">
-                <p class="customer-byline">Your quotes are private. Submit a copy for review if you want the Wizaya Quotes team to consider publishing it.</p>
-                <form class="saved-card-actions" data-personal-quote-search role="search">
-                    <input class="ui-input" name="q" type="search" maxlength="160" aria-label="Search personal quotes">
-                    <button type="submit" class="ui-button">Search</button>
+            <section class="personal-quotes-page" data-personal-quotes aria-labelledby="personal-quotes-heading">
+                <header class="customer-heading personal-quotes-heading">
+                    <h1 id="personal-quotes-heading">Personal Quotes</h1>
+                    <p class="customer-byline">Saved quotes are private. You can submit a copy to Wizaya Quotes for review.</p>
                     <button type="button" class="ui-button ui-button-primary" data-personal-quote-add>Add personal quote</button>
-                    <button type="button" class="ui-button" data-personal-author-manage>Manage authors</button>
-                </form>
+                </header>
+                <div class="personal-quotes-toolbar">
+                    <form data-personal-quote-search role="search">
+                        <input class="ui-input" name="q" type="search" maxlength="160"
+                            aria-label="Search personal quotes" placeholder="Search personal quotes">
+                        <button type="submit" class="ui-button">Search</button>
+                    </form>
+                    <button type="button" class="ui-button ui-button-borderless" data-personal-author-manage>Manage authors</button>
+                </div>
                 <p role="status" data-personal-quote-status></p>
+                <div class="customer-card personal-quotes-empty" data-personal-quote-empty role="status" hidden>
+                    <h2></h2>
+                    <p>Save a quote, its attribution, and any private notes you want to keep.</p>
+                    <button type="button" class="ui-button ui-button-borderless" data-personal-quote-clear hidden>Clear search</button>
+                </div>
                 <div class="saved-card-list" data-personal-quote-list></div>
                 <button type="button" class="ui-button" data-personal-quote-more hidden>Load more</button>
             </section>

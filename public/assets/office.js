@@ -106,13 +106,14 @@ async function start() {
         }
         const personalQuotes = find('[data-personal-quotes]');
         if (personalQuotes) {
-            const [{ mountPersonalQuotes }, createModal] = await Promise.all([
-                import('./personal-quotes.js?v=personal-authors'), uiLoader.get('ui.action.modal'),
+            const [{ mountPersonalQuotes }, createModal, createDropdown, { createIcon }] = await Promise.all([
+                import('./personal-quotes.js?v=personal-quotes-layout'), uiLoader.get('ui.action.modal'),
+                uiLoader.get('ui.dropdown'), uiLoader.get('ui.icons'),
             ]);
-            mountPersonalQuotes(personalQuotes, createModal, async (trigger, personalQuoteId) => {
+            mountPersonalQuotes(personalQuotes, { createModal, createDropdown, createIcon, async openEditor(trigger, personalQuoteId) {
                 const { openQuoteImageEditor } = await import('./quote-image-editor.js?v=mov-upload');
                 await openQuoteImageEditor(trigger, { personalQuoteId });
-            });
+            } });
         }
         const notifications = find('[data-notification-timeline]');
         if (notifications) await mountNotificationTimeline(notifications, uiLoader);
