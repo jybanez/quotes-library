@@ -53,8 +53,7 @@ try {
         if ($pending !== null) {
             $account = activateRegistration($token, inputPassword($_POST));
             quotesGoogleImportAvatar($account['id'], $account['picture']);
-            session_regenerate_id(true);
-            $_SESSION = ['user_id' => $account['id'], 'access_version' => 0];
+            startQuotesAuthenticatedSignIn((int) $account['id'], 0, true);
             header('Location: ' . $account['destination'], true, 303);
             exit;
         }

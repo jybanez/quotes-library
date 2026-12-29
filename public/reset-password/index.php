@@ -40,6 +40,7 @@ try {
         }
         $token = input($_POST, 'token', 64);
         completeCustomerPasswordReset($token, confirmedPassword($_POST));
+        forgetQuotesRememberedLogin();
         $_SESSION = [];
         session_regenerate_id(true);
         header('Location: /reset-password/?complete=1', true, 303);

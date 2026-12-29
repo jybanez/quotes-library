@@ -137,8 +137,7 @@ try {
                 exit;
             }
             quotesGoogleImportAvatar($accountSession['user_id'], $flow['picture_url']);
-            session_regenerate_id(true);
-            $_SESSION = ['user_id' => $accountSession['user_id'], 'access_version' => $accountSession['access_version']];
+            startQuotesAuthenticatedSignIn((int) $accountSession['user_id'], (int) $accountSession['access_version'], true);
             if ($accountSession['new']) {
                 session_write_close();
                 sendGoogleRegistrationWelcome($flow['email']);

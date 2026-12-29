@@ -77,6 +77,7 @@ $admin->exec("GRANT INSERT, UPDATE (source_review_version, approved_by, listed_a
 $admin->exec("GRANT SELECT, INSERT, UPDATE (revoked_at) ON $database.api_keys TO $account");
 $admin->exec("GRANT SELECT, INSERT, UPDATE ON $database.api_key_windows TO $account");
 $admin->exec("GRANT SELECT, INSERT, UPDATE, DELETE ON $database.login_attempts TO $account");
+$admin->exec("GRANT SELECT, INSERT, DELETE ON $database.customer_remembered_logins TO $account");
 $admin->exec("GRANT EXECUTE ON PROCEDURE $database.register_quotes_customer TO $account");
 $admin->exec("GRANT EXECUTE ON PROCEDURE $database.update_quotes_account_name TO $account");
 $admin->exec("GRANT EXECUTE ON PROCEDURE $database.change_quotes_account_password TO $account");

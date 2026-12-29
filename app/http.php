@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/customer-registration.php';
 require_once __DIR__ . '/member-profiles.php';
 require_once __DIR__ . '/profile-images.php';
+require_once __DIR__ . '/customer-remembered-sign-in.php';
 
 function startQuotesSession(): void
 {
@@ -28,17 +29,37 @@ function csrf(): string
 
 function currentUser(): ?array
 {
-    if (!isset($_SESSION['user_id'])) {
+    $id = $_SESSION['user_id'] ?? null;
+    $boundToken = $_SESSION['remembered_login_hash'] ?? null;
+    $token = $id === null ? browserRememberedLoginHash() : $boundToken;
+    if ($id === null && $token === null) {
         return null;
     }
-    $user = query('SELECT u.id, u.email, u.full_name, u.avatar_version, u.role, u.access_version,
-        EXISTS (SELECT 1 FROM rights_reviewers rr WHERE rr.user_id = u.id) AS rights_authority
-        FROM users u WHERE u.active = TRUE AND u.id = ? AND u.access_version = ?',
-        [userId(), $_SESSION['access_version'] ?? 0])->fetch();
-    if (!$user) {
-        unset($_SESSION['user_id'], $_SESSION['access_version']);
+    $columns = 'u.id, u.email, u.full_name, u.avatar_version, u.role, u.access_version,
+        EXISTS (SELECT 1 FROM rights_reviewers rr WHERE rr.user_id = u.id) AS rights_authority';
+    if ($token === null) {
+        $user = query("SELECT $columns FROM users u WHERE u.active = TRUE AND u.id = ? AND u.access_version = ?",
+            [$id, $_SESSION['access_version'] ?? 0])->fetch();
+    } else {
+        $account = $id === null ? '' : ' AND u.id = ?';
+        $user = query("SELECT $columns FROM customer_remembered_logins remembered
+            JOIN users u ON u.id = remembered.user_id AND u.access_version = remembered.access_version
+                AND remembered.password_fingerprint = UNHEX(SHA2(u.password_hash, 256))
+            WHERE remembered.token_hash = ? AND remembered.expires_at > UTC_TIMESTAMP()
+                AND u.active = TRUE AND u.role = 'customer'$account",
+            $id === null ? [$token] : [$token, $id])->fetch();
     }
-    return $user ?: null;
+    if (!$user) {
+        unset($_SESSION['user_id'], $_SESSION['access_version'], $_SESSION['remembered_login_hash'], $_SESSION['authenticated_at']);
+        if ($token !== null && $token === browserRememberedLoginHash()) {
+            setRememberedLoginCookie('', 1);
+        }
+        return null;
+    }
+    if ($id === null) {
+        setQuotesAuthenticatedSession((int) $user['id'], (int) $user['access_version'], $token);
+    }
+    return $user;
 }
 
 function login(array $data): void
@@ -54,7 +75,7 @@ function login(array $data): void
         if ($tries >= 15) {
             throw new InputError('Too many sign-in attempts. Try again in 15 minutes.', 429);
         }
-        $found = query('SELECT id, password_hash, access_version FROM users WHERE email = ? AND active = TRUE', [$email])->fetch();
+        $found = query('SELECT id, password_hash, access_version, role FROM users WHERE email = ? AND active = TRUE', [$email])->fetch();
         $valid = password_verify($password, $found['password_hash'] ?? '$2y$12$kdp.GqQEcq/fj2PSihjPQOjyiRuvuuqzOhDhvULWDDgRF7M8VbwVu');
         if (!$found || !$valid) {
             query('UPDATE login_attempts SET attempts = attempts + 1 WHERE client_hash = ?', [$client]);
@@ -66,8 +87,7 @@ function login(array $data): void
     if (!$user) {
         throw new InputError('Email or password is incorrect.', 401);
     }
-    session_regenerate_id(true);
-    $_SESSION = ['user_id' => (int) $user['id'], 'access_version' => (int) $user['access_version']];
+    startQuotesAuthenticatedSignIn((int) $user['id'], (int) $user['access_version'], $user['role'] === 'customer', $user['password_hash']);
 }
 
 function inputPassword(array $data, string $field = 'password'): string
@@ -224,6 +244,7 @@ function dispatch(string $action, ?array $user): never
         reply(['ok' => true], 202);
     }
     if ($action === 'logout') {
+        forgetQuotesRememberedLogin();
         $_SESSION = [];
         session_regenerate_id(true);
         reply(['ok' => true]);
@@ -418,6 +439,9 @@ function dispatch(string $action, ?array $user): never
             case 'key-list':
                 reply(customerKeyList());
             case 'key-create':
+                if (($_SESSION['authenticated_at'] ?? 0) < time() - QUOTES_FRESH_SIGN_IN_SECONDS) {
+                    throw new InputError('Sign out and sign in again before creating an API key.', 403);
+                }
                 reply(createCustomerKey($_POST), 201);
             case 'key-revoke':
                 revokeCustomerKey(positiveId($_POST['id'] ?? null));
