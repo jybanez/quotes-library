@@ -467,6 +467,98 @@ foreach ([
         'Janob must retain the trusted requirement and fail eligibility for ' . $case);
 }
 
+$ceciliaTitle = 'Cecilia Suyat Marshall, 1965 swearing-in';
+$ceciliaRights = 'No known copyright restrictions';
+$ceciliaCredit = $ceciliaTitle . ' — Marion S. Trikosko, Library of Congress, Prints & Photographs Division, U.S. News & World Report Magazine Collection, LC-DIG-ppmsca-49972. '
+    . $ceciliaRights . '. Cropped, resized and converted to WebP.';
+$ceciliaSource = 'https://tile.loc.gov/storage-services/service/pnp/ppmsca/49900/49972v.jpg';
+$ceciliaLicense = 'https://wwws.loc.gov/rr/print/res/078_usnw.html';
+$ceciliaSpans = [
+    ['role' => 'source', 'text' => $ceciliaTitle],
+    ['role' => 'license', 'text' => $ceciliaRights],
+];
+$ceciliaApproved = [$ceciliaSpans[0] + ['url' => $ceciliaSource], $ceciliaSpans[1] + ['url' => $ceciliaLicense]];
+$cecilia = [
+    'author_id' => 1294,
+    'portrait_credit' => $ceciliaCredit,
+    'portrait_source_url' => $ceciliaSource,
+    'portrait_license_url' => $ceciliaLicense,
+    'portrait_license_label' => $ceciliaRights,
+    'portrait_credit_links_required' => true,
+    'portrait_credit_links' => json_encode($ceciliaSpans),
+    'portrait_approved_credit_links' => json_encode($ceciliaApproved),
+];
+$ceciliaLinked = webLinkedPortraitCredit($cecilia);
+assertSources(webPublicPortraitCreditEligible($cecilia) && $ceciliaLinked !== null
+    && html_entity_decode(strip_tags($ceciliaLinked), ENT_QUOTES, 'UTF-8') === $ceciliaCredit
+    && str_contains($ceciliaLinked, 'href="' . $ceciliaSource . '" rel="noreferrer">' . $ceciliaTitle . '</a> — Marion S. Trikosko')
+    && str_contains($ceciliaLinked, 'href="' . $ceciliaLicense . '" id="portrait-license" rel="license noreferrer">' . $ceciliaRights . '</a>.'),
+    'Cecilia archive credit must preserve the approved wording and link the title and rights inline.');
+$insecureCeciliaLicense = str_replace('https://', 'http://', $ceciliaLicense);
+foreach ([
+    'missing title span' => ['portrait_credit_links' => json_encode([$ceciliaSpans[1]])],
+    'mismatched title span' => ['portrait_credit_links' => json_encode([
+        array_replace($ceciliaSpans[0], ['text' => 'Mismatched title']), $ceciliaSpans[1],
+    ])],
+    'missing title in the credit' => ['portrait_credit' => str_replace($ceciliaTitle, 'Mismatched title', $ceciliaCredit)],
+    'non-HTTPS rights URL' => [
+        'portrait_license_url' => $insecureCeciliaLicense,
+        'portrait_approved_credit_links' => json_encode([
+            $ceciliaApproved[0], array_replace($ceciliaApproved[1], ['url' => $insecureCeciliaLicense]),
+        ]),
+    ],
+] as $case => $change) {
+    $profile = array_replace($cecilia, $change);
+    assertSources(!webPublicPortraitCreditEligible($profile) && webLinkedPortraitCredit($profile) === null,
+        'Required Cecilia archive credit must fail placement for ' . $case);
+}
+
+$hisyamCredit = 'Photo by Valerio Bozzolan, via Wikimedia Commons, CC BY-SA 4.0. Cropped, resized and converted to WebP.';
+$hisyamSource = 'https://commons.wikimedia.org/w/index.php?title=File:Speaker_-_2_-_GLAM_Wiki_2025,_Lisbon,_Portugal.jpg&oldid=1116724267';
+$hisyamApproved = [$ilhamSpans[0] + ['url' => $hisyamSource], $ilhamSpans[1] + ['url' => $ilhamLicense]];
+$hisyam = array_replace($ilham, [
+    'author_id' => 1334,
+    'portrait_version' => '9fff68974ebf35d65a32e7ffb1fab47a4c2a9c311eff86c084d149992b94ded8',
+    'portrait_credit' => $hisyamCredit,
+    'portrait_source_url' => $hisyamSource,
+    'portrait_approved_credit_links' => json_encode($hisyamApproved),
+]);
+unset($hisyam['portrait_credit_links_required']);
+$hisyamLinked = webLinkedPortraitCredit($hisyam);
+assertSources(webPublicPortraitCreditEligible($hisyam) && $hisyamLinked !== null
+    && html_entity_decode(strip_tags($hisyamLinked), ENT_QUOTES, 'UTF-8') === $hisyamCredit
+    && str_contains($hisyamLinked, 'Photo by Valerio Bozzolan, via <a'),
+    'Pinned Hisyam must render the approved full credit and plain photographer without the editable marker.');
+preg_match_all('/href="([^"]+)"/', $hisyamLinked, $hisyamDestinations);
+assertSources(array_map('html_entity_decode', $hisyamDestinations[1]) === [$hisyamSource, $ilhamLicense],
+    'Pinned Hisyam must link the approved Commons revision, then the exact license.');
+
+$differentHisyamSource = str_replace('1116724267', '1116724268', $hisyamSource);
+$differentHisyamLicense = 'https://creativecommons.org/licenses/by/4.0/';
+foreach ([
+    'missing rendition digest' => ['portrait_version' => null],
+    'changed rendition digest' => ['portrait_version' => str_repeat('a', 64)],
+    'changed digest with no editable credit evidence' => [
+        'portrait_version' => str_repeat('a', 64),
+        'portrait_credit_links' => null, 'portrait_approved_credit_links' => null,
+    ],
+    'missing credit' => ['portrait_credit' => null],
+    'changed photographer' => ['portrait_credit' => str_replace('Valerio Bozzolan', 'Other photographer', $hisyamCredit)],
+    'missing edit disclosure' => ['portrait_credit' => 'Photo by Valerio Bozzolan, via Wikimedia Commons, CC BY-SA 4.0.'],
+    'missing link evidence' => ['portrait_credit_links' => null, 'portrait_approved_credit_links' => null],
+    'substituted Commons approval' => ['portrait_source_url' => $differentHisyamSource,
+        'portrait_approved_credit_links' => json_encode([$ilhamSpans[0] + ['url' => $differentHisyamSource], $hisyamApproved[1]])],
+    'substituted license approval' => ['portrait_license_url' => $differentHisyamLicense,
+        'portrait_approved_credit_links' => json_encode([$hisyamApproved[0], $ilhamSpans[1] + ['url' => $differentHisyamLicense]])],
+    'reordered pairs' => ['portrait_credit_links' => json_encode(array_reverse($ilhamSpans)),
+        'portrait_approved_credit_links' => json_encode(array_reverse($hisyamApproved))],
+] as $case => $change) {
+    $profile = array_replace($hisyam, $change);
+    assertSources(webPortraitRequiresVerifiedCredit($profile)
+        && !webPublicPortraitCreditEligible($profile) && webLinkedPortraitCredit($profile) === null,
+        'Pinned Hisyam portrait must fail placement for ' . $case);
+}
+
 $portraitSummaries = [
     [
         'Official portrait of Bridget Phillipson by Chris McAndrew / UK Parliament. Official 3:2 crop, further site crop and WebP conversion.',
