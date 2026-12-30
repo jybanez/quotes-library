@@ -276,7 +276,7 @@ function webPortraitCredit(array $profile, bool $research, ?string $sourcePath =
                 <br><a class="text-link" href="<?= webE($source) ?>" rel="noreferrer">Portrait source</a>
             <?php endif ?>
             <?php if ($parent = webSourceLink($profile['portrait_parent_url'] ?? null)): ?>
-                · <a class="text-link" href="<?= webE($parent) ?>" rel="noreferrer">Parent reproduction</a>
+                · <a class="text-link" href="<?= webE($parent) ?>" rel="noreferrer"><?= webE(webPortraitParentLinkLabel($profile)) ?></a>
             <?php endif ?>
             <?php if ($linkedCredit === null && ($license = webSourceLink($profile['portrait_license_url'] ?? null))): ?>
                 · <a id="portrait-license" class="text-link" href="<?= webE($license) ?>" rel="license noreferrer"><?= webE($profile['portrait_license_label']) ?></a>

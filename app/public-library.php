@@ -395,6 +395,31 @@ function webPublicPortraitCreditEligible(array $profile): bool
     return !webPortraitRequiresVerifiedCredit($profile) || webVerifiedPortraitCredit($profile) !== null;
 }
 
+// Only the three reviewed portrait and destination pairs can use the legacy supplementary label.
+function webPortraitParentLinkLabel(array $profile): string
+{
+    $reviewed = match ((int) ($profile['author_id'] ?? 0)) {
+        1297 => [
+            '29a95a1adf7b2b14a008a5638f9438fd9abbd6b13db93ac8a3e8ea109ad8200d',
+            'https://up.edu.ph/a-conversation-with-mr-c-national-artist/',
+        ],
+        1300 => [
+            'b72f9bde80567a297ff83641071195491ce6288a8bae8e83e74810a35ccab2ff',
+            'https://commons.wikimedia.org/wiki/User:Ocoudis',
+        ],
+        1620 => [
+            '066b3d33289333ed39e1c158714def8cbbacfb6611f722edc5b0f4463d6b820d',
+            'https://members.parliament.uk/member/163/portrait',
+        ],
+        default => null,
+    };
+    $label = trim($profile['portrait_parent_label'] ?? '');
+    if ($reviewed === [$profile['portrait_version'] ?? null, $profile['portrait_parent_url'] ?? null] && $label !== '') {
+        return $label;
+    }
+    return 'Parent reproduction';
+}
+
 function webLinkedPortraitCredit(array $profile): ?string
 {
     if (webPortraitRequiresVerifiedCredit($profile)) {
@@ -832,6 +857,8 @@ function webPublicAuthorProfiles(array $scope, array $ids): array
         JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.promotion_excluded_portrait_sha256'))
             AS promotion_excluded_portrait_sha256,
         NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.parent_reproduction_url')), 'null') AS portrait_parent_url,
+        CASE WHEN country_code = 'PH' AND JSON_TYPE(JSON_EXTRACT(portrait_evidence, '$.parent_reproduction_label')) = 'STRING'
+            THEN JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.parent_reproduction_label')) END AS portrait_parent_label,
         NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.creator_name')), 'null') AS portrait_creator_name,
         NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.creator_url')), 'null') AS portrait_creator_url,
         NULLIF(JSON_UNQUOTE(JSON_EXTRACT(portrait_evidence, '$.credit_links')), 'null') AS portrait_credit_links,
