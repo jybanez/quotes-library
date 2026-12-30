@@ -559,6 +559,43 @@ foreach ([
         'Pinned Hisyam portrait must fail placement for ' . $case);
 }
 
+foreach ([
+    1297 => [
+        '29a95a1adf7b2b14a008a5638f9438fd9abbd6b13db93ac8a3e8ea109ad8200d',
+        'https://up.edu.ph/a-conversation-with-mr-c-national-artist/',
+        'University of the Philippines profile',
+    ],
+    1300 => [
+        'b72f9bde80567a297ff83641071195491ce6288a8bae8e83e74810a35ccab2ff',
+        'https://commons.wikimedia.org/wiki/User:Ocoudis',
+        'Ocoudis photographer profile',
+    ],
+    1620 => [
+        '066b3d33289333ed39e1c158714def8cbbacfb6611f722edc5b0f4463d6b820d',
+        'https://members.parliament.uk/member/163/portrait',
+        'UK Parliament official portrait',
+    ],
+] as $authorId => [$digest, $parentUrl, $parentLabel]) {
+    $profile = [
+        'author_id' => $authorId,
+        'portrait_version' => $digest,
+        'portrait_parent_url' => $parentUrl,
+        'portrait_parent_label' => $parentLabel,
+    ];
+    assertSources(webPortraitParentLinkLabel($profile) === $parentLabel,
+        'A reviewed portrait must use its stored supplementary link label.');
+    foreach ([
+        'another author' => ['author_id' => 1283],
+        'a different portrait' => ['portrait_version' => str_repeat('0', 64)],
+        'a different destination' => ['portrait_parent_url' => 'https://example.test/other'],
+        'no projected label' => ['portrait_parent_label' => null],
+        'a blank label' => ['portrait_parent_label' => '  '],
+    ] as $case => $change) {
+        assertSources(webPortraitParentLinkLabel(array_replace($profile, $change)) === 'Parent reproduction',
+            'Supplementary portrait links must retain the fallback for ' . $case);
+    }
+}
+
 $portraitSummaries = [
     [
         'Official portrait of Bridget Phillipson by Chris McAndrew / UK Parliament. Official 3:2 crop, further site crop and WebP conversion.',
