@@ -414,6 +414,60 @@ body[data-access="customer"] .workspace{max-width:1220px}
 .saved-card-warning { color: var(--ui-danger); font-size: .875rem; }
 .saved-card-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .saved-card-actions button { min-height: 44px; }
+
+.personal-quotes-heading {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px 16px;
+}
+.personal-quotes-heading h1, .personal-quotes-heading p { grid-column: 1; margin: 0; }
+.personal-quotes-heading button { grid-column: 2; grid-row: 1 / span 2; }
+.personal-quotes-toolbar { display: flex; align-items: center; gap: 8px; }
+.personal-quotes-toolbar form {
+    display: flex; flex: 1; min-width: 0; border: 1px solid var(--ui-border, #e3ddee);
+    border-radius: 9px; background: var(--ui-surface, #fff);
+}
+.personal-quotes-toolbar form .ui-input {
+    flex: 1; min-width: 0; border: 0; border-radius: 9px 0 0 9px; background: transparent;
+}
+.personal-quotes-toolbar form button {
+    flex: none; border: 0; border-inline-start: 1px solid var(--ui-border, #e3ddee);
+    border-radius: 0 9px 9px 0; background: transparent;
+}
+.personal-quotes-page .ui-button,
+.personal-quotes-toolbar .ui-input { min-height: 44px; }
+.personal-quotes-page :is(button, input):focus-visible {
+    position: relative; z-index: 1; outline: 2px solid var(--ui-focus, #6945ce); outline-offset: 2px;
+}
+.personal-quotes-page [hidden] { display: none; }
+.personal-quotes-page [data-personal-quote-status]:empty { display: none; }
+.personal-quotes-empty { margin-block-start: 12px; }
+.personal-quotes-empty h2 { margin: 0 0 6px; font-size: 1.1rem; }
+.personal-quote-text, .personal-quote-submission-preview {
+    margin: 0 0 6px; font: 1.3rem/1.38 Georgia, serif; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.personal-quote-submission-preview {
+    padding: 12px; border-radius: 9px; background: var(--ui-surface-soft, #eee8fa); font-size: 1.1rem;
+}
+.personal-quote-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.personal-quote-meta span + time::before { content: '·'; margin-inline-end: 8px; }
+.personal-quote-note { white-space: pre-wrap; }
+.personal-quote-review-status {
+    display: inline-block; max-width: 100%; border-radius: 999px; padding: 3px 9px;
+    background: #eee8fa; color: #41288b; font-size: .78rem; font-weight: 700;
+}
+.personal-quote-review-status--accepted { background: #e3f4ed; color: #175642; }
+.personal-quote-review-status--declined { background: #fcebef; color: #932440; }
+.personal-quote-actions {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-block-start: 12px; padding-block-start: 8px; border-block-start: 1px solid var(--ui-border, #e3ddee);
+}
+.personal-quote-menu { flex: none; width: 44px; padding: 0; }
+@media (max-width: 600px) {
+    .personal-quotes-heading { grid-template-columns: minmax(0, 1fr); margin-block-end: 4px; }
+    .personal-quotes-heading button { grid-column: 1; grid-row: auto; margin-block-start: 4px; }
+    .personal-quotes-toolbar { flex-direction: column-reverse; align-items: stretch; }
+    .personal-quotes-toolbar form { flex: none; }
+    .personal-quotes-toolbar > button { align-self: flex-start; }
+}
 @media (max-width: 600px) {
     .saved-quote-card { grid-template-columns: minmax(0, 1fr); gap: 10px; }
     .saved-card-preview { min-height: 112px; }
